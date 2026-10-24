@@ -1,0 +1,149 @@
+/** 底部抽屉：道具 / 线索网格 + 两槽位工作台 */
+import { itemOf, iconOf, itemName } from '../data/items.js';
+import { clueOf, clueIcon } from '../data/clues.js';
+
+let refs, ctx;
+
+export function initPanel(r, context) {
+  refs = r;
+  ctx = context;
+
+  refs.tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      ctx.dispatch({ type: 'UI_TAB', tab: tab.dataset.tab });
+      ctx.play('ui-hover', { volume: 0.35 });
+    });
+  });
+
+  refs.slots.forEach((slot, i) => {
+    slot.addEventListener('click', () => {
+      const filled = ctx.state.slots[i];
+      if (filled) {                       // 已有物品 → 退回网格
+        ctx.dispatch({ type: 'SET_SLOT', index: i, id: filled });
+        ctx.play('pick-up', { volume: 0.5 });
+        return;
+      }
+      const sel = ctx.state.selected;
+      if (!sel) { ctx.hint('先在左边点一件东西，再点槽位放进去。', 'warn'); return; }
+      ctx.dispatch({ type: 'SET_SLOT', index: i, id: sel });
+      ctx.play('lock-rod', { volume: 0.5 });
+    });
+  });
+
+  refs.btnClear.addEventListener('click', () => {
+    ctx.dispatch({ type: 'CLEAR_SLOTS' });
+    ctx.play('ui-hover', { volume: 0.4 });
+  });
+
+  refs.btnCombine.addEventListener('click', () => {
+    const [a, b] = ctx.state.slots;
+    if (!a || !b) return;
+    ctx.combine(a, b);
+  });
+}
+
+export function renderPanel(state) {
+  const open = state.ui.panelOpen;
+  refs.panel.dataset.open = open ? 'true' : 'false';
+
+  refs.tabs.forEach(t => { t.dataset.active = t.dataset.tab === state.ui.tab ? 'true' : 'false'; });
+
+  // ---- 网格 ----
+  const tab = state.ui.tab;
+  const ids = tab === 'items' ? state.items : state.clues;
+  refs.grid.innerHTML = '';
+  if (!ids.length) {
+    const empty = document.createElement('div');
+    empty.className = 'grid__empty';
+    empty.textContent = tab === 'items' ? '还没有拿到任何东西' : '还没有记下任何线索';
+    refs.grid.appendChild(empty);
+  }
+  ids.forEach(id => {
+    const meta = tab === 'items' ? itemOf(id) : clueOf(id);
+    const label = tab === 'items' ? itemName(id, state) : meta.name;
+    const card = document.createElement('button');
+    card.className = 'card';
+    if (state.selected === id) card.classList.add('is-held');
+    card.innerHTML = `${tab === 'items' ? iconOf(meta.icon) : clueIcon(meta.icon)}<span class="card__name">${label}</span>`;
+    card.title = meta.desc || label;
+
+    // 可阅读道具：右上角常驻"翻阅"角标，卡片本体仍然负责"选中"，两种操作互不干扰
+    if (tab === 'items' && meta.doc) {
+      const badge = document.createElement('span');
+      badge.className = 'card__read';
+      badge.setAttribute('role', 'button');
+      badge.setAttribute('aria-label', `翻阅${label}`);
+      badge.title = `翻阅${label}`;
+      badge.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 5.5h6.5a2 2 0 0 1 2 2V19a1.6 1.6 0 0 0-1.6-1.6H4Z"/><path d="M20 5.5h-6.5a2 2 0 0 0-2 2V19a1.6 1.6 0 0 1 1.6-1.6H20Z"/></svg>';
+      if (!state.read.includes(meta.doc)) badge.classList.add('is-unread');
+      badge.addEventListener('click', (e) => {
+        e.stopPropagation();
+        ctx.openDoc(meta.doc);
+      });
+      card.appendChild(badge);
+    }
+
+    card.addEventListener('click', () => {
+      if (tab === 'items') {
+        ctx.dispatch({ type: 'SELECT', id });
+        ctx.play('ui-hover', { volume: 0.5 });
+      } else if (meta.doc) {
+        // 文书类线索：直接进阅读器
+        ctx.openDoc(meta.doc);
+      } else {
+        ctx.openClue(id);
+        ctx.play('page-turn', { volume: 0.4 });
+      }
+    });
+    refs.grid.appendChild(card);
+  });
+
+  // ---- 选中道具的说明（手机端没有 hover，说明必须常驻可见）----
+  const selId = state.selected && state.items.includes(state.selected) ? state.selected : null;
+  if (selId) {
+    const meta = itemOf(selId);
+    refs.info.hidden = false;
+    refs.info.innerHTML = `<b>${itemName(selId, state)}</b><p>${meta.desc || '（没有更多记录）'}</p>`;
+  } else {
+    refs.info.hidden = true;
+    refs.info.innerHTML = '';
+  }
+
+  // ---- 槽位 ----
+  refs.slots.forEach((slot, i) => {
+    const id = state.slots[i];
+    if (!id) {
+      slot.className = 'slot';
+      slot.innerHTML = `<span>槽位 ${i === 0 ? 'A' : 'B'}</span>`;
+      return;
+    }
+    const isItem = state.items.includes(id);
+    const meta = isItem ? itemOf(id) : clueOf(id);
+    slot.className = 'slot is-filled';
+    slot.innerHTML = `${isItem ? iconOf(meta.icon) : clueIcon(meta.icon)}`;
+    slot.title = isItem ? itemName(id, state) : meta.name;
+  });
+
+  // ---- 按钮与提示 ----
+  const filled = state.slots.filter(Boolean).length;
+  refs.btnCombine.disabled = filled < 2;
+
+  // 有可翻阅但还没读过的文书时，主动提示右上角角标
+  const hasUnreadDoc = tab === 'items' && ids.some(id => {
+    const meta = itemOf(id);
+    return meta.doc && !state.read.includes(meta.doc);
+  });
+
+  if (!refs.hint.dataset.locked) {
+    if (filled === 2) {
+      refs.hint.textContent = '两样东西都放好了，试试能不能凑到一起。';
+    } else if (selId) {
+      refs.hint.textContent = `已选中「${itemName(selId, state)}」。可放入槽位，或关闭面板对场景使用。`;
+    } else if (hasUnreadDoc) {
+      refs.hint.textContent = '右上角带书签的道具可以翻阅；点选道具也能查看说明。';
+    } else {
+      refs.hint.textContent = '点选物品可查看说明、放入槽位；选中道具后关闭面板，可对场景使用。';
+    }
+    refs.hint.dataset.kind = '';
+  }
+}

@@ -1,0 +1,55 @@
+/**
+ * 道具定义
+ * icon 全部为内联 SVG（24×24，stroke=currentColor），零图片资源。
+ */
+
+const svg = (inner) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+
+export const ICONS = {
+  candle: svg('<path d="M12 3c1.6 1.8 2.4 3 2.4 4.1A2.4 2.4 0 0 1 12 9.5a2.4 2.4 0 0 1-2.4-2.4C9.6 6 10.4 4.8 12 3Z"/><rect x="9" y="10" width="6" height="9"/><path d="M7.5 19h9"/>'),
+  'lit-candle': svg('<path d="M12 2.6c2 2.2 3 3.7 3 5a3 3 0 0 1-6 0c0-1.3 1-2.8 3-5Z" fill="currentColor" opacity=".85"/><rect x="9" y="10" width="6" height="9"/><path d="M7.5 19h9"/><path d="M15.6 11.5l1.2-1.2M8.4 11.5 7.2 10.3"/>'),
+  bowl: svg('<path d="M4 12h16a8 8 0 0 1-16 0Z"/><path d="M8.5 8.5c0-1 .8-1.4.8-2.2"/><path d="M12 8c0-1.2.9-1.6.9-2.6"/>'),
+  cheese: svg('<path d="M3 17.5 16 7.5l5 2.4v7.6H3Z"/><circle cx="9" cy="14.6" r=".9"/><circle cx="14" cy="13" r=".7"/><circle cx="17.5" cy="15.4" r=".6"/>'),
+  tablet: svg('<rect x="7" y="3" width="10" height="18" rx="1.6"/><path d="M9.4 7.2h5.2M9.4 10.6h5.2M9.4 14h3.4" opacity=".55"/><path d="M4 8.5 2.6 7M4 15.5 2.4 17M20 8.5 21.4 7M20 15.5l1.6 1.5"/>'),
+  diary: svg('<path d="M6 4.5A1.5 1.5 0 0 1 7.5 3H18v18H7.5A1.5 1.5 0 0 1 6 19.5Z"/><path d="M9.5 3v18"/><path d="M12.5 8h3M12.5 11.5h3"/>'),
+  parts: svg('<circle cx="12" cy="12" r="3.2"/><path d="M12 3.6v2.2M12 18.2v2.2M20.4 12h-2.2M5.8 12H3.6M18 6l-1.6 1.6M7.6 16.4 6 18M18 18l-1.6-1.6M7.6 7.6 6 6"/>'),
+  astrolabe: svg('<circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.6"/><path d="M12 3.6v16.8M3.6 12h16.8"/><path d="M6.4 6.4 17.6 17.6M17.6 6.4 6.4 17.6" opacity=".45"/>'),
+  kit: svg('<path d="M9 4h6v3H9z"/><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9.5 12h5"/><path d="M12 12v5.5"/>'),
+  touchstone: svg('<path d="M3.5 16.5 5 9l7-2 6 2.5 2 7Z"/><path d="M9 12.5l7-1.6" stroke-width="2" opacity=".8"/>'),
+  coin: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.6"/><path d="M12 9.6v4.8M10.6 11h2.8"/>'),
+  acid: svg('<path d="M12 3c3.4 4.2 5 6.6 5 9a5 5 0 0 1-10 0c0-2.4 1.6-4.8 5-9Z"/><path d="M9.6 13.4a2.6 2.6 0 0 0 2.6 2.6" opacity=".6"/>'),
+  cloth: svg('<path d="M4 9h16v6H4z"/><path d="M4 11.2c3 1.4 6-1.2 8 .2s5-1.4 8 0"/><path d="M6 9V7.4M18 15v1.6"/>')
+};
+
+/** 道具表：name 名称，desc 简述，icon 图标 key */
+export const ITEMS = {
+  candle:      { name: '蜡烛', desc: '半截粗蜡烛，蜡身还带着包裹里的干酪味。可以引火。', icon: 'candle' },
+  'lit-candle':{ name: '燃烧的蜡烛', desc: '火苗缩得很小，但还能撑一会儿。', icon: 'lit-candle' },
+  bowl:        { name: '陶碗', desc: '盛过药汤的粗陶碗，碗底残留着一圈药渣。', icon: 'bowl' },
+  cheese:      { name: '半块干酪', desc: '硬得能当砖头使，但确实是吃的。', icon: 'cheese' },
+  tablet:      { name: '神秘黑石板', desc: '巴掌大的黑色石板，触手冰凉。表面偶尔会浮起极淡的纹路，像被擦掉的字。', icon: 'tablet' },
+  diary:       { name: '卡娅的日记', desc: '牛皮包边的草纸本子，字迹一笔一划，写得很用力。封皮上没有名字。', icon: 'diary', doc: 'kaya-diary' },
+  'part-1':    { name: '奇怪的零件一', desc: '带刻度的黄铜环，边缘有几处卡口。', icon: 'parts' },
+  'part-2':    { name: '奇怪的零件二', desc: '带指针的黄铜盘，似乎能和什么卡在一起。', icon: 'astrolabe' },
+  astrolabe:   { name: '星盘', desc: '两件零件拼合而成。背面的照准仪还能转动。', icon: 'astrolabe' },
+  'alchemy-kit': { name: '完整的炼金套装', desc: '陶碗、石杵、火盆与收集瓶，像模像样。', icon: 'kit' },
+  touchstone:  { name: '试金石', desc: '黑色的细密石条，用来验金。', icon: 'touchstone' },
+  'touchstone-marked': { name: '带划痕的试金石', desc: '石面上一道暗金色的条痕，颜色有点发灰。', icon: 'touchstone' },
+  'gold-coin': { name: '金币？', desc: '沉甸甸，图案模糊。指腹一搓，边缘有细粉。', icon: 'coin' },
+  acid:        { name: '一小滴强水', desc: '收集瓶底的一小滴透明液体，凑近有刺鼻的酸味。', icon: 'acid' },
+  'wet-cloth': { name: '湿布', desc: '浸过冷水的粗布，拧得出水。', icon: 'cloth' },
+  'part-tools':{ name: '修犁头的工具', desc: '一整套铁匠家伙，沉手。', icon: 'parts' }
+};
+
+export const itemOf = (id) => ITEMS[id] || { name: id, desc: '', icon: 'parts' };
+export const iconOf = (key) => ICONS[key] || ICONS.parts;
+
+/**
+ * 显示名：有些道具的真名要等剧情揭晓（日记在知道"卡娅"这个名字之前显示为「？？的日记」）。
+ * 名字不是系统告诉玩家的，而是玩家从别的文书里自己拼出来的。
+ */
+export function itemName(id, state) {
+  if (id === 'diary' && !state?.flags?.kayaNameRevealed) return '？？的日记';
+  return itemOf(id).name;
+}

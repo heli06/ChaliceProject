@@ -1,0 +1,51 @@
+/**
+ * 小屏兜底（放在样式表最后加载，用于覆盖前面的 cqw 字号）
+ * 舞台宽度缩到 844px（手机横屏）时，1cqw 只有 8.4px，
+ * 所以所有正文级字号都加一个 px 下限，保证手机上仍然可读。
+ */
+
+.dock__btn,
+.btn,
+.tab,
+.menu__row,
+.prologue__lines p,
+.scene__edge { font-size: max(1cqw, 12px); }
+
+.panel__close { font-size: max(.95cqw, 12px); }
+.menu__row b { font-size: max(.92cqw, 11px); }
+.menu__tip { font-size: max(.76cqw, 10px); }
+
+.prologue::after { font-size: max(.82cqw, 11px); letter-spacing: .2em; }
+
+/* 阅读器翻页按钮：手机上要坐得住手指 */
+.sheet__nav { font-size: max(.95cqw, 13px); min-height: 44px; padding: 0 max(1.4cqw, 14px); }
+.sheet__count { font-size: max(.82cqw, 12px); }
+
+/* 道具说明 */
+.item-info b { font-size: max(.92cqw, 12px); }
+.item-info p { font-size: max(.8cqw, 11px); }
+
+.card__name { font-size: max(.72cqw, 10px); }
+.slot { font-size: max(.82cqw, 11px); }
+.panel__hint { font-size: max(.82cqw, 11px); }
+
+.toast { font-size: max(1.12cqw, 13px); padding: max(.85cqw, 9px) max(1.8cqw, 16px); }
+
+.quest { font-size: max(.98cqw, 12px); }
+.quest__title { font-size: max(.92cqw, 11px); }
+
+.hotspot__label { font-size: max(.92cqw, 11px); }
+.held__name { font-size: max(1.05cqw, 12px); }
+.held__x { font-size: max(1.2cqw, 14px); width: max(2cqw, 22px); height: max(2cqw, 22px); }
+
+.sheet__title { font-size: max(1.7cqw, 18px); }
+.sheet__body { font-size: max(1.12cqw, 14px); line-height: 2.05; }
+.sheet__body p.date { font-size: max(.95cqw, 12px); }
+.shot__cap { font-size: max(.95cqw, 11px); }
+.saved { font-size: max(.78cqw, 10px); }
+
+/* 手机上把抽屉做高一点，避免网格只能放一行 */
+@media (max-height: 480px) {
+  .panel { height: 54cqh; }
+  .panel[data-open="true"] ~ .toast-wrap { bottom: 60cqh; }
+}

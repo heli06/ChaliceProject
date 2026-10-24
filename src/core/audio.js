@@ -1,0 +1,167 @@
+/**
+ * 音效总线（HTMLAudioElement 池化）
+ * 全部音频为 44100Hz 单声道 MP3，来源于 assets/audio（CC0 / 自制，见 CREDITS.md）。
+ * 首次用户交互后解锁播放，符合移动端自动播放策略。
+ */
+
+const BASE = 'assets/audio/';
+
+// 语义名 → 文件名
+const SRC = {
+  'ui-click':   'ui-click.mp3',
+  'ui-hover':   'ui-hover.mp3',
+  'pick-up':    'pick-up.mp3',
+  'combine-ok': 'combine-ok.mp3',
+  'denied':     'denied.mp3',
+  'doc-open':   'doc-open.mp3',
+  'doc-close':  'doc-close.mp3',
+  'page-turn':  'page-turn.mp3',
+  'paper-crush':'paper-crush.mp3',
+  'lock-rod':   'lock-rod.mp3',
+  'lock-open':  'lock-open.mp3',
+  'fire-ignite':'fire-ignite.mp3',
+  'grind':      'grind.mp3',
+  'grind-2':    'grind-2.mp3',
+  'steam':      'steam.mp3',
+  'chant':      'chant.mp3',
+  'chant-dark': 'chant-dark.mp3',
+  'whiteout':   'whiteout.mp3',
+  'hum':        'hum.mp3',
+  'bgm-explore':'bgm-explore.mp3'
+};
+
+const cache = new Map();   // name -> Audio（循环用）
+const SFX_KEY = 'chalice.sfx';
+const BGM_KEY = 'chalice.bgm';
+const readOn = (key) => localStorage.getItem(key) !== '0';
+
+let unlocked = false;
+let sfxOn = readOn(SFX_KEY);   // 音效 / 环境音
+let bgmOn = readOn(BGM_KEY);   // 背景音乐
+
+function el(name) {
+  if (!cache.has(name)) {
+    const a = new Audio(BASE + SRC[name]);
+    a.preload = 'auto';
+    cache.set(name, a);
+  }
+  return cache.get(name);
+}
+
+/** 首次点击时调用，解锁移动端音频 */
+export function unlockAudio() {
+  if (unlocked) return;
+  unlocked = true;
+  // 播放一个静音片段完成解锁
+  const a = el('ui-click');
+  const v = a.volume;
+  a.volume = 0;
+  a.play().then(() => { a.pause(); a.currentTime = 0; a.volume = v; }).catch(() => {});
+}
+
+export function play(name, { volume = 0.7, rate = 1 } = {}) {
+  if (!sfxOn || !SRC[name]) return;
+  const node = el(name).cloneNode();
+  node.volume = Math.max(0, Math.min(1, volume));
+  node.playbackRate = rate;
+  node.play().catch(() => {});
+}
+
+/** 循环底噪（烛火等），同一时刻只保留一路 */
+let loopNode = null;
+let loopName = null;
+let loopWant = null;       // 记住"本该在播"的底噪，开关重新打开后可恢复
+
+function killLoop() {
+  if (loopNode) { loopNode.pause(); loopNode = null; loopName = null; }
+}
+
+export function loop(name, { volume = 0.28 } = {}) {
+  loopWant = { name, volume };
+  if (loopName === name && loopNode && !loopNode.paused) return;
+  killLoop();
+  if (!sfxOn || !SRC[name]) return;
+  const node = el(name).cloneNode();
+  node.loop = true;
+  node.volume = volume;
+  node.play().catch(() => {});
+  loopNode = node;
+  loopName = name;
+}
+export function stopLoop() {
+  loopWant = null;
+  killLoop();
+}
+
+/* ---------------- 背景音乐 ---------------- */
+let bgmNode = null;
+let bgmName = null;
+let bgmRamp = null;
+
+/** 音量渐变（用定时器改 volume，简单但足够顺滑） */
+function rampTo(node, target, duration, onDone) {
+  clearInterval(bgmRamp);
+  const from = node.volume;
+  const steps = Math.max(1, Math.round(duration / 60));
+  let i = 0;
+  bgmRamp = setInterval(() => {
+    i += 1;
+    const k = Math.min(1, i / steps);
+    node.volume = Math.max(0, Math.min(1, from + (target - from) * k));
+    if (k >= 1) { clearInterval(bgmRamp); onDone && onDone(); }
+  }, 60);
+}
+
+/**
+ * 切换 BGM（带淡入淡出）。传 null 表示停止。
+ * 同一首重复调用不会重播，可放心在每次渲染时调用。
+ */
+export function bgm(name, { volume = 0.16, fade = 1800 } = {}) {
+  if (bgmName === name) return;
+  bgmName = name;
+
+  // 旧曲淡出
+  if (bgmNode) {
+    const old = bgmNode;
+    bgmNode = null;
+    clearInterval(bgmRamp);
+    rampTo(old, 0, 700, () => old.pause());
+  }
+  if (!name || !bgmOn || !SRC[name]) return;
+
+  const node = el(name).cloneNode();
+  node.loop = true;
+  node.volume = 0;
+  node.play().catch(() => { /* 自动化被拦截，等用户手势后再试 */ });
+  bgmNode = node;
+  rampTo(node, volume, fade);
+}
+
+export function stopBgm() { bgm(null); }
+
+export function isSfxOn() { return sfxOn; }
+export function isBgmOn() { return bgmOn; }
+
+/** 音效开关：关掉时同时停掉底噪，重新打开会接着放 */
+export function toggleSfx() {
+  sfxOn = !sfxOn;
+  localStorage.setItem(SFX_KEY, sfxOn ? '1' : '0');
+  const want = loopWant;
+  killLoop();
+  if (sfxOn && want) loop(want.name, { volume: want.volume });
+  return sfxOn;
+}
+
+/** 音乐开关：关掉时暂停当前曲目，重新打开会淡入恢复 */
+export function toggleBgm() {
+  bgmOn = !bgmOn;
+  localStorage.setItem(BGM_KEY, bgmOn ? '1' : '0');
+  if (!bgmOn) {
+    if (bgmNode) { clearInterval(bgmRamp); bgmNode.pause(); bgmNode = null; }
+  } else if (bgmName) {
+    const want = bgmName;
+    bgmName = null;          // 骗过 bgm() 的幂等判断，重新拉起
+    bgm(want);
+  }
+  return bgmOn;
+}

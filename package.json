@@ -1,0 +1,12 @@
+{
+  "name": "chalice-chapter1",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "《以圣杯之名：残夜》第一章 —— 原生 HTML/CSS/JS 文字解谜",
+  "scripts": {
+    "start": "python -m http.server 5173",
+    "assets": "python tools/prepare_assets.py",
+    "sfx": "powershell -ExecutionPolicy Bypass -File tools/fetch_audio.ps1"
+  }
+}

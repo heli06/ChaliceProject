@@ -1,0 +1,342 @@
+/**
+ * 入口：装配状态机、视图与交互上下文
+ * 上下文 ctx 是"内容层（data/scenes.js）"与"引擎层"之间的唯一接口，
+ * 剧本只调用 ctx 的方法，不直接触碰 DOM。
+ */
+import { createStore, createInitialState } from './core/state.js';
+import { loadState, saveSoon, clearSave } from './core/save.js';
+import * as audio from './core/audio.js';
+import { initScene, renderScene, flashHotspots } from './ui/sceneView.js';
+import { initPanel, renderPanel } from './ui/panel.js';
+import { initModal, openDoc, openShot, openClue, closeModal, isModalOpen } from './ui/modal.js';
+import { initToast, toast } from './ui/toast.js';
+import { initPrologue } from './ui/prologue.js';
+import { clueOf } from './data/clues.js';
+import { docOf } from './data/docs.js';
+import { sceneOf } from './data/scenes.js';
+import { PROLOGUE_LINES } from './data/prologue.js';
+
+/* ---------- DOM ---------- */
+const $ = (id) => document.getElementById(id);
+const refs = {
+  scene: $('scene'), bg: $('scene-bg'), hotspots: $('hotspots'),
+  edgeLeft: $('edge-left'), edgeRight: $('edge-right'),
+  held: $('held'), heldIcon: $('held-icon'), heldName: $('held-name'),
+  panel: $('panel'), grid: $('grid'), hint: $('panel-hint'), itemInfo: $('item-info'),
+  tabs: [...document.querySelectorAll('.tab')],
+  slots: [...document.querySelectorAll('.slot')],
+  btnClear: $('btn-clear'), btnCombine: $('btn-combine'),
+  modal: $('modal'), mask: $('modal-mask'), modalPanel: $('modal-panel'),
+  quest: $('quest'), questList: $('quest-list'), questHead: $('quest-head'),
+  toastWrap: $('toast-wrap'), saved: $('saved'),
+  prologue: $('prologue'), prologueLines: $('prologue-lines'), prologueSkip: $('prologue-skip'),
+  dock: $('dock'), btnLook: $('btn-look'),
+  btnSfx: $('btn-sfx'), btnBgm: $('btn-bgm'), btnMenu: $('btn-menu'),
+  menu: $('menu'), menuSfx: $('menu-sfx'), menuBgm: $('menu-bgm'), menuRestart: $('menu-restart')
+};
+
+/* ---------- 状态 ---------- */
+const params = new URLSearchParams(location.search);
+if (params.get('reset') === '1') clearSave();
+const saved = loadState();
+const store = createStore(saved || createInitialState());
+const isNewGame = !saved;
+
+/* ---------- 交互上下文 ---------- */
+let savedTimer = null;
+const ctx = {
+  get state() { return store.get(); },
+  dispatch: (a) => store.dispatch(a),
+  play: audio.play,
+  loop: audio.loop,
+  stopLoop: audio.stopLoop,
+  toast,
+  hint: (text, kind = '') => {
+    refs.hint.textContent = text;
+    refs.hint.dataset.kind = kind;
+    refs.hint.dataset.locked = '1';          // 锁住通用提示，直到下一次操作
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(() => { delete refs.hint.dataset.locked; renderPanel(store.get()); }, 2600);
+  },
+
+  has: (id) => store.get().items.includes(id),
+  flag: (k) => !!store.get().flags[k],
+  setFlag: (k, v = true) => store.dispatch({ type: 'FLAG', key: k, value: v }),
+  giveItems: (ids) => ids.forEach(id => store.dispatch({ type: 'ADD_ITEM', id })),
+  removeItem: (id) => store.dispatch({ type: 'REMOVE_ITEM', id }),
+
+  openDoc: (id) => openDoc(id),
+  openShot: (src, cap) => openShot(src, cap),
+  openClue: (id) => openClue(id),
+
+  quest(id, text) {
+    if (!text) return;
+    const s = store.get();
+    if (s.quests.some(q => q.id === id && !q.done)) return;
+    store.dispatch({ type: 'QUEST_ADD', id, text });
+    flashQuest();
+  },
+  done: (id) => store.dispatch({ type: 'QUEST_DONE', id }),
+
+  go(sceneId) {
+    store.dispatch({ type: 'SCENE', id: sceneId });
+    audio.play('doc-open', { volume: 0.45 });
+    if (sceneId === 'outer') {
+      this.quest('q-search', '探索营帐。');
+    }
+  },
+
+  /** 读完之后：收入线索、推进剧情 */
+  afterRead(id) {
+    const s = store.get();
+    store.dispatch({ type: 'READ_DOC', id });
+    const doc = docOf(id);
+    if (doc && doc.clue && !s.clues.includes(doc.clue)) {
+      store.dispatch({ type: 'ADD_CLUE', id: doc.clue });
+      toast(`已收入线索：${clueOf(doc.clue).name}`);
+      audio.play('combine-ok', { volume: 0.35 });
+    }
+    if (id === 'kaya-diary' && !s.flags.diaryRead) {
+      this.setFlag('diaryRead');
+      this.done('q-diary');
+      this.quest('q-candle', '点一根蜡烛，把这间帐子照亮。');
+    }
+  },
+
+  /** 关键词收录（黑话） */
+  collectKeyword(word) {
+    store.dispatch({ type: 'ADD_KEYWORD', word });
+    store.dispatch({ type: 'ADD_CLUE', id: 'kw:' + word });
+    audio.play('page-turn');
+    toast(`记下了「${word}」`);
+  },
+
+  /** 组合：查配方表（阶段二接入，目前只有兜底反馈） */
+  combine(a, b) {
+    const ok = tryRecipe(a, b);
+    if (!ok) {
+      toast('这两样东西凑不到一起。', 'warn');
+      audio.play('denied', { volume: 0.6 });
+    }
+  },
+
+  /** 场景环境音：烛火底噪 + 场景 BGM */
+  audioLoop(state) {
+    const sc = sceneOf(state.scene);
+    if (sc.lit(state)) audio.loop('fire-loop', { volume: 0.14 });
+    else audio.stopLoop();
+    // 尾声（营门外）以后换成圣咏，这里先把分支留好
+    audio.bgm(state.scene === 'outside' ? 'chant' : 'bgm-explore', { volume: 0.14 });
+  }
+};
+
+/** 配方表（阶段二会扩容） */
+const RECIPES = [
+  // { a:'part-1', b:'part-2', out:['astrolabe'], itemsConsumed:['part-1','part-2'], msg:'…' }
+];
+function tryRecipe(a, b) {
+  const hit = RECIPES.find(r => (r.a === a && r.b === b) || (r.a === b && r.b === a));
+  if (!hit) return false;
+  (hit.consume || []).forEach(id => ctx.removeItem(id));
+  (hit.out || []).forEach(id => store.dispatch({ type: 'ADD_ITEM', id }));
+  (hit.clues || []).forEach(id => store.dispatch({ type: 'ADD_CLUE', id }));
+  store.dispatch({ type: 'CLEAR_SLOTS' });
+  audio.play('combine-ok');
+  toast(hit.msg || '成了。');
+  return true;
+}
+
+/* ---------- 任务目标 ---------- */
+function renderQuest(state) {
+  refs.questList.innerHTML = '';
+  state.quests.forEach(q => {
+    const li = document.createElement('li');
+    li.textContent = q.text;
+    if (q.done) li.classList.add('is-done');
+    refs.questList.appendChild(li);
+  });
+  refs.quest.hidden = state.quests.length === 0;
+}
+let questTimer = null;
+function flashQuest() {
+  refs.quest.classList.remove('is-new');
+  void refs.quest.offsetWidth;
+  refs.quest.classList.add('is-new');
+  refs.quest.dataset.open = 'true';
+  // 展开 4.5 秒后自动收起，避免长期遮挡左上角的场景细节
+  clearTimeout(questTimer);
+  questTimer = setTimeout(() => { refs.quest.dataset.open = 'false'; }, 4500);
+}
+refs.questHead.addEventListener('click', () => {
+  refs.quest.dataset.open = refs.quest.dataset.open === 'true' ? 'false' : 'true';
+});
+
+/* ---------- 视图装配 ---------- */
+initToast(refs.toastWrap);
+initScene(refs, ctx);
+initPanel({ panel: refs.panel, grid: refs.grid, tabs: refs.tabs, slots: refs.slots, btnClear: refs.btnClear, btnCombine: refs.btnCombine, hint: refs.hint, info: refs.itemInfo }, ctx);
+initModal({ modal: refs.modal, mask: refs.mask, panel: refs.modalPanel }, ctx);
+
+/** 每次状态变化后局部刷新 */
+function renderAll(state) {
+  renderScene(state);
+  renderPanel(state);
+  renderQuest(state);
+  refs.saved.classList.remove('show');
+}
+
+store.subscribe((state) => {
+  renderAll(state);
+  saveSoon(state, () => {
+    refs.saved.classList.add('show');
+    setTimeout(() => refs.saved.classList.remove('show'), 900);
+  });
+});
+
+/* ---------- 常驻栏 ---------- */
+refs.dock.addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  audio.unlockAudio();
+  const open = btn.dataset.open;
+  if (open) {
+    const s = store.get();
+    const isOpen = s.ui.panelOpen && s.ui.tab === open;
+    store.dispatch({ type: 'UI_TAB', tab: open });
+    store.dispatch({ type: 'UI_PANEL', open: !isOpen });
+    audio.play('ui-click', { volume: 0.5 });
+    return;
+  }
+  if (btn === refs.btnLook) {
+    flashHotspots();
+    audio.play('ui-click', { volume: 0.4 });
+  }
+  if (btn === refs.btnSfx) {
+    const on = audio.toggleSfx();
+    syncAudioUI();
+    if (on) audio.play('ui-click', { volume: 0.5 });
+    toast(on ? '音效已开启' : '音效已关闭', 'info', 1400);
+    return;
+  }
+  if (btn === refs.btnBgm) {
+    const on = audio.toggleBgm();
+    syncAudioUI();
+    toast(on ? '音乐已开启' : '音乐已关闭', 'info', 1400);
+    return;
+  }
+  if (btn === refs.btnMenu) {
+    audio.play('ui-click', { volume: 0.5 });
+    setMenuOpen(refs.menu.hidden);
+  }
+});
+
+/* ---------- 音频开关：按钮与菜单的双向同步 ---------- */
+function syncAudioUI() {
+  const sfx = audio.isSfxOn();
+  const music = audio.isBgmOn();
+  [[refs.btnSfx, sfx], [refs.btnBgm, music]].forEach(([btn, on]) => {
+    btn.dataset.on = on ? '1' : '0';
+    btn.setAttribute('aria-pressed', String(on));
+  });
+  const row = (el, on) => {
+    const b = el.querySelector('b');
+    b.dataset.on = on ? '1' : '0';
+    b.textContent = on ? '开' : '关';
+  };
+  row(refs.menuSfx, sfx);
+  row(refs.menuBgm, music);
+}
+
+/* ---------- 系统菜单 ---------- */
+function setMenuOpen(open) {
+  refs.menu.hidden = !open;
+  refs.btnMenu.setAttribute('aria-expanded', String(open));
+}
+refs.menu.addEventListener('click', (e) => {
+  const row = e.target.closest('button');
+  if (!row) return;
+  if (row === refs.menuSfx) {
+    audio.toggleSfx();
+    syncAudioUI();
+    audio.play('ui-click', { volume: 0.5 });
+  } else if (row === refs.menuBgm) {
+    audio.toggleBgm();
+    syncAudioUI();
+    audio.play('ui-click', { volume: 0.5 });
+  }
+});
+document.addEventListener('pointerdown', (e) => {
+  if (refs.menu.hidden) return;
+  if (e.target.closest('#menu, #btn-menu')) return;
+  setMenuOpen(false);
+});
+
+/* 重新开始：两次点击确认，避免误清存档 */
+let restartArmed = false;
+let restartTimer = null;
+function disarmRestart() {
+  restartArmed = false;
+  clearTimeout(restartTimer);
+  refs.menuRestart.classList.remove('is-confirm');
+  refs.menuRestart.querySelector('span').textContent = '重新开始';
+}
+refs.menuRestart.addEventListener('click', () => {
+  if (!restartArmed) {
+    restartArmed = true;
+    refs.menuRestart.classList.add('is-confirm');
+    refs.menuRestart.querySelector('span').textContent = '再点一次，清空存档';
+    restartTimer = setTimeout(disarmRestart, 3200);
+    return;
+  }
+  clearSave();
+  location.replace(location.pathname);
+});
+
+// 抽屉收起
+$('panel-close').addEventListener('click', () => store.dispatch({ type: 'UI_PANEL', open: false }));
+// 取消选中
+$('held-cancel').addEventListener('click', () => { store.dispatch({ type: 'CLEAR_SELECT' }); audio.play('ui-hover', { volume: 0.4 }); });
+// 点击主场景空白处取消选中
+refs.scene.addEventListener('click', (e) => {
+  if (e.target.closest('.hotspot, .scene__edge, .dock, .panel, .held, .quest')) return;
+  if (store.get().selected) store.dispatch({ type: 'CLEAR_SELECT' });
+});
+
+/* ---------- 键盘 ---------- */
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (isModalOpen()) closeModal();
+    else if (!refs.menu.hidden) setMenuOpen(false);
+    else if (store.get().ui.panelOpen) store.dispatch({ type: 'UI_PANEL', open: false });
+  }
+});
+
+/* ---------- 首次解锁音频 ---------- */
+window.addEventListener('pointerdown', () => {
+  audio.unlockAudio();
+  // 浏览器在用户手势前会拒绝播放，解锁后补一次，让 BGM 真正响起来
+  setTimeout(() => ctx.audioLoop(store.get()), 120);
+}, { once: true });
+
+/* ---------- 开发者辅助 ---------- */
+if (params.get('edit') === '1') {
+  refs.scene.addEventListener('click', (e) => {
+    const r = refs.scene.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width * 100).toFixed(1);
+    const y = ((e.clientY - r.top) / r.height * 100).toFixed(1);
+    console.log(`{ x: ${x}, y: ${y} }`);
+    toast(`x: ${x}  y: ${y}`, 'info', 4000);
+  });
+}
+
+/* ---------- 启动 ---------- */
+const prologue = initPrologue({ root: refs.prologue, lines: refs.prologueLines, skip: refs.prologueSkip });
+
+syncAudioUI();
+renderAll(store.get());
+if (isNewGame) {
+  prologue.play(PROLOGUE_LINES, () => {
+    ctx.quest('q-wake', '搞清楚「我是谁？我在哪？」');
+    setTimeout(() => toast('雨点砸在帐布上。铁锈味，血腥味，还有一点药汤的苦味。', 'info', 4200), 250);
+  });
+}

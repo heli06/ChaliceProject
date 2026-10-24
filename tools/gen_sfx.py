@@ -1,0 +1,151 @@
+# -*- coding: utf-8 -*-
+"""
+合成第一章需要的几个"物理采样不好找"的音效（全部用 numpy 现场算，再交给 ffmpeg 转 mp3）。
+输出：assets/audio/{fire-ignite, whiteout, hum}.mp3
+用法：python tools/gen_sfx.py
+"""
+import os
+import subprocess
+import numpy as np
+import imageio_ffmpeg
+
+SR = 44100
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "assets", "audio")
+
+
+def lowpass(x, cutoff):
+    """一阶低通（用递推实现，够用且不用 scipy）"""
+    a = np.exp(-2.0 * np.pi * cutoff / SR)
+    y = np.empty_like(x)
+    acc = 0.0
+    for i, v in enumerate(x):
+        acc = (1 - a) * v + a * acc
+        y[i] = acc
+    return y
+
+
+def lowpass_fast(x, cutoff):
+    """频域低通，速度远快于一阶递推，音色略硬但听不出差别"""
+    spec = np.fft.rfft(x)
+    freqs = np.fft.rfftfreq(len(x), 1.0 / SR)
+    spec *= 1.0 / (1.0 + (freqs / cutoff) ** 2)
+    return np.fft.irfft(spec, n=len(x))
+
+
+def highpass_fast(x, cutoff):
+    spec = np.fft.rfft(x)
+    freqs = np.fft.rfftfreq(len(x), 1.0 / SR)
+    spec *= (freqs / cutoff) ** 2 / (1.0 + (freqs / cutoff) ** 2)
+    return np.fft.irfft(spec, n=len(x))
+
+
+def normalize(x, peak=0.9):
+    m = np.max(np.abs(x)) or 1.0
+    return x / m * peak
+
+
+def fade(x, fin=0.01, fout=0.05):
+    n = len(x)
+    a = int(fin * SR)
+    b = int(fout * SR)
+    if a:
+        x[:a] *= np.linspace(0, 1, a)
+    if b:
+        x[-b:] *= np.linspace(1, 0, b)
+    return x
+
+
+def fire_ignite(dur=1.3):
+    """点燃：一口气的"呼" + 几声细碎爆响"""
+    n = int(dur * SR)
+    rng = np.random.default_rng(7)
+    noise = rng.standard_normal(n)
+
+    # 主体：先高频再迅速闷下去的气流
+    body = lowpass_fast(noise, 1800)
+    env = np.exp(-3.2 * np.linspace(0, 1, n)) * (1 - np.exp(-np.linspace(0, 1, n) * 40))
+    body = body * env * 0.8
+
+    # 爆响：指数衰减的短脉冲，随机分布在前 0.7s
+    crackle = np.zeros(n)
+    for _ in range(14):
+        pos = int(rng.uniform(0.01, 0.7) * SR)
+        ln = int(rng.uniform(0.004, 0.02) * SR)
+        if pos + ln >= n:
+            continue
+        seg = rng.standard_normal(ln) * np.exp(-np.linspace(0, 6, ln))
+        crackle[pos:pos + ln] += seg * rng.uniform(0.25, 0.9)
+
+    x = body + highpass_fast(crackle, 900) * 0.6
+    return fade(normalize(x, 0.85), 0.005, 0.25)
+
+
+def whiteout(dur=5.0):
+    """白光过曝：缓慢上升的噪声洪流 + 逐渐失谐的高频泛音"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    rng = np.random.default_rng(11)
+    noise = rng.standard_normal(n)
+
+    rise = (t / dur) ** 2.6                       # 后段猛然涌起
+    band = lowpass_fast(noise, 900)
+    band = band * (0.35 + 0.65 * rise)
+    air = highpass_fast(noise, 4000) * rise * 0.5
+
+    # 泛音层：三路正弦轻微失谐，模拟"非人间的和声"
+    tone = np.zeros(n)
+    for f, det in [(196.0, 0.0), (294.0, 1.7), (392.0, -2.3), (588.0, 3.1)]:
+        tone += np.sin(2 * np.pi * (f + det) * t + rng.uniform(0, 6))
+    tone /= 4
+    tone *= (0.15 + 0.85 * rise) * (1 + 0.15 * np.sin(2 * np.pi * 5.5 * t))
+
+    x = band * 0.7 + air * 0.5 + tone * 0.55
+    # 结尾留一点余响，避免"啪"地截断
+    tail = np.exp(-np.maximum(0, t - (dur - 0.9)) * 3.0)
+    x *= np.minimum(1.0, tail + 0.25)
+    return fade(normalize(x, 0.92), 0.02, 0.5)
+
+
+def hum(dur=3.2):
+    """石板的空灵嗡鸣：低频双音 + 极轻的金属泛音"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    x = (np.sin(2 * np.pi * 62 * t) * 0.55 +
+         np.sin(2 * np.pi * 93.5 * t) * 0.3 +
+         np.sin(2 * np.pi * 186 * t) * 0.12)
+    x *= 0.6 + 0.4 * np.sin(2 * np.pi * 6.5 * t)      # 缓慢呼吸
+    x += np.random.default_rng(3).standard_normal(n) * 0.02
+    x = lowpass_fast(x, 3000)
+    x *= np.minimum(1.0, np.minimum(t / 0.4, (dur - t) / 0.9))
+    return fade(normalize(x, 0.8), 0.05, 0.4)
+
+
+def write_wav(path, x):
+    pcm = np.clip(x, -1, 1)
+    pcm = (pcm * 32767).astype("<i2")
+    import wave
+    with wave.open(path, "wb") as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(SR)
+        f.writeframes(pcm.tobytes())
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    ff = imageio_ffmpeg.get_ffmpeg_exe()
+    jobs = {"fire-ignite": fire_ignite(), "whiteout": whiteout(), "hum": hum()}
+    for name, data in jobs.items():
+        wav = os.path.join(OUT, f"_{name}.wav")
+        write_wav(wav, data)
+        mp3 = os.path.join(OUT, f"{name}.mp3")
+        subprocess.run([ff, "-y", "-hide_banner", "-loglevel", "error", "-i", wav,
+                        "-ac", "1", "-ar", "44100", "-b:a", "96k", "-map_metadata", "-1", mp3],
+                       check=True)
+        os.remove(wav)
+        print(f"[ok] {name}  {os.path.getsize(mp3) // 1024} KB")
+
+
+if __name__ == "__main__":
+    main()

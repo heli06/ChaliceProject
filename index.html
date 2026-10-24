@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0a0908">
+<title>以圣杯之名：残夜</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0908'/%3E%3Cpath d='M10 7h12l-1.6 8a4.4 4.4 0 0 1-8.8 0z' fill='%23c8a35a'/%3E%3Crect x='14.6' y='19' width='2.8' height='6' fill='%23c8a35a'/%3E%3Cpath d='M11 25h10' stroke='%238c2a1e' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="src/styles/tokens.css">
+<link rel="stylesheet" href="src/styles/base.css">
+<link rel="stylesheet" href="src/styles/scene.css">
+<link rel="stylesheet" href="src/styles/panel.css">
+<link rel="stylesheet" href="src/styles/modal.css">
+<link rel="stylesheet" href="src/styles/overlay.css">
+<link rel="stylesheet" href="src/styles/responsive.css">
+</head>
+<body>
+
+<!-- 竖屏提示 -->
+<div class="rotate-hint" id="rotate-hint">
+  <div class="rotate-hint__icon"></div>
+  <p>请横置手机，以横屏游玩</p>
+</div>
+
+<!-- 16:9 舞台：所有内容坐标都以它为准 -->
+<div class="stage" id="stage">
+
+  <!-- 底层：主场景 -->
+  <div class="scene" id="scene">
+    <img class="scene__bg" id="scene-bg" alt="" draggable="false">
+    <div class="scene__veil" id="scene-veil"></div>
+    <div class="scene__hotspots" id="hotspots"></div>
+
+    <!-- 场景边缘切换按钮（内容与显隐由 sceneView 控制） -->
+    <button class="scene__edge scene__edge--left" id="edge-left" hidden><span></span></button>
+    <button class="scene__edge scene__edge--right" id="edge-right" hidden><span></span></button>
+
+    <!-- 场景字幕 / 引导 -->
+    <div class="subtitle" id="subtitle" hidden></div>
+
+    <!-- 选中道具的浮标 -->
+    <div class="held" id="held" hidden>
+      <span class="held__icon" id="held-icon"></span>
+      <span class="held__name" id="held-name"></span>
+      <button class="held__x" id="held-cancel" aria-label="取消选中">×</button>
+    </div>
+
+    <!-- 任务目标（左上角，可折叠） -->
+    <div class="quest" id="quest" data-open="true">
+      <button class="quest__head" id="quest-head">
+        <span class="quest__seal"></span>
+        <span class="quest__title">当前目标</span>
+      </button>
+      <ul class="quest__list" id="quest-list"></ul>
+    </div>
+  </div>
+
+  <!-- 中层：底部抽屉 -->
+  <div class="panel" id="panel" data-open="false">
+    <button class="panel__close" id="panel-close">
+      <span>收起</span><i></i>
+    </button>
+    <div class="panel__body">
+      <div class="panel__left">
+        <div class="tabs">
+          <button class="tab" data-tab="items">道具</button>
+          <button class="tab" data-tab="clues">线索</button>
+        </div>
+        <div class="grid" id="grid"></div>
+      </div>
+      <div class="panel__right">
+        <div class="item-info" id="item-info" hidden></div>
+        <div class="slots">
+          <div class="slot" data-slot="0"><span>槽位 A</span></div>
+          <div class="slot__plus">+</div>
+          <div class="slot" data-slot="1"><span>槽位 B</span></div>
+        </div>
+        <div class="panel__actions">
+          <button class="btn btn--ghost" id="btn-clear">清空槽位</button>
+          <button class="btn btn--primary" id="btn-combine" disabled>尝试交互</button>
+        </div>
+        <p class="panel__hint" id="panel-hint">点选两件物品放入槽位，再尝试交互</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部常驻栏 -->
+  <div class="dock" id="dock">
+    <button class="dock__btn" data-open="items">道具背包</button>
+    <button class="dock__btn" data-open="clues">线索卷宗</button>
+    <button class="dock__btn dock__btn--look" id="btn-look">观察四周</button>
+    <button class="dock__btn dock__btn--icon" id="btn-sfx" aria-label="音效开关" title="音效">♪</button>
+    <button class="dock__btn dock__btn--icon" id="btn-bgm" aria-label="音乐开关" title="音乐">♫</button>
+    <button class="dock__btn dock__btn--icon" id="btn-menu" aria-label="菜单" title="菜单">☰</button>
+  </div>
+
+  <!-- 系统菜单 -->
+  <div class="menu" id="menu" hidden>
+    <div class="menu__row menu__row--head">游戏设置</div>
+    <button class="menu__row" id="menu-sfx"><span>音效</span><b data-on="1">开</b></button>
+    <button class="menu__row" id="menu-bgm"><span>音乐</span><b data-on="1">开</b></button>
+    <button class="menu__row menu__row--danger" id="menu-restart"><span>重新开始</span><b>›</b></button>
+    <p class="menu__tip">重新开始会清空当前存档</p>
+  </div>
+
+  <!-- 开场 -->
+  <div class="prologue" id="prologue" hidden>
+    <button class="prologue__skip" id="prologue-skip">跳过 ›</button>
+    <div class="prologue__lines" id="prologue-lines"></div>
+  </div>
+
+  <!-- 顶层：模态弹窗 -->
+  <div class="modal" id="modal" data-open="false">
+    <div class="modal__mask" id="modal-mask"></div>
+    <div class="modal__panel" id="modal-panel" data-kind="reader"></div>
+  </div>
+
+  <!-- 提示条 -->
+  <div class="toast-wrap" id="toast-wrap"></div>
+
+  <!-- 存档提示 -->
+  <div class="saved" id="saved">已存档</div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
