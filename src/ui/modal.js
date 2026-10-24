@@ -3,10 +3,13 @@ import { docOf, docTitle } from '../data/docs.js';
 import { clueView, SLANG_TABLE_ID } from '../data/clues.js';
 import { SLANG_ORDER, SLANG_COPY, slangEntry, slangSolved, slangSolvedList } from '../data/slang.js';
 import { LOCK_COLS, LOCK_TARGET, LOCK_COLORS, LOCK_LEFT, LOCK_IS_GIVEN, LOCK_REVEAL_AFTER } from '../data/lock.js';
+import { QUIZ, TIMELINE, MUSTER_COPY } from '../data/muster.js';
 import { iconOf } from '../data/items.js';
 import { initAlchemy, stopAlchemy } from './alchemy.js';
-// 炼金台在 openAlchemy 里自己接管面板，这里只把入口转出去
+import { initAstrolabe } from './astrolabe.js';
+// 炼金台 / 星盘都在自己的模块里接管面板，这里只把入口转出去
 export { openAlchemy } from './alchemy.js';
+export { openAstrolabe } from './astrolabe.js';
 
 let modal, mask, panelEl, ctx;
 let currentDoc = null;
@@ -19,6 +22,7 @@ export function initModal(r, context) {
   ctx = context;
 
   initAlchemy({ ctx: context, panelEl, modalEl: modal, closeModal });
+  initAstrolabe({ ctx: context, panelEl, modalEl: modal, closeModal });
   mask.addEventListener('click', () => closeModal());
 
   // 阅读器支持左右方向键翻页
@@ -562,6 +566,187 @@ function solveSlang(word, btn) {
     openClue(`kw:${word}`);
     ctx.toast(all ? SLANG_COPY.allRight : SLANG_COPY.right(word, entry.answer), 'info', 3800);
   }, 460);
+}
+
+/* ---------------- 出营前的清点（阶段六） ---------------- */
+/**
+ * 10 道选择题 + 1 道事件时间线排序题（raw/story/解谜路径 阶段六）。
+ * 答对一题才进下一题；答错只提示错误、停在原题。
+ * 进度存进 flags.musterStep，关掉面板再进来从答错的那题接着问。
+ * 全部答对 → flags.musterDone，交给第一幕（杰特进帐）。
+ */
+export function openMuster({ onSolved } = {}) {
+  // 已经答完的：直接放行，别让人对着空面板
+  if (ctx.flag('musterDone')) {
+    closeModal({ silent: true });
+    setTimeout(() => onSolved?.(), 160);
+    return;
+  }
+
+  ctx.play('doc-open', { volume: 0.45 });
+  panelEl.dataset.kind = 'muster';
+  let index = Math.min(Number(ctx.state.flags.musterStep) || 0, QUIZ.length);
+
+  panelEl.innerHTML = `
+    <div class="sheet" data-single="true">
+      <button class="sheet__close" aria-label="关闭">×</button>
+      <h2 class="sheet__title">${MUSTER_COPY.title}</h2>
+      <div class="sheet__rule"></div>
+      <div class="sheet__body">
+        <p class="sheet__tag muster__count"></p>
+        <p class="muster__intro">${MUSTER_COPY.intro}</p>
+        <div class="muster__stage"></div>
+      </div>
+    </div>`;
+
+  panelEl.querySelector('.sheet__close').addEventListener('click', () => closeModal());
+
+  const countEl = panelEl.querySelector('.muster__count');
+  const stageEl = panelEl.querySelector('.muster__stage');
+  const alive = () => isModalOpen() && panelEl.dataset.kind === 'muster';
+
+  /* ---------- 选择题 ---------- */
+  function drawQuiz() {
+    const q = QUIZ[index];
+    countEl.textContent = `${MUSTER_COPY.tag} · 第 ${index + 1} / ${QUIZ.length} 题`;
+    stageEl.innerHTML = `
+      <p class="quiz__ask">${q.ask}</p>
+      <div class="quiz__opts">
+        ${q.options.map((o, i) => `
+          <button class="quiz__opt" data-opt="${i}">
+            <b>${'ABCD'[i]}</b><span>${o.label}</span>
+          </button>`).join('')}
+      </div>
+      <p class="quiz__tip" hidden></p>`;
+
+    const tip = stageEl.querySelector('.quiz__tip');
+    stageEl.querySelectorAll('.quiz__opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        const opt = q.options[Number(btn.dataset.opt)];
+        if (!opt.right) {
+          btn.classList.remove('is-wrong');
+          void btn.offsetWidth;
+          btn.classList.add('is-wrong');
+          ctx.play('denied', { volume: 0.55 });
+          tip.hidden = false;
+          tip.classList.remove('is-right');
+          tip.textContent = MUSTER_COPY.wrong;
+          return;
+        }
+        stageEl.querySelectorAll('.quiz__opt').forEach((b) => { b.disabled = true; });
+        btn.classList.add('is-right');
+        ctx.play('combine-ok', { volume: 0.5 });
+        tip.hidden = false;
+        tip.classList.add('is-right');
+        tip.textContent = MUSTER_COPY.right;
+
+        const next = index + 1;
+        ctx.setFlag('musterStep', next);
+        setTimeout(() => {
+          if (!alive()) return;
+          index = next;
+          if (index >= QUIZ.length) drawOrder();
+          else drawQuiz();
+        }, 520);
+      });
+    });
+  }
+
+  /* ---------- 时间线排序 ---------- */
+  function drawOrder() {
+    countEl.textContent = `${MUSTER_COPY.tag} · ${MUSTER_COPY.orderTitle}`;
+    // 九张卡要一屏放下：题头的说明先收掉
+    panelEl.querySelector('.muster__intro').hidden = true;
+    const order = shuffleTimeline();
+    let picked = -1;
+
+    stageEl.innerHTML = `
+      <p class="quiz__ask">${MUSTER_COPY.orderAsk}</p>
+      <p class="muster__hint">${MUSTER_COPY.orderTip}</p>
+      <ol class="order__list"></ol>
+      <div class="order__foot">
+        <button class="btn btn--primary muster__check">${MUSTER_COPY.orderBtn}</button>
+        <p class="quiz__tip" hidden></p>
+      </div>`;
+
+    const listEl = stageEl.querySelector('.order__list');
+    const tipEl = stageEl.querySelector('.quiz__tip');
+    const checkBtn = stageEl.querySelector('.muster__check');
+
+    function paint() {
+      listEl.innerHTML = order.map((id, pos) => `
+        <li class="order__card${pos === picked ? ' is-picked' : ''}" data-pos="${pos}">
+          <b>${pos + 1}</b><span>${TIMELINE[id]}</span>
+        </li>`).join('');
+    }
+
+    listEl.addEventListener('click', (e) => {
+      const card = e.target.closest('.order__card');
+      if (!card) return;
+      const pos = Number(card.dataset.pos);
+      if (picked < 0) {
+        picked = pos;
+        paint();
+        ctx.play('lock-rod', { volume: 0.35 });
+        return;
+      }
+      if (picked === pos) {
+        picked = -1;
+        paint();
+        return;
+      }
+      [order[picked], order[pos]] = [order[pos], order[picked]];
+      picked = -1;
+      paint();
+      ctx.play('lock-rod', { volume: 0.45 });
+    });
+
+    checkBtn.addEventListener('click', () => {
+      const ok = order.every((id, pos) => id === pos);
+      if (!ok) {
+        listEl.classList.remove('is-shake');
+        void listEl.offsetWidth;
+        listEl.classList.add('is-shake');
+        ctx.play('denied', { volume: 0.55 });
+        tipEl.hidden = false;
+        tipEl.classList.remove('is-right');
+        tipEl.textContent = MUSTER_COPY.orderWrong;
+        return;
+      }
+      checkBtn.disabled = true;
+      ctx.play('lock-open', { volume: 0.55 });
+      tipEl.hidden = false;
+      tipEl.classList.add('is-right');
+      tipEl.textContent = MUSTER_COPY.orderRight;
+      ctx.setFlag('musterStep', QUIZ.length);
+      ctx.setFlag('musterDone');
+      ctx.done('q-out');
+      setTimeout(() => {
+        if (!alive()) return;
+        closeModal({ silent: true });
+        setTimeout(() => onSolved?.(), 200);
+      }, 1000);
+    });
+
+    paint();
+  }
+
+  if (index >= QUIZ.length) drawOrder();
+  else drawQuiz();
+
+  modal.dataset.open = 'true';
+}
+
+/** 打乱 0..n-1，避开"一打开就是正确答案" */
+function shuffleTimeline() {
+  const arr = TIMELINE.map((_, i) => i);
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  if (arr.every((v, i) => v === i)) [arr[0], arr[1]] = [arr[1], arr[0]];
+  return arr;
 }
 
 /* ---------------- 富文本 ---------------- */

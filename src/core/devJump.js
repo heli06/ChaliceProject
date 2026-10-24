@@ -88,14 +88,66 @@ function alchemyReady() {
   };
 }
 
+/** 验金也做完了：只剩门口的清点。用于测阶段六 / 阶段七 */
+function gateReady() {
+  const s = alchemyReady();
+  return {
+    ...s,
+    selected: null,
+    items: s.items.filter(i => i !== 'gold-coin'),
+    flags: { ...s.flags, goldVerified: true, musterStep: 0 },
+    quests: [{ id: 'q-out', text: '出去看看？', done: false }],
+    ui: { ...s.ui, panelOpen: false }
+  };
+}
+
+/** 清点也答完了：第一幕还没演，点外帐出口补演（杰特进帐） */
+function tentReady() {
+  const s = gateReady();
+  return {
+    ...s,
+    items: s.items.filter(i => i !== 'touchstone-marked' && i !== 'touchstone'),
+    flags: { ...s.flags, musterStep: 10, musterDone: true, jettEntered: true },
+    quests: [{ id: 'q-time', text: '用星盘看看，现在什么时辰了。', done: false }]
+  };
+}
+
+/** 星盘也读过了：落在营门外，第二幕过场自动开演 */
+function outsideReady() {
+  const s = tentReady();
+  return {
+    ...s,
+    scene: 'outside',
+    flags: { ...s.flags, timeRead: true, jettLeft: true },
+    quests: [{ id: 'q-communion', text: '到营门外去：圣餐礼要开始了。', done: false }]
+  };
+}
+
+/** 圣餐礼已经开始：直接进尾声 */
+function endingReady() {
+  const s = outsideReady();
+  return {
+    ...s,
+    flags: { ...s.flags, communionStarted: true }
+  };
+}
+
 /**
  * 读取 ?dev= 的值并返回要替换的 state；没有参数或值不认识时返回 null。
- * 传 1 / alchemy 都算"跳到炼金"。
+ *   alchemy / 1  → 只剩验金
+ *   gate         → 验金已完成，站在外帐门口等清点
+ *   tent         → 清点已过，点出口补演第一幕
+ *   outside      → 星盘也读完了，落在营门外（过场自动演到尾声）
+ *   ending       → 圣餐礼已开始，直接看尾声
  */
 export function applyDevJump(raw) {
   const mode = String(raw || '').trim().toLowerCase();
   if (!mode) return null;
   if (mode === '1' || mode === 'alchemy') return alchemyReady();
-  console.warn(`[dev] 未知的跳关参数：${raw}（目前只有 alchemy）`);
+  if (mode === 'gate') return gateReady();
+  if (mode === 'tent') return tentReady();
+  if (mode === 'outside') return outsideReady();
+  if (mode === 'ending') return endingReady();
+  console.warn(`[dev] 未知的跳关参数：${raw}（可用：alchemy / gate / tent / outside / ending）`);
   return null;
 }

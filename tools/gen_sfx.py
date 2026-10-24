@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
 """
 合成第一章需要的几个"物理采样不好找"的音效（全部用 numpy 现场算，再交给 ffmpeg 转 mp3）。
-输出：assets/audio/{fire-ignite, whiteout, hum}.mp3
-用法：python tools/gen_sfx.py
+输出：assets/audio/{fire-ignite, whiteout, hum, wind, wind-2, wind-3}.mp3
+用法：python tools/gen_sfx.py            # 全部重做
+      python tools/gen_sfx.py wind wind-2 # 只重做指定的几个
 """
 import os
+import sys
 import subprocess
 import numpy as np
 import imageio_ffmpeg
@@ -121,6 +123,27 @@ def hum(dur=3.2):
     return fade(normalize(x, 0.8), 0.05, 0.4)
 
 
+def wind(dur=6.4, seed=23, body_cut=420, gust_period=0.17, gust2_period=0.43, leaf_period=0.37):
+    """一阵风：低频气流打底，阵风包络忽强忽弱，高频带一点枯草沙沙。
+
+    换个 seed / 时长 / 滤波截止与阵风周期，就是另一阵听起来不一样的风。
+    """
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    rng = np.random.default_rng(seed)
+    noise = rng.standard_normal(n)
+
+    body = lowpass_fast(noise, body_cut) * 2.2
+    # 两段不同周期的阵风叠在一起，听起来不像循环
+    gust = 0.3 + 0.7 * (0.5 + 0.5 * np.sin(2 * np.pi * gust_period * t + 1.1)) ** 2
+    gust *= 0.55 + 0.45 * (0.5 + 0.5 * np.sin(2 * np.pi * gust2_period * t + 2.7))
+    leaf = highpass_fast(noise, 2400) * 0.16 * (0.3 + 0.7 * np.sin(2 * np.pi * leaf_period * t + 0.4) ** 2)
+
+    x = (body + leaf) * gust
+    x *= np.minimum(1.0, np.minimum(t / 0.9, (dur - t) / 1.3))
+    return fade(normalize(x, 0.72), 0.03, 0.55)
+
+
 def write_wav(path, x):
     pcm = np.clip(x, -1, 1)
     pcm = (pcm * 32767).astype("<i2")
@@ -132,11 +155,23 @@ def write_wav(path, x):
         f.writeframes(pcm.tobytes())
 
 
-def main():
+def main(only=None):
     os.makedirs(OUT, exist_ok=True)
     ff = imageio_ffmpeg.get_ffmpeg_exe()
-    jobs = {"fire-ignite": fire_ignite(), "whiteout": whiteout(), "hum": hum()}
+    jobs = {
+        "fire-ignite": fire_ignite(),
+        "whiteout": whiteout(),
+        "hum": hum(),
+        # 三阵不同的风：音色、阵风节奏、时长都错开，随机播放时不像复读
+        "wind": wind(),
+        "wind-2": wind(dur=7.6, seed=41, body_cut=340,
+                       gust_period=0.13, gust2_period=0.31, leaf_period=0.29),
+        "wind-3": wind(dur=5.6, seed=67, body_cut=520,
+                       gust_period=0.23, gust2_period=0.53, leaf_period=0.47),
+    }
     for name, data in jobs.items():
+        if only and name not in only:
+            continue
         wav = os.path.join(OUT, f"_{name}.wav")
         write_wav(wav, data)
         mp3 = os.path.join(OUT, f"{name}.mp3")
@@ -148,4 +183,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

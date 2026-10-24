@@ -6,6 +6,7 @@
  *   onClick—— 拿到上下文 ctx（见 main.js），做判定与演出
  */
 import { clueOf } from './clues.js';
+import { playTentBriefing } from '../ui/tentScene.js';
 
 export const SCENES = {
   /* ================= 内帐 ================= */
@@ -130,8 +131,23 @@ export const SCENES = {
       right: {
         label: '走出营帐',
         onClick(ctx) {
-          ctx.toast('前面的区域，以后再来探索吧。', 'warn');
-          ctx.play('denied');
+          // 任务目标没走完，门口不放人（原文：「前面的区域，以后再来探索吧」）
+          if (!ctx.flag('goldVerified')) {
+            ctx.toast('前面的区域，以后再来探索吧。', 'warn', 3600);
+            ctx.play('denied');
+            return;
+          }
+          // 出门前先整理情报：10 道选择题 + 时间线排序
+          if (!ctx.flag('musterDone')) {
+            ctx.openMuster({ onSolved: () => playTentBriefing(ctx) });
+            return;
+          }
+          // 清点过了、星盘还没读：补演第一幕（例如在第一幕里刷新）
+          if (!ctx.flag('timeRead')) {
+            playTentBriefing(ctx);
+            return;
+          }
+          ctx.go('outside');
         }
       }
     },
@@ -302,6 +318,15 @@ export const SCENES = {
         }
       }
     ]
+  },
+
+  /* ================= 营门外（第二幕：过场） ================= */
+  outside: {
+    name: '营门外',
+    bg: 'assets/bg/communion.jpg',
+    lit: () => true,
+    // 第二幕是纯过场：进场景自动演到圣餐礼，没有可点的光点，也没有回头路
+    hotspots: []
   }
 };
 

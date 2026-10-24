@@ -34,6 +34,7 @@
 | `fire-ignite.mp3` | 蜡烛被点燃 | 带包络的带通噪声 + 随机爆响脉冲 |
 | `whiteout.mp3` | 尾声全屏白光过曝 | 上升噪声洪流 + 四路失谐正弦泛音 |
 | `hum.mp3` | 黑石板嗡鸣 | 62Hz/93.5Hz 双音 + 呼吸式调幅 + 极轻噪声 |
+| `wind.mp3` / `wind-2.mp3` / `wind-3.mp3` | 营帐外的风（随机取一阵） | 低频气流 + 双段阵风包络 + 枯草沙沙，三种时长与滤波参数各不同 |
 
 ## 三、编码规格
 
@@ -45,5 +46,6 @@
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/fetch_audio.ps1   # 下载 + 截取 + 转码
-python tools/gen_sfx.py                                          # 重新合成三个音效
+python tools/gen_sfx.py                                          # 重新合成全部合成音效
+python tools/gen_sfx.py wind wind-2 wind-3                       # 只重做风声
 ```

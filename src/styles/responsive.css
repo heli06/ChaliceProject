@@ -69,6 +69,31 @@
 .quiz__opt b { width: max(1.9cqw, 22px); height: max(1.9cqw, 22px); font-size: max(.82cqw, 12px); }
 .quiz__tip { font-size: max(.92cqw, 12px); }
 .quiz__open { font-size: max(.92cqw, 12px); }
+
+/* 出营前的清点 */
+.muster__count { font-size: max(.9cqw, 12px); }
+.muster__intro { font-size: max(1cqw, 13px); }
+.muster__hint { font-size: max(.88cqw, 12px); }
+.muster__basis { font-size: max(.92cqw, 13px); }
+.muster__done-title { font-size: max(1.5cqw, 17px); }
+.muster__done-body { max-width: 58cqw; font-size: max(1.04cqw, 14px); }
+
+/* 星盘：步骤条、说明、读数与对白 */
+.astro__steps { font-size: max(.86cqw, 12px); }
+.astro__goal { font-size: max(.96cqw, 13px); }
+.astro__tip { font-size: max(.92cqw, 12px); }
+.astro__time { font-size: max(1.4cqw, 17px); }
+.astro__line { font-size: max(1cqw, 13px); }
+.astro__ring-label,
+.astro__hour-label,
+.astro__label { font-size: max(.68cqw, 11px); }
+
+/* 尾声 */
+.epilogue__line { max-width: 82cqw; font-size: max(1.15cqw, 14px); }
+.epilogue__skip { font-size: max(.92cqw, 12px); }
+.epilogue__title { font-size: max(3.4cqw, 30px); }
+.epilogue__sub { font-size: max(1.05cqw, 13px); }
+.epilogue__boot { font-size: max(11cqw, 13px); }
 .slot { font-size: max(.82cqw, 11px); }
 .panel__hint { font-size: max(.82cqw, 11px); }
 
@@ -165,6 +190,11 @@
 
   /* 拼豆锁：横版 9×7，格子按可用高度顶满 */
   .lock { --cell: min(4cqw, 7.6cqh); }
+
+  /* 星盘：矮屏上盘面别把按钮顶出纸页；盘面越小越难对准，量角器要留够高度 */
+  .astro__svg { max-height: 42cqh; }
+  .astro.is-done .astro__svg { max-height: 22cqh; }
+  .astro__goal { min-height: 0; }
 }
 
 /**

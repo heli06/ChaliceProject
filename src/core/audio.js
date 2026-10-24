@@ -28,6 +28,9 @@ const SRC = {
   'chant-dark': 'chant-dark.mp3',
   'whiteout':   'whiteout.mp3',
   'hum':        'hum.mp3',
+  'wind':       'wind.mp3',
+  'wind-2':     'wind-2.mp3',
+  'wind-3':     'wind-3.mp3',
   'bgm-explore':'bgm-explore.mp3'
 };
 
@@ -243,6 +246,18 @@ export function bgm(name, { volume = 0.16, fade = 1800 } = {}) {
 }
 
 export function stopBgm() { bgm(null); }
+
+/** 立刻掐断 BGM（不淡出）：尾声「圣咏戛然而止」用这个 */
+export function cutBgm() {
+  clearInterval(bgmRamp);
+  bgmName = null;
+  if (bgmNode) {
+    pendingPlay.delete(bgmNode);
+    bgmNode.pause();
+    bgmNode.currentTime = 0;
+    bgmNode = null;
+  }
+}
 
 export function isSfxOn() { return sfxOn; }
 export function isBgmOn() { return bgmOn; }

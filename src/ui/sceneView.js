@@ -80,7 +80,8 @@ function renderHotspots(state, scene) {
 
 function renderEdges(state, scene) {
   const bind = (btn, cfg, side) => {
-    if (!cfg) { btn.hidden = true; return; }
+    // when 让出口能随剧情收起来（例如圣餐礼开始后就回不去营帐了）
+    if (!cfg || (cfg.when && !cfg.when(state))) { btn.hidden = true; return; }
     btn.hidden = false;
     btn.dataset.side = side;
     btn.querySelector('span').textContent = cfg.label;

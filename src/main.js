@@ -9,9 +9,14 @@ import { applyDevJump } from './core/devJump.js';
 import * as audio from './core/audio.js';
 import { initScene, renderScene, flashHotspots } from './ui/sceneView.js';
 import { initPanel, renderPanel } from './ui/panel.js';
-import { initModal, openDoc, openShot, openClue, openInspect, openSlangQuiz, openLock, openAlchemy, closeModal, isModalOpen } from './ui/modal.js';
+import { initModal, openDoc, openShot, openClue, openInspect, openSlangQuiz, openLock, openAlchemy, openMuster, openAstrolabe, closeModal, isModalOpen } from './ui/modal.js';
 import { initToast, toast } from './ui/toast.js';
 import { initPrologue } from './ui/prologue.js';
+import { initEpilogue, playEpilogue } from './ui/epilogue.js';
+import {
+  initParley, parley, advance as parleyAdvance, hideParley,
+  showPortrait, hidePortrait, isParleyActive
+} from './ui/parley.js';
 import { clueView } from './data/clues.js';
 import { SLANG_COPY } from './data/slang.js';
 import { docOf } from './data/docs.js';
@@ -20,6 +25,7 @@ import { PROLOGUE_LINES } from './data/prologue.js';
 /* ---------- DOM ---------- */
 const $ = (id) => document.getElementById(id);
 const refs = {
+  stage: $('stage'),
   scene: $('scene'), bg: $('scene-bg'), hotspots: $('hotspots'),
   edgeLeft: $('edge-left'), edgeRight: $('edge-right'),
   held: $('held'), heldIcon: $('held-icon'), heldName: $('held-name'),
@@ -29,7 +35,8 @@ const refs = {
   btnClear: $('btn-clear'), btnCombine: $('btn-combine'),
   modal: $('modal'), mask: $('modal-mask'), modalPanel: $('modal-panel'),
   quest: $('quest'), questList: $('quest-list'), questHead: $('quest-head'),
-  toastWrap: $('toast-wrap'), saved: $('saved'),
+  toastWrap: $('toast-wrap'), saved: $('saved'), subtitle: $('subtitle'),
+  blackout: $('blackout'), blackoutText: $('blackout-text'),
   prologue: $('prologue'), prologueLines: $('prologue-lines'), prologueSkip: $('prologue-skip'),
   dock: $('dock'), btnLook: $('btn-look'),
   btnSfx: $('btn-sfx'), btnBgm: $('btn-bgm'), btnMenu: $('btn-menu'),
@@ -47,6 +54,24 @@ const isNewGame = !saved && !jumped;
 
 /* ---------- 交互上下文 ---------- */
 let savedTimer = null;
+let sayTimer = null;
+let sayChain = 0;
+let windTimer = null;
+/** 字幕收回去；内容一并清掉，免得下次打开前闪一下旧字 */
+function hideSubtitle() {
+  refs.subtitle.hidden = true;
+  refs.subtitle.textContent = '';
+}
+
+/** 风声有三个合成版本，每阵随机挑一个，别再像同一段复读 */
+const WIND_SFX = ['wind', 'wind-2', 'wind-3'];
+function playWind() {
+  audio.play(WIND_SFX[Math.floor(Math.random() * WIND_SFX.length)], {
+    volume: 0.07 + Math.random() * 0.08,
+    rate: 0.94 + Math.random() * 0.12,
+    channel: 'wind'
+  });
+}
 const ctx = {
   get state() { return store.get(); },
   dispatch: (a) => store.dispatch(a),
@@ -89,6 +114,8 @@ const ctx = {
   openInspect: (config) => openInspect(config),
   openLock: (config) => openLock(config),
   openAlchemy: (config) => openAlchemy(config),
+  openMuster: (config) => openMuster(config),
+  openAstrolabe: (config) => openAstrolabe(config),
 
   /** 把一件东西直接放进工作台的空槽位（线索详情里的「放入工作台」） */
   toSlot(id) {
@@ -115,6 +142,133 @@ const ctx = {
     if (sceneId === 'outer') {
       this.quest('q-search', '探索营帐。');
     }
+    if (sceneId === 'outside') this.enterCommune();
+  },
+
+  /** 第二幕：营门外的圣餐礼。过场，点击推进到石板浮起 */
+  enterCommune() {
+    if (this.flag('communionStarted')) return;
+    this.beginCutscene();
+    this.startWind();
+    this.done('q-communion');
+    this.parley([
+      { text: '夜风刺骨，火把摇曳。你走入人群。' },
+      { text: '泥泞的空地上，几百名衣衫褴褛的晨曦派士兵举着火把，围成半圆。' },
+      { text: '营地边缘的木门上，悬着一具在风中摇晃的尸体——昨晚被杰特绞死的帝国探子。肃杀的血腥味还没散去。' },
+      { text: '老神父走到人群前方。杰特站在最前排，背影笔挺。你站到他身侧。' }
+    ], {
+      onDone: () => {
+        if (store.get().scene !== 'outside' || store.get().flags.communionStarted) return;
+        this.setFlag('communionStarted');
+        this.playEpilogue();
+      }
+    });
+  },
+
+  /* ---------- 字幕 / 对白 ---------- */
+  /** 单句字幕：milliseconds 后自己收回去 */
+  say(text, ms = 3600) {
+    clearTimeout(sayTimer);
+    const el = refs.subtitle;
+    el.innerHTML = text;
+    el.hidden = false;
+    // 重播入场动画（连续两句时才有"换了一句"的感觉）
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+    sayTimer = setTimeout(hideSubtitle, ms);
+  },
+
+  /** 连播：每句按自己的时长停住，播完回调；新的连播会打断旧的 */
+  saySeq(lines, onDone) {
+    const token = ++sayChain;
+    let i = 0;
+    const step = () => {
+      if (token !== sayChain) return;
+      if (i >= lines.length) { onDone?.(); return; }
+      const line = lines[i++];
+      const ms = line.ms ?? 3600;
+      this.say(line.text ?? line, ms);
+      setTimeout(step, ms + (line.gap ?? 240));
+    };
+    step();
+  },
+
+  clearSay() {
+    sayChain++;
+    clearTimeout(sayTimer);
+    hideSubtitle();
+  },
+
+  /* ---------- 过场：对话框 / 立绘 / 点击推进 ---------- */
+  parley: (lines, opts) => parley(lines, opts),
+  advance: () => parleyAdvance(),
+  isParleyActive: () => isParleyActive(),
+  portrait: (name) => (name ? showPortrait(name) : hidePortrait()),
+  hideParley: () => hideParley(),
+
+  /** 进入过场：收掉背包 / 目标 / 出口，之后只认"点一下翻页" */
+  beginCutscene() {
+    document.body.classList.add('is-cutscene');
+    refs.stage.dataset.cutscene = 'true';
+    store.dispatch({ type: 'UI_PANEL', open: false });
+  },
+  endCutscene() {
+    document.body.classList.remove('is-cutscene');
+    delete refs.stage.dataset.cutscene;
+  },
+
+  /** 营帐外的风：一阵一阵地来，间隔随机，不是常驻底噪 */
+  startWind() {
+    if (windTimer) return;
+    const again = () => {
+      windTimer = setTimeout(() => {
+        playWind();
+        again();
+      }, 6000 + Math.random() * 9000);
+    };
+    windTimer = setTimeout(() => {
+      playWind();
+      again();
+    }, 900);
+  },
+  stopWind() {
+    clearTimeout(windTimer);
+    windTimer = null;
+    audio.cutSfx('wind', { fade: 900 });
+  },
+
+  /**
+   * 幕间黑场：黑下去 → 一行说明停留一会儿 → 换场 → 淡回画面。
+   * 换场发生在黑得最实的时候，玩家看不到场景硬切。
+   */
+  blackout(text, { hold = 1900, fade = 900, after } = {}) {
+    const box = refs.blackout;
+    refs.blackoutText.textContent = text || '';
+    box.hidden = false;
+    void box.offsetWidth;              // 让 hidden 撤掉这一帧先生效，过渡才会跑
+    box.classList.add('is-on');
+    setTimeout(() => {
+      after?.();                        // 换场：此时整屏还是黑的
+      setTimeout(() => {
+        box.classList.remove('is-on');  // 淡出，露出新场景
+        setTimeout(() => {
+          box.hidden = true;
+          refs.blackoutText.textContent = '';
+        }, fade);
+      }, hold);
+    }, fade);
+  },
+
+  bgm: audio.bgm,
+  cutBgm: audio.cutBgm,
+
+  /* ---------- 尾声 ---------- */
+  playEpilogue() {
+    this.clearSay();
+    playEpilogue({
+      onRestart: () => { clearSave(); location.replace(location.pathname); }
+    });
   },
 
   /** 读完之后：收入线索、推进剧情 */
@@ -151,13 +305,23 @@ const ctx = {
     }
   },
 
-  /** 场景环境音：只留 BGM。烛火声不做常驻底噪，捏风箱时才响 */
+  /**
+   * 场景环境音：只留 BGM。烛火声不做常驻底噪，捏风箱时才响。
+   * 尾声两段由 flags 接管：chantOn 起圣咏、curtain 收成静场（章末卡）。
+   */
   audioLoop(state) {
     audio.stopLoop();
-    // 尾声（营门外）以后换成圣咏，这里先把分支留好
-    audio.bgm(state.scene === 'outside' ? 'chant' : 'bgm-explore', { volume: 0.14 });
+    // 章末卡：一切声音收掉（圣咏是"戛然而止"，这里也硬停）
+    if (state.flags.curtain) { audio.cutBgm(); return; }
+    // 尾声的圣咏只认 chant.mp3
+    if (state.flags.chantOn) { audio.bgm('chant', { volume: 0.5, fade: 900 }); return; }
+    // 杰特一进帐，BGM 就淡出退了；后面只剩风、石板和圣咏
+    if (state.flags.jettEntered) { audio.bgm(null); return; }
+    audio.bgm('bgm-explore', { volume: 0.14 });
   }
 };
+// 尾声覆盖物要读 flags、放音效，装配时把上下文递进去
+initEpilogue(ctx);
 
 /** 配方表：a + b -> out，consume 里的道具会被消耗 */
 const RECIPES = [
@@ -188,11 +352,13 @@ const RECIPES = [
     out: ['touchstone-marked'],
     msg: '金币在试金石上划出一道暗金色的条痕，颜色有点发灰。'
   },
-  /* 强水洗条痕：劣金现形 */
+  /* 强水洗条痕：劣金现形，出口的前置条件之一 */
   {
     a: 'touchstone-marked', b: 'acid',
     consume: ['acid'],
     done: 'q-decrypt',
+    flag: 'goldVerified',
+    quest: ['q-out', '出去看看？'],
     msg: '强水淋上去，划痕冒了个泡就没了，石头本身却一点没动。这袋金币是劣货，甚至不是金币。'
   }
 ];
@@ -203,6 +369,8 @@ function tryRecipe(a, b) {
   (hit.out || []).forEach(id => store.dispatch({ type: 'ADD_ITEM', id }));
   (hit.clues || []).forEach(id => store.dispatch({ type: 'ADD_CLUE', id }));
   if (hit.done) ctx.done(hit.done);
+  if (hit.flag) ctx.setFlag(hit.flag);
+  if (hit.quest) ctx.quest(hit.quest[0], hit.quest[1]);
   store.dispatch({ type: 'CLEAR_SLOTS' });
   audio.play('combine-ok');
   toast(hit.msg || '成了。');
@@ -399,6 +567,22 @@ if (params.get('edit') === '1') {
 /* ---------- 启动 ---------- */
 const prologue = initPrologue({ root: refs.prologue, lines: refs.prologueLines, skip: refs.prologueSkip });
 
+initParley(refs.stage);
+
+// 过场推进：点画面任意处 / 空格 / 回车
+refs.stage.addEventListener('pointerup', (e) => {
+  if (!isParleyActive()) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  parleyAdvance();
+});
+window.addEventListener('keydown', (e) => {
+  if (!isParleyActive()) return;
+  if (e.key === ' ' || e.key === 'Enter') {
+    e.preventDefault();
+    parleyAdvance();
+  }
+});
+
 syncAudioUI();
 renderAll(store.get());
 if (isNewGame) {
@@ -406,6 +590,21 @@ if (isNewGame) {
     ctx.quest('q-wake', '身上没有一点力气……先想办法恢复吧');
   });
 }
+// 尾声进行到一半刷新：接着放，别把人晾在空营门外
+if (store.get().flags.communionStarted) {
+  setTimeout(() => ctx.playEpilogue(), 700);
+}
+// 停在营门外的过场里刷新：把第二幕重演一遍（否则只剩一张静止的底图）
+if (!isNewGame && store.get().scene === 'outside' && !store.get().flags.communionStarted) {
+  setTimeout(() => ctx.enterCommune(), 600);
+}
 if (jumped) {
-  toast('跳关：前置都已完成，只剩验金币。道具栏里备好了完整的炼金套装，点「使用」开炉。', 'info', 6400);
+  const mode = String(params.get('dev') || '').toLowerCase();
+  const tips = {
+    gate: '跳关：验金已过，站在外帐门口。点右侧「走出营帐」开始清点（10 题 + 时间线）。',
+    tent: '跳关：清点已过，站在外帐门口。点右侧「走出营帐」补演第一幕（杰特进帐）。',
+    outside: '跳关：清点与星盘都已完成，落在营门外。过场会自动演到圣餐礼。',
+    ending: '跳关：圣餐礼已开始，直接看尾声。'
+  };
+  toast(tips[mode] || '跳关：前置都已完成，只剩验金币。道具栏里备好了完整的炼金套装，点「使用」开炉。', 'info', 6400);
 }
