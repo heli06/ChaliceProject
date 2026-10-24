@@ -8,6 +8,7 @@ import { iconOf } from '../data/items.js';
 let modal, mask, panelEl, ctx;
 let currentDoc = null;
 let pageState = null;   // { body, pager, pages, index }
+let alchemyTimer = null;  // 炼金火候条的计时器，关窗时要停
 
 export function initModal(r, context) {
   modal = r.modal;
@@ -31,6 +32,8 @@ export function closeModal() {
   if (!isModalOpen()) return;
   modal.dataset.open = 'false';
   pageState = null;
+  clearInterval(alchemyTimer);
+  alchemyTimer = null;
   ctx.play('doc-close', { volume: 0.5 });
   const docId = currentDoc;
   currentDoc = null;
@@ -303,16 +306,18 @@ export function openLock({ tries = 0, onFail, onSolved } = {}) {
       <button class="sheet__close" aria-label="关闭">×</button>
       <h2 class="sheet__title">包铁皮的橡木箱</h2>
       <div class="sheet__rule"></div>
-      <p class="inspect__hint">箱盖上嵌着一片方格，边上的凹槽里插着几根染过色的铁棍。似乎要拼成特定的图案，才能解锁。从右侧选择对应颜色的铁棍，填入左边的方格里。</p>
       <div class="lock">
         <div class="lock__grid" style="--cols:${LOCK_COLS}"></div>
-        <div class="lock__rods"></div>
-      </div>
-      <p class="lock__tip" hidden></p>
-      <div class="lock__actions">
-        <button class="btn btn--primary" data-act="confirm">确认完成</button>
-        <button class="btn" data-act="reset">重新摆</button>
-        <button class="btn" data-act="reveal" hidden>查看正确答案</button>
+        <div class="lock__side">
+          <p class="inspect__hint">箱盖凹槽里插着几根染色的铁棍。选一根填进格子，拼成正确的图案。</p>
+          <div class="lock__rods"></div>
+          <p class="lock__tip" hidden></p>
+          <div class="lock__actions">
+            <button class="btn btn--primary" data-act="confirm">确认完成</button>
+            <button class="btn" data-act="reset">重新摆</button>
+            <button class="btn" data-act="reveal" hidden>查看正确答案</button>
+          </div>
+        </div>
       </div>
     </div>`;
 
@@ -430,6 +435,187 @@ export function openLock({ tries = 0, onFail, onSolved } = {}) {
   });
 
   paint();
+  modal.dataset.open = 'true';
+}
+
+/* ---------------- 炼金（完整的炼金套装） ---------------- */
+/**
+ * 照手稿走三步：硝石与绿矾三比一 → 文火缓蒸 → 冷水镇住收集瓶。
+ * 错了只提示、不清进度，随时能重来；成了给一小滴强水。
+ */
+export function openAlchemy({ onDone } = {}) {
+  ctx.play('doc-open', { volume: 0.5 });
+  panelEl.dataset.kind = 'alchemy';
+  panelEl.innerHTML = `
+    <div class="sheet" data-single="true">
+      <button class="sheet__close" aria-label="关闭">×</button>
+      <h2 class="sheet__title">炼金套装</h2>
+      <div class="sheet__rule"></div>
+      <div class="alchemy">
+        <ol class="alchemy__steps">
+          <li data-step="1">配比</li>
+          <li data-step="2">文火</li>
+          <li data-step="3">镇瓶</li>
+        </ol>
+        <div class="alchemy__stage"></div>
+        <p class="alchemy__tip" hidden></p>
+      </div>
+    </div>`;
+
+  panelEl.querySelector('.sheet__close').addEventListener('click', closeModal);
+
+  const stage = panelEl.querySelector('.alchemy__stage');
+  const tip = panelEl.querySelector('.alchemy__tip');
+  const steps = [...panelEl.querySelectorAll('.alchemy__steps li')];
+
+  let step = 1;
+  let salt = 0;        // 硝石（要三份）
+  let vitriol = 0;     // 绿矾（要一份）
+  let cold = false;    // 收集瓶是否镇住
+  let heat = 0;
+  let heatDir = 1;
+
+  function say(text) {
+    tip.hidden = false;
+    tip.textContent = text;
+  }
+  function markStep() {
+    steps.forEach((li) => {
+      const n = Number(li.dataset.step);
+      li.dataset.state = n < step ? 'done' : n === step ? 'now' : '';
+    });
+  }
+  function stopHeat() {
+    clearInterval(alchemyTimer);
+    alchemyTimer = null;
+  }
+
+  /* 第一步：三份硝石、一份绿矾 */
+  function renderMix() {
+    markStep();
+    stage.innerHTML = `
+      <p class="alchemy__hint">手稿：硝石与绿矾，各研细，按三比一混匀。</p>
+      <div class="alchemy__row">
+        <button class="alchemy__mat" data-mat="salt"><b>硝石</b><span>${salt} 份</span></button>
+        <button class="alchemy__mat" data-mat="vitriol"><b>绿矾</b><span>${vitriol} 份</span></button>
+      </div>
+      <div class="alchemy__row">
+        <button class="btn" data-act="clear">倒回</button>
+        <button class="btn btn--primary" data-act="grind">研匀</button>
+      </div>`;
+  }
+
+  /* 第二步：火候指针来回跑，稳在文火区间才收 */
+  function renderHeat() {
+    markStep();
+    stage.innerHTML = `
+      <p class="alchemy__hint">手稿：置陶甑中，以文火缓蒸。火太旺要焦，太小气又出不来。</p>
+      <div class="alchemy__meter" data-heat="0">
+        <i class="alchemy__zone"></i>
+        <b class="alchemy__needle"></b>
+      </div>
+      <div class="alchemy__row">
+        <button class="btn btn--primary" data-act="hold">稳住火</button>
+      </div>`;
+    const meter = stage.querySelector('.alchemy__meter');
+    heat = 0;
+    heatDir = 1;
+    stopHeat();
+    alchemyTimer = setInterval(() => {
+      heat += heatDir * 2.4;
+      if (heat >= 100) { heat = 100; heatDir = -1; }
+      if (heat <= 0) { heat = 0; heatDir = 1; }
+      meter.dataset.heat = heat;
+      meter.style.setProperty('--heat', heat);
+    }, 40);
+  }
+
+  /* 第三步：先镇瓶，再接气 */
+  function renderCold() {
+    markStep();
+    stage.innerHTML = `
+      <p class="alchemy__hint">手稿：接收瓶须先以冷水镇住，否则气散尽。</p>
+      <div class="alchemy__row">
+        <button class="alchemy__mat${cold ? ' is-done' : ''}" data-act="cold">
+          <b>${cold ? '收集瓶已镇住' : '冷水镇瓶'}</b>
+          <span>${cold ? '瓶壁冰凉，可以接气了' : '浸过冷水的粗布'}</span>
+        </button>
+      </div>
+      <div class="alchemy__row">
+        <button class="btn btn--primary" data-act="collect">收火取液</button>
+      </div>`;
+  }
+
+  stage.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-act], [data-mat]');
+    if (!btn) return;
+
+    if (btn.dataset.mat) {
+      const isSalt = btn.dataset.mat === 'salt';
+      if ((isSalt ? salt : vitriol) >= 6) { say('罐子装不下了，先倒回一点。'); return; }
+      if (isSalt) salt += 1; else vitriol += 1;
+      tip.hidden = true;
+      ctx.play('grind', { volume: 0.4 });
+      renderMix();
+      return;
+    }
+
+    switch (btn.dataset.act) {
+      case 'clear':
+        salt = 0;
+        vitriol = 0;
+        tip.hidden = true;
+        ctx.play('paper-crush', { volume: 0.4 });
+        renderMix();
+        break;
+      case 'grind':
+        if (!salt && !vitriol) { say('罐子还是空的。'); return; }
+        if (salt === 3 && vitriol === 1) {
+          ctx.play('grind-2', { volume: 0.55 });
+          tip.hidden = true;
+          step = 2;
+          renderHeat();
+        } else {
+          ctx.play('denied', { volume: 0.5 });
+          say('手稿上写的是三比一，再对一遍份数。');
+        }
+        break;
+      case 'hold':
+        if (heat >= 30 && heat <= 60) {
+          stopHeat();
+          ctx.play('steam', { volume: 0.5 });
+          tip.hidden = true;
+          step = 3;
+          renderCold();
+        } else {
+          ctx.play('denied', { volume: 0.5 });
+          say(heat > 60 ? '火太旺，甑底滋滋作响，药液要焦了。' : '火太小，气迟迟不冒，再等等。');
+        }
+        break;
+      case 'cold':
+        if (cold) return;
+        cold = true;
+        ctx.play('steam', { volume: 0.4 });
+        tip.hidden = true;
+        renderCold();
+        break;
+      case 'collect':
+        if (!cold) {
+          ctx.play('denied', { volume: 0.5 });
+          say('瓶身还是温的，气一冒就散了。先把瓶镇住。');
+          return;
+        }
+        stopHeat();
+        ctx.giveItems(['acid']);
+        ctx.play('combine-ok');
+        ctx.toast('收集瓶底积下一小滴强水。手稿说：滴金成痕，滴石起沫。', 'info', 4600);
+        onDone?.();
+        closeModal();
+        break;
+    }
+  });
+
+  renderMix();
   modal.dataset.open = 'true';
 }
 

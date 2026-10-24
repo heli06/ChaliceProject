@@ -35,7 +35,9 @@ export function initPanel(r, context) {
     const docBtn = e.target.closest('[data-doc]');
     if (docBtn) { ctx.openDoc(docBtn.dataset.doc); return; }
     const clueBtn = e.target.closest('[data-clue]');
-    if (clueBtn) ctx.openClue(clueBtn.dataset.clue);
+    if (clueBtn) { ctx.openClue(clueBtn.dataset.clue); return; }
+    const useBtn = e.target.closest('[data-use]');
+    if (useBtn) ctx.openAlchemy();
   });
 
   refs.btnClear.addEventListener('click', () => {
@@ -131,9 +133,11 @@ export function renderPanel(state) {
   const selIsItem = !!selId && state.items.includes(selId);
   if (selId && selIsItem) {
     const meta = itemOf(selId);
+    const readBtn = meta.doc ? `<button class="item-info__read" data-doc="${meta.doc}">翻阅</button>` : '';
+    const useBtn = meta.use ? `<button class="item-info__read" data-use="${meta.use}">使用</button>` : '';
     refs.info.hidden = false;
     refs.info.innerHTML = `
-      <b>${itemName(selId, state)}${meta.doc ? `<button class="item-info__read" data-doc="${meta.doc}">翻阅</button>` : ''}</b>
+      <b>${itemName(selId, state)}${readBtn}${useBtn}</b>
       <p>${meta.desc || '（没有更多记录）'}</p>
     `;
   } else if (selId) {

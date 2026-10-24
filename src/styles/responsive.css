@@ -26,21 +26,31 @@
 .item-info p { font-size: max(.8cqw, 11px); }
 
 .card__name { font-size: max(.72cqw, 10px); }
-.card.is-readable::after { font-size: max(.66cqw, 10px); }
 .card.is-slang::after { font-size: max(.66cqw, 10px); }
 .card.is-unread::before { font-size: max(.66cqw, 10px); }
 
 /* 包裹里的说明与"只看不拿"的文案 */
-.inspect__hint { font-size: max(.9cqw, 12px); }
+.inspect__hint { font-size: max(.9cqw, 13px); }
 .inspect__tip { font-size: max(.84cqw, 12px); }
-.inspect__note { font-size: max(.94cqw, 13px); }
-.inspect__row { min-height: 40px; }
+.inspect__note { font-size: max(.94cqw, 14px); }
+/* 条目名与右侧状态：手机上原来只有 8px 上下，读起来费劲 */
+.inspect__name { font-size: max(1.02cqw, 15px); }
+.inspect__state { font-size: max(.78cqw, 11px); }
+.inspect__icon { width: max(2.6cqw, 22px); height: max(2.6cqw, 22px); }
+.inspect__row { min-height: 44px; }
 
 /* 拼豆锁 / 文书动作条：字号与点按高度下限 */
 .sheet__acts .btn { font-size: max(.9cqw, 12px); min-height: 34px; }
 .lock__rod { font-size: max(.86cqw, 12px); }
 .lock__tip { font-size: max(.9cqw, 12px); }
 .lock__actions .btn { font-size: max(.95cqw, 12px); }
+
+/* 炼金：步骤条、材料卡与说明 */
+.alchemy__steps { font-size: max(.9cqw, 12px); }
+.alchemy__hint { font-size: max(.94cqw, 13px); }
+.alchemy__mat b { font-size: max(1.02cqw, 15px); }
+.alchemy__mat span { font-size: max(.84cqw, 12px); }
+.alchemy__tip { font-size: max(.9cqw, 13px); }
 
 /* 黑话三选一：字号与点按高度都有下限 */
 .quiz__opt { font-size: max(1.02cqw, 14px); }
@@ -141,6 +151,20 @@
   .shot { margin-bottom: 9cqh; }
   .shot__img { max-height: 70cqh; }
 
-  /* 拼豆锁：7×9 在矮屏上用宽度换一点格子边长 */
-  .lock { --cell: min(3.3cqw, 5.4cqh); }
+  /* 拼豆锁：横版 9×7，格子按可用高度顶满 */
+  .lock { --cell: min(4cqw, 7.6cqh); }
+}
+
+/**
+ * 矮屏（横屏手机，以及 1080×500 这类高分屏窗口）：
+ * 拼豆的瓶颈是高度，纸页放宽一些、侧栏收窄，格子就能吃满。
+ */
+@media (max-height: 640px) {
+  .modal__panel:has(.lock) { width: 84cqw; }
+  /* 侧栏高度交给内容，否则说明和按钮会顶出纸页 */
+  .lock { --cell: min(5.2cqw, 8.6cqh); gap: 1.2cqw; align-items: flex-start; }
+  .lock__grid { align-self: auto; }
+  .lock__side { flex: 0 1 22cqw; gap: .8cqh; }
+  .lock__side .inspect__hint { font-size: max(.86cqw, 12px); line-height: 1.75; }
+  .lock__actions .btn { min-height: 32px; }
 }

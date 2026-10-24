@@ -357,23 +357,35 @@
 
 /* ---------- 拼豆锁（保险箱） ---------- */
 .lock {
-  /* 格子边长：宽度优先，矮屏时退到按高度算，保证 7×9 整块塞得进纸页 */
-  --cell: min(3.1cqw, 5.4cqh);
+  /* 格子边长：横版 9×7，宽度和高度都留一点余量 */
+  --cell: min(3.5cqw, 7.6cqh);
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
   gap: 1.6cqw;
-  margin: 0 0 1.4cqh;
+  margin: 0 0 1cqh;
 }
 .lock__grid {
+  flex: 0 0 auto;
+  align-self: center;
   display: grid;
-  grid-template-columns: repeat(var(--cols, 7), var(--cell));
+  grid-template-columns: repeat(var(--cols, 9), var(--cell));
   gap: .3cqw;
   padding: .35cqw;
   background: rgba(52, 38, 22, .5);
   border: 1px solid rgba(80, 58, 30, .45);
   box-shadow: inset 0 0 2cqh rgba(0, 0, 0, .35);
 }
+/* 右侧一栏：说明、铁棍、错误提示、按钮都在这儿，把方格整块空出来 */
+.lock__side {
+  flex: 0 1 21cqw;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1cqh;
+}
+.lock__side .inspect__hint { margin: 0; }
+.lock__side .lock__tip { margin: 0; text-align: left; }
 .lock__cell {
   width: var(--cell);
   height: var(--cell);
@@ -400,12 +412,12 @@
   50% { transform: scale(1.18); box-shadow: 0 0 1.4cqw rgba(240, 178, 74, .8); }
 }
 
-.lock__rods { display: flex; flex-direction: column; gap: .9cqh; }
+.lock__rods { display: flex; flex-direction: column; gap: .8cqh; }
 .lock__rod {
   display: flex;
   align-items: center;
   gap: .5cqw;
-  min-width: 8.6cqw;
+  width: 100%;
   padding: .6cqh .8cqw;
   font-size: .86cqw;
   letter-spacing: .1em;
@@ -430,8 +442,111 @@
   text-align: center;
   color: #8c2a1e;
 }
-.lock__actions { display: flex; flex-wrap: wrap; gap: 1cqw; justify-content: center; }
-.lock__actions .btn { padding: .5cqh 1.4cqw; font-size: .95cqw; }
+.lock__actions {
+  display: flex;
+  flex-direction: column;
+  gap: .7cqh;
+  /* 不贴纸页下沿：毛边裁切会把按钮下缘削掉一截 */
+  margin-top: 1.2cqh;
+}
+.lock__actions .btn { width: 100%; padding: .55cqh 1cqw; font-size: .92cqw; }
+
+/* ---------- 炼金（完整的炼金套装） ---------- */
+.alchemy {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2cqh;
+  flex: 1;
+  min-height: 0;
+}
+.alchemy__steps {
+  display: flex;
+  gap: 1.6cqw;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 .9cqh;
+  border-bottom: 1px dashed rgba(80, 58, 30, .22);
+  font-size: .9cqw;
+  letter-spacing: .12em;
+  color: rgba(80, 58, 30, .42);
+}
+.alchemy__steps li[data-state="now"] { color: #8c2a1e; }
+.alchemy__steps li[data-state="now"]::before { content: "▸ "; }
+.alchemy__steps li[data-state="done"] { color: #6b5231; }
+.alchemy__steps li[data-state="done"]::before { content: "✓ "; }
+
+.alchemy__stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.8cqh;
+}
+.alchemy__hint {
+  margin: 0;
+  font-size: .94cqw;
+  line-height: 1.85;
+  text-align: center;
+  color: rgba(70, 52, 28, .75);
+}
+.alchemy__row {
+  display: flex;
+  gap: 1.2cqw;
+  align-items: stretch;
+  justify-content: center;
+}
+.alchemy__mat {
+  flex: 1;
+  max-width: 16cqw;
+  padding: 1.2cqh 1cqw;
+  text-align: center;
+  border: 1px solid rgba(80, 58, 30, .35);
+  background: rgba(255, 250, 235, .5);
+  transition: border-color var(--dur-fast), background var(--dur-fast);
+}
+.alchemy__mat:hover { border-color: #8c2a1e; background: rgba(140, 42, 30, .07); }
+.alchemy__mat b { display: block; font-size: 1.02cqw; font-weight: 400; color: #2a2016; }
+.alchemy__mat span { display: block; margin-top: .4cqh; font-size: .84cqw; color: #6b5231; }
+.alchemy__mat.is-done { border-color: rgba(76, 122, 58, .6); background: rgba(76, 122, 58, .1); }
+
+/* 火候条：指针停在 30%~60% 才算文火 */
+.alchemy__meter {
+  --heat: 0;
+  position: relative;
+  height: 3.2cqh;
+  margin: 0 2cqw;
+  border: 1px solid rgba(80, 58, 30, .4);
+  background: linear-gradient(90deg, rgba(80, 58, 30, .14), rgba(240, 178, 74, .3), rgba(140, 42, 30, .42));
+}
+.alchemy__zone {
+  position: absolute;
+  left: 30%;
+  width: 30%;
+  top: 0;
+  bottom: 0;
+  background: rgba(76, 122, 58, .18);
+  border-left: 1px dashed rgba(76, 122, 58, .6);
+  border-right: 1px dashed rgba(76, 122, 58, .6);
+}
+.alchemy__needle {
+  position: absolute;
+  top: -1cqh;
+  bottom: -1cqh;
+  left: calc(var(--heat) * 1%);
+  width: 2px;
+  margin-left: -1px;
+  background: #8c2a1e;
+  box-shadow: 0 0 1cqw rgba(140, 42, 30, .7);
+}
+.alchemy__tip {
+  margin: 0;
+  min-height: 2.2cqh;
+  font-size: .9cqw;
+  letter-spacing: .04em;
+  text-align: center;
+  color: #8c2a1e;
+}
 
 /* ---------- 特写图 ---------- */
 .shot {

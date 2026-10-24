@@ -8,7 +8,7 @@ import { loadState, saveSoon, clearSave } from './core/save.js';
 import * as audio from './core/audio.js';
 import { initScene, renderScene, flashHotspots } from './ui/sceneView.js';
 import { initPanel, renderPanel } from './ui/panel.js';
-import { initModal, openDoc, openShot, openClue, openInspect, openSlangQuiz, openLock, closeModal, isModalOpen } from './ui/modal.js';
+import { initModal, openDoc, openShot, openClue, openInspect, openSlangQuiz, openLock, openAlchemy, closeModal, isModalOpen } from './ui/modal.js';
 import { initToast, toast } from './ui/toast.js';
 import { initPrologue } from './ui/prologue.js';
 import { clueView } from './data/clues.js';
@@ -84,6 +84,7 @@ const ctx = {
   openSlangQuiz: (word) => openSlangQuiz(word),
   openInspect: (config) => openInspect(config),
   openLock: (config) => openLock(config),
+  openAlchemy: (config) => openAlchemy(config),
 
   /** 把一件东西直接放进工作台的空槽位（线索详情里的「放入工作台」） */
   toSlot(id) {
@@ -170,6 +171,27 @@ const RECIPES = [
     a: 'cipher-2', b: 'slang-table',
     clues: ['rescue-letter'],
     msg: '照着黑话对照表逐词换过去，这封信露出了真面目。'
+  },
+  /* 阶段五：缺的那只"能加热的容器"就是陶碗 */
+  {
+    a: 'alchemy-kit-partial', b: 'bowl',
+    consume: ['alchemy-kit-partial', 'bowl'],
+    out: ['alchemy-kit'],
+    msg: '陶碗扣上火盆，石杵、收集瓶各归其位——凑成了一套完整的炼金家伙。'
+  },
+  /* 试金石划金币：石面留下一道条痕 */
+  {
+    a: 'gold-coin', b: 'touchstone',
+    consume: ['touchstone'],
+    out: ['touchstone-marked'],
+    msg: '金币在试金石上划出一道暗金色的条痕，颜色有点发灰。'
+  },
+  /* 强水洗条痕：劣金现形 */
+  {
+    a: 'touchstone-marked', b: 'acid',
+    consume: ['acid'],
+    done: 'q-decrypt',
+    msg: '强水淋上去，划痕冒了个泡就没了，石头本身却一点没动。这袋金币是劣货，甚至不是金币。'
   }
 ];
 function tryRecipe(a, b) {
