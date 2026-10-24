@@ -144,7 +144,18 @@ let loopNode = null;
 let loopName = null;
 let loopWant = null;       // 记住"本该在播"的底噪，开关重新打开后可恢复
 
+let loopRamp = null;
+/** 面板接管时压住场景底噪：渲染再勤也拉不起来 */
+let sceneMuted = false;
+
+export function setSceneMuted(v) {
+  sceneMuted = !!v;
+  if (sceneMuted) killLoop();
+}
+
 function killLoop() {
+  clearInterval(loopRamp);
+  loopRamp = null;
   if (loopNode) {
     pendingPlay.delete(loopNode);
     loopNode.pause();
@@ -153,17 +164,32 @@ function killLoop() {
   }
 }
 
+/** 底噪淡入：从别的界面回到场景时，别让烛火声突然闯进来 */
+function fadeLoop(node, target, dur = 460) {
+  clearInterval(loopRamp);
+  const steps = Math.max(1, Math.round(dur / 50));
+  let i = 0;
+  node.volume = 0;
+  loopRamp = setInterval(() => {
+    i += 1;
+    node.volume = Math.min(target, target * (i / steps));
+    if (i >= steps) { clearInterval(loopRamp); loopRamp = null; node.volume = target; }
+  }, 50);
+}
+
 export function loop(name, { volume = 0.28 } = {}) {
   loopWant = { name, volume };
+  if (sceneMuted) return;
   if (loopName === name && loopNode && !loopNode.paused) return;
   killLoop();
   if (!sfxOn || !SRC[name]) return;
   const node = el(name).cloneNode();
   node.loop = true;
-  node.volume = volume;
+  node.volume = 0;
   safePlay(node, 'loop');
   loopNode = node;
   loopName = name;
+  fadeLoop(node, volume);
 }
 export function stopLoop() {
   loopWant = null;

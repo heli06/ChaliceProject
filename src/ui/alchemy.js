@@ -34,7 +34,7 @@ export function initAlchemy(deps) {
 }
 
 /** 关窗时把火候循环、白雾、粒子层与各种监听一起停掉 */
-export function stopAlchemy() {
+export function stopAlchemy({ restoreScene = true } = {}) {
   cancelAnimationFrame(raf);
   clearInterval(mistTimer);
   clearTimeout(coolTimer);
@@ -49,10 +49,34 @@ export function stopAlchemy() {
     live.unbind?.();
     live = null;
   }
+  if (restoreScene) unmuteScene();
+}
+
+/* 炼金台是全屏的，进来先把场景的烛火底噪收掉，出去再放回来 */
+let sceneMuted = false;
+function muteScene() {
+  if (sceneMuted) return;
+  sceneMuted = true;
+  ctx.muteScene?.(true);
+  ctx.stopLoop?.();
+}
+function unmuteScene() {
+  if (!sceneMuted) return;
+  sceneMuted = false;
+  const st = ctx.state;
+  // 让收瓶那一声音先落地，底噪晚一点再淡入，听感上就是"走出炼金房"
+  setTimeout(() => {
+    if (sceneMuted) return;    // 期间又打开了炼金台，别把底噪抢回来
+    ctx.muteScene?.(false);
+    ctx.audioLoop?.(st);
+  }, 700);
 }
 
 /* ---------------- 常量 ---------------- */
+/** 手稿上的配方：硝石三份、绿矾一份。玩家看不到这行，得自己对。 */
 const NEED = { salt: 3, vitriol: 1 };
+/** 每只罐子里备五份，倒多了可以倒掉重来 */
+const STOCK = { salt: 5, vitriol: 5 };
 const GRIND_MAX = 8;
 const HOLD_TARGET = 3000;      // 反应区累计三秒
 const HEAT_GOOD = [38, 90];    // 最佳反应区
@@ -64,7 +88,7 @@ const BLOW_UP = 0.0058;        // 捏下时风量逼近 1 的速度
 const BLOW_DOWN = 0.0034;      // 松手后风量回落的速度
 
 const GOALS = {
-  1: '手稿写着硝石三份、绿矾一份。把料倒进陶碗，再用石杵捣细。',
+  1: '手稿只写了"硝石与绿矾"。份量得自己试：把料倒进陶碗，再用石杵捣细。',
   2: '碗架到火盆上，按住皮风箱鼓风：先把火吹亮，再把温度顶进黄橙色区间。',
   3: '白烟起来了。拖起收集罩，罩住飘出来的白雾。'
 };
@@ -77,6 +101,7 @@ function shell() {
       <h2 class="sheet__title">简易炼金台</h2>
       <div class="sheet__rule"></div>
       <div class="alchemy">
+        <button class="alchemy__skip" type="button" data-act="skip" title="跳过这台小游戏">跳过</button>
         <ol class="alchemy__steps">
           <li data-step="1">研磨</li>
           <li data-step="2">控温</li>
@@ -96,12 +121,12 @@ function shell() {
               <button class="alchemy__jar" data-mat="salt" data-drag="jar" aria-label="硝石罐">
                 ${ART.jar}
                 <b class="alchemy__jar-name">硝石</b>
-                <span class="alchemy__jar-count">3 份</span>
+                <span class="alchemy__jar-count">${STOCK.salt} 份</span>
               </button>
               <button class="alchemy__jar" data-mat="vitriol" data-drag="jar" aria-label="绿矾罐">
                 ${ART.jar}
                 <b class="alchemy__jar-name">绿矾</b>
-                <span class="alchemy__jar-count">1 份</span>
+                <span class="alchemy__jar-count">${STOCK.vitriol} 份</span>
               </button>
             </div>
 
@@ -164,7 +189,8 @@ function shell() {
 
 /* ---------------- 打开 ---------------- */
 export function openAlchemy() {
-  stopAlchemy();
+  stopAlchemy({ restoreScene: false });
+  muteScene();
   ctx.play('doc-open', { volume: 0.5 });
   panelEl.dataset.kind = 'alchemy';
   panelEl.innerHTML = shell();
@@ -209,6 +235,7 @@ function createLive() {
     inBowl: { salt: 0, vitriol: 0 },
     picked: null,
     grind: 0,
+    needReset: false,       // 比例验不过，提示可以点碗倒掉
     heat: 14,
     holdMs: 0,
     blowing: false,     // 手指/指针按在风箱上
@@ -343,7 +370,7 @@ function setStep(u, n) {
 function paintJars(u) {
   u.el.jars.forEach((el) => {
     const key = el.dataset.mat;
-    const left = NEED[key] - u.inBowl[key];
+    const left = STOCK[key] - u.inBowl[key];
     el.dataset.left = String(left);
     el.dataset.picked = u.picked === key ? '1' : '0';
     el.querySelector('.alchemy__jar-count').textContent = left ? `${left} 份` : '已倒空';
@@ -659,13 +686,18 @@ function tweenHood(u, to, dur, onDone) {
 }
 
 /* ---------------- 动作 ---------------- */
+/** 份量对不对，只有手稿知道：三份硝石配一份绿矾 */
+function recipeOk(u) {
+  return u.inBowl.salt === NEED.salt && u.inBowl.vitriol === NEED.vitriol;
+}
+
 function pourMat(u, key) {
   if (u.step !== 1) {
     say(u, '料已经配好了。');
     return;
   }
-  if (u.inBowl[key] >= NEED[key]) {
-    say(u, key === 'salt' ? '硝石三份已经够了。' : '绿矾一份就够。');
+  if (u.inBowl[key] >= STOCK[key]) {
+    say(u, '罐子已经见底了。');
     return;
   }
   u.inBowl[key] += 1;
@@ -685,22 +717,22 @@ function pourMat(u, key) {
   void u.el.bowl.offsetWidth;
   u.el.bowl.classList.add('is-shake');
 
-  if (u.inBowl.salt < NEED.salt || u.inBowl.vitriol < NEED.vitriol) {
-    say(u, '料落进碗里，还差一些。');
+  if (u.inBowl.salt + u.inBowl.vitriol === 1) {
+    say(u, '料进碗了。拿石杵捣细——份量得按手稿自己掂量。');
+  } else {
+    say(u, '又添了一份。');
   }
 }
 
 function allowGrind(u) {
-  const ready = u.inBowl.salt === NEED.salt && u.inBowl.vitriol === NEED.vitriol;
-  u.el.pestle.hidden = !ready;
-  if (ready) say(u, '三份硝石、一份绿矾都在碗里了。拿石杵捣。');
+  // 有料就能捣；比例对不对，捣完才验
+  u.el.pestle.hidden = !(u.inBowl.salt + u.inBowl.vitriol);
 }
 
 function grindOnce(u) {
   if (u.step !== 1) return;
-  const ready = u.inBowl.salt === NEED.salt && u.inBowl.vitriol === NEED.vitriol;
-  if (!ready) {
-    say(u, '先把三份硝石、一份绿矾配进碗里。');
+  if (!(u.inBowl.salt + u.inBowl.vitriol)) {
+    say(u, '先把料倒进碗里。');
     return;
   }
   if (u.grind >= GRIND_MAX) return;
@@ -718,11 +750,31 @@ function grindOnce(u) {
   if (u.grind <= 2) say(u, '粗大的结晶体被你砸碎……');
   else if (u.grind <= 5) say(u, '粉末开始混合……');
   else if (u.grind < GRIND_MAX) say(u, '再碾几下就够细了。');
-  else {
+  else if (recipeOk(u)) {
     say(u, '研磨得足够细了。现在把碗端到火盆上。');
     ctx.play('grind-2', { volume: 0.45, channel: CH });
     setStep(u, 2);
+  } else {
+    // 比例不对：这一碗留着也是白搭，让玩家自己决定加料还是倒掉
+    u.grind = GRIND_MAX - 1;
+    u.needReset = true;
+    ctx.play('denied', { volume: 0.5, channel: CH });
+    say(u, '这一碗的份量不对，烧不出东西。要么再添料，要么点陶碗把料倒掉重配。');
   }
+}
+
+/** 点碗把料倒掉，罐子里的份数回到初始 */
+function resetBowl(u) {
+  u.inBowl.salt = 0;
+  u.inBowl.vitriol = 0;
+  u.grind = 0;
+  u.needReset = false;
+  u.el.bowl.style.setProperty('--grind', '0');
+  u.el.pestle.hidden = true;
+  paintJars(u);
+  paintDots(u);
+  ctx.play('paper-crush', { volume: 0.25, channel: CH });
+  say(u, '碗倒空了。重新配料。');
 }
 
 /** 碗架上火盆：只架稳，火还暗着，得靠风箱吹亮 */
@@ -755,11 +807,13 @@ function lightFire(u) {
 
 function finish(u) {
   if (!live) return;
+  // 先把这一局正在响的全掐掉（含没打频道的短音），收瓶音再单独播一次
+  ctx.cutSfx?.(null, { fade: 100 });
   stopAlchemy();
   ctx.giveItems(['acid']);
-  ctx.play('combine-ok');
-  ctx.toast('收集瓶底积下一小滴强水。手稿说：滴金成痕，滴石起沫。', 'info', 4600);
-  closeModal();
+  ctx.play('combine-ok', { volume: 0.65 });
+  ctx.toast('收集瓶底积下一小滴强水。手稿说：滴铁成痕，滴石起沫。', 'info', 4600);
+  closeModal({ silent: true });
 }
 
 /* ---------------- 指针 ---------------- */
@@ -870,8 +924,8 @@ function bindLive(u) {
     if (jar) {
       const key = jar.dataset.mat;
       if (u.step !== 1) { say(u, '料已经配好了。'); return; }
-      if (u.inBowl[key] >= NEED[key]) {
-        say(u, key === 'salt' ? '硝石三份已经够了。' : '绿矾一份就够。');
+      if (u.inBowl[key] >= STOCK[key]) {
+        say(u, '罐子已经见底了。');
         return;
       }
       u.picked = u.picked === key ? null : key;
@@ -884,8 +938,9 @@ function bindLive(u) {
     const bowl = e.target.closest('[data-drag="bowl"]');
     if (bowl) {
       if (u.step === 1) {
-        if (!u.picked) { say(u, '先拿一只材料罐，再点碗倒料。'); return; }
-        pourMat(u, u.picked);
+        if (u.picked) { pourMat(u, u.picked); return; }
+        if (u.needReset) { resetBowl(u); return; }
+        say(u, '先拿一只材料罐，再点碗倒料。');
         return;
       }
       if (u.step === 2) {
@@ -940,6 +995,15 @@ function bindLive(u) {
     updateHose(u, 16);
   };
 
+  // 跳过与关闭按钮在舞台外，单独挂
+  const skipBtn = panelEl.querySelector('[data-act="skip"]');
+  const onSkip = () => finish(u);
+  skipBtn?.addEventListener('click', onSkip);
+
+  const closeBtn = panelEl.querySelector('.sheet__close');
+  const onClose = () => closeModal();
+  closeBtn?.addEventListener('click', onClose);
+
   stage.addEventListener('pointerdown', onDown);
   stage.addEventListener('click', onClick);
   stage.addEventListener('keydown', onKeyDown);
@@ -958,6 +1022,8 @@ function bindLive(u) {
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
     window.removeEventListener('resize', onResize);
+    skipBtn?.removeEventListener('click', onSkip);
+    closeBtn?.removeEventListener('click', onClose);
     clearTimeout(u.flowTimer);
     clearTimeout(u.finishTimer);
   };

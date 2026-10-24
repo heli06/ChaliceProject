@@ -19,7 +19,7 @@ export function initModal(r, context) {
   ctx = context;
 
   initAlchemy({ ctx: context, panelEl, modalEl: modal, closeModal });
-  mask.addEventListener('click', closeModal);
+  mask.addEventListener('click', () => closeModal());
 
   // 阅读器支持左右方向键翻页
   window.addEventListener('keydown', (e) => {
@@ -31,12 +31,13 @@ export function initModal(r, context) {
 
 export const isModalOpen = () => modal.dataset.open === 'true';
 
-export function closeModal() {
+export function closeModal(opts) {
   if (!isModalOpen()) return;
+  const silent = !!(opts && opts.silent === true);
   modal.dataset.open = 'false';
   pageState = null;
   stopAlchemy();
-  ctx.play('doc-close', { volume: 0.5 });
+  if (!silent) ctx.play('doc-close', { volume: 0.5 });
   const docId = currentDoc;
   currentDoc = null;
   if (docId) ctx.afterRead(docId);
@@ -76,7 +77,7 @@ export function openDoc(id) {
   const pager = panelEl.querySelector('.sheet__pager');
   pageState = { body, pager, pages: [[]], index: 0 };
 
-  panelEl.querySelector('.sheet__close').addEventListener('click', closeModal);
+  panelEl.querySelector('.sheet__close').addEventListener('click', () => closeModal());
 
   panelEl.querySelectorAll('[data-act]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -262,7 +263,7 @@ export function openInspect({ title, hint = '', tip = '', items = [], onPick }) 
       <p class="inspect__note" hidden></p>
     </div>`;
 
-  panelEl.querySelector('.sheet__close').addEventListener('click', closeModal);
+  panelEl.querySelector('.sheet__close').addEventListener('click', () => closeModal());
 
   const note = panelEl.querySelector('.inspect__note');
   const list = panelEl.querySelector('.inspect__list');
@@ -323,7 +324,7 @@ export function openLock({ tries = 0, onFail, onSolved } = {}) {
       </div>
     </div>`;
 
-  panelEl.querySelector('.sheet__close').addEventListener('click', closeModal);
+  panelEl.querySelector('.sheet__close').addEventListener('click', () => closeModal());
 
   const grid = panelEl.querySelector('.lock__grid');
   const rods = panelEl.querySelector('.lock__rods');
@@ -450,7 +451,7 @@ export function openShot(src, caption = '') {
       <img class="shot__img" src="${src}" alt="${caption}">
       ${caption ? `<p class="shot__cap">${caption}</p>` : ''}
     </div>`;
-  panelEl.querySelector('.shot__close').addEventListener('click', closeModal);
+  panelEl.querySelector('.shot__close').addEventListener('click', () => closeModal());
   modal.dataset.open = 'true';
 }
 
@@ -481,7 +482,7 @@ export function openClue(id) {
         ${retry}
       </div>
     </div>`;
-  panelEl.querySelector('.sheet__close').addEventListener('click', closeModal);
+  panelEl.querySelector('.sheet__close').addEventListener('click', () => closeModal());
   const retryBtn = panelEl.querySelector('[data-quiz]');
   if (retryBtn) retryBtn.addEventListener('click', () => openSlangQuiz(clue.word));
   modal.dataset.open = 'true';
@@ -518,7 +519,7 @@ export function openSlangQuiz(word) {
       </div>
     </div>`;
 
-  panelEl.querySelector('.sheet__close').addEventListener('click', closeModal);
+  panelEl.querySelector('.sheet__close').addEventListener('click', () => closeModal());
 
   const tip = panelEl.querySelector('.quiz__tip');
   panelEl.querySelectorAll('.quiz__opt').forEach((btn) => {

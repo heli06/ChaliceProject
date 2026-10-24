@@ -15,7 +15,6 @@ import { initPrologue } from './ui/prologue.js';
 import { clueView } from './data/clues.js';
 import { SLANG_COPY } from './data/slang.js';
 import { docOf } from './data/docs.js';
-import { sceneOf } from './data/scenes.js';
 import { PROLOGUE_LINES } from './data/prologue.js';
 
 /* ---------- DOM ---------- */
@@ -55,6 +54,7 @@ const ctx = {
   cutSfx: audio.cutSfx,
   loop: audio.loop,
   stopLoop: audio.stopLoop,
+  muteScene: audio.setSceneMuted,
   toast,
 
   /** 有新东西进栏时，让对应的常驻按钮闪一下，提示去哪儿看 */
@@ -151,11 +151,9 @@ const ctx = {
     }
   },
 
-  /** 场景环境音：烛火底噪 + 场景 BGM */
+  /** 场景环境音：只留 BGM。烛火声不做常驻底噪，捏风箱时才响 */
   audioLoop(state) {
-    const sc = sceneOf(state.scene);
-    if (sc.lit(state)) audio.loop('fire-loop', { volume: 0.14 });
-    else audio.stopLoop();
+    audio.stopLoop();
     // 尾声（营门外）以后换成圣咏，这里先把分支留好
     audio.bgm(state.scene === 'outside' ? 'chant' : 'bgm-explore', { volume: 0.14 });
   }
@@ -379,7 +377,12 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('pointerdown', () => {
   audio.unlockAudio();
   // 浏览器在用户手势前会拒绝播放，解锁后补一次，让 BGM 真正响起来
-  setTimeout(() => ctx.audioLoop(store.get()), 120);
+  // 炼金台会自己收掉烛火底噪，别在这里又拉起来
+  setTimeout(() => {
+    const inAlchemy = refs.modal.dataset.open === 'true'
+      && refs.modalPanel.dataset.kind === 'alchemy';
+    if (!inAlchemy) ctx.audioLoop(store.get());
+  }, 120);
 }, { once: true });
 
 /* ---------- 开发者辅助 ---------- */

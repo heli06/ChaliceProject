@@ -458,6 +458,7 @@
   margin: 0 auto;
 }
 .alchemy {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: .8cqh;
@@ -466,6 +467,28 @@
 }
 /* 隐藏用属性，别被组件自己的 display 覆盖 */
 .alchemy [hidden] { display: none !important; }
+
+/* 兜底用的跳过：低调地待在步骤条右侧，真卡住了能一步过关 */
+.alchemy__skip {
+  position: absolute;
+  right: 0;
+  top: -.7cqh;
+  padding: .25cqh .7cqw;
+  font: inherit;
+  font-size: max(.76cqw, 11px);
+  letter-spacing: .12em;
+  color: #8a7351;
+  border: 1px solid rgba(150, 126, 88, .42);
+  border-radius: 2px;
+  background: rgba(255, 252, 244, .55);
+  cursor: pointer;
+  transition: color .2s, border-color .2s, background .2s;
+}
+.alchemy__skip:hover {
+  color: #5c4a30;
+  border-color: rgba(150, 126, 88, .8);
+  background: rgba(255, 252, 244, .9);
+}
 
 .alchemy__steps {
   display: flex;
