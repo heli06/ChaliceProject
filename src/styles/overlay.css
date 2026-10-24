@@ -92,14 +92,12 @@
 .epilogue[data-phase="gaze"] .epilogue__black,
 .epilogue[data-phase="end"] .epilogue__black { opacity: 1; }
 
-/* 与 tablet.jpg 同为 1920:1080 的画框，cover 铺满；代码和手机都裁在这个框里 */
+/* 画框必须正好等于舞台：舞台本身已经是 16:9，
+   一旦画框比舞台宽/高，cover 会把 tablet.jpg 再缩一刀、裁掉上下，
+   白屏的百分比坐标（clip-path / screen-box）就跟图上的白屏对不上了 */
 .epilogue__frame {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: max(100%, 177.78vh);
-  height: max(100%, 56.25vw);
-  transform: translate(-50%, -50%);
+  inset: 0;
   z-index: 2;
   container-type: size;
   opacity: 0;
