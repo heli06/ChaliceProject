@@ -5,6 +5,7 @@
  */
 import { createStore, createInitialState } from './core/state.js';
 import { loadState, saveSoon, clearSave } from './core/save.js';
+import { applyDevJump } from './core/devJump.js';
 import * as audio from './core/audio.js';
 import { initScene, renderScene, flashHotspots } from './ui/sceneView.js';
 import { initPanel, renderPanel } from './ui/panel.js';
@@ -40,8 +41,10 @@ const refs = {
 const params = new URLSearchParams(location.search);
 if (params.get('reset') === '1') clearSave();
 const saved = loadState();
-const store = createStore(saved || createInitialState());
-const isNewGame = !saved;
+// ?dev=alchemy：跳过前置剧情，直接把炼金台摆到面前
+const jumped = applyDevJump(params.get('dev'));
+const store = createStore(jumped || saved || createInitialState());
+const isNewGame = !saved && !jumped;
 
 /* ---------- 交互上下文 ---------- */
 let savedTimer = null;
@@ -49,6 +52,7 @@ const ctx = {
   get state() { return store.get(); },
   dispatch: (a) => store.dispatch(a),
   play: audio.play,
+  cutSfx: audio.cutSfx,
   loop: audio.loop,
   stopLoop: audio.stopLoop,
   toast,
@@ -398,4 +402,7 @@ if (isNewGame) {
   prologue.play(PROLOGUE_LINES, () => {
     ctx.quest('q-wake', '身上没有一点力气……先想办法恢复吧');
   });
+}
+if (jumped) {
+  toast('跳关：前置都已完成，只剩验金币。道具栏里备好了完整的炼金套装，点「使用」开炉。', 'info', 6400);
 }

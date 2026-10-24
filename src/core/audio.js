@@ -23,6 +23,7 @@ const SRC = {
   'grind':      'grind.mp3',
   'grind-2':    'grind-2.mp3',
   'steam':      'steam.mp3',
+  'fire-loop':  'fire-loop.mp3',
   'chant':      'chant.mp3',
   'chant-dark': 'chant-dark.mp3',
   'whiteout':   'whiteout.mp3',
@@ -93,12 +94,49 @@ function safePlay(node, kind) {
   }
 }
 
-export function play(name, { volume = 0.7, rate = 1 } = {}) {
+/* ---------------- 一次性音效 ---------------- */
+/** 正在播的一次性音效：node -> channel，播完自动移除，供 cutSfx 定点清理 */
+const live = new Map();
+
+export function play(name, { volume = 0.7, rate = 1, channel = '' } = {}) {
   if (!sfxOn || !SRC[name]) return;
   const node = el(name).cloneNode();
   node.volume = Math.max(0, Math.min(1, volume));
   node.playbackRate = rate;
-  node.play().catch(() => {});
+  live.set(node, channel);
+  const drop = () => live.delete(node);
+  node.addEventListener('ended', drop);
+  node.addEventListener('error', drop);
+  node.play().catch(drop);
+}
+
+/**
+ * 掐掉正在播的一次性音效。channel 省略/传 null 表示全掐。
+ * 淡出比直接 pause 干净，不会在长音效尾巴上“啪”一声。
+ */
+export function cutSfx(channel, { fade = 140 } = {}) {
+  const targets = [];
+  live.forEach((ch, node) => {
+    if (channel == null || ch === channel) targets.push(node);
+  });
+  targets.forEach((node) => live.delete(node));
+  if (!targets.length) return;
+
+  const stop = (node) => { node.pause(); node.currentTime = 0; };
+  if (fade <= 0) {
+    targets.forEach(stop);
+    return;
+  }
+
+  const from = targets.map((node) => node.volume);
+  const steps = 5;
+  let i = 0;
+  const timer = setInterval(() => {
+    i += 1;
+    const k = 1 - i / steps;
+    targets.forEach((node, j) => { node.volume = Math.max(0, from[j] * k); });
+    if (i >= steps) { clearInterval(timer); targets.forEach(stop); }
+  }, Math.max(16, fade / steps));
 }
 
 /** 循环底噪（烛火等），同一时刻只保留一路 */
@@ -187,6 +225,7 @@ export function isBgmOn() { return bgmOn; }
 export function toggleSfx() {
   sfxOn = !sfxOn;
   localStorage.setItem(SFX_KEY, sfxOn ? '1' : '0');
+  if (!sfxOn) cutSfx(null, { fade: 0 });
   const want = loopWant;
   killLoop();
   if (sfxOn && want) loop(want.name, { volume: want.volume });

@@ -45,12 +45,24 @@
 .lock__tip { font-size: max(.9cqw, 12px); }
 .lock__actions .btn { font-size: max(.95cqw, 12px); }
 
-/* 炼金：步骤条、材料卡与说明 */
+/* 炼金：步骤条、台面器物与每一步的说明 */
 .alchemy__steps { font-size: max(.9cqw, 12px); }
-.alchemy__hint { font-size: max(.94cqw, 13px); }
-.alchemy__mat b { font-size: max(1.02cqw, 15px); }
-.alchemy__mat span { font-size: max(.84cqw, 12px); }
-.alchemy__tip { font-size: max(.9cqw, 13px); }
+.alchemy__goal { font-size: max(.92cqw, 13px); }
+.alchemy__jar-name { font-size: max(.82cqw, 12px); }
+.alchemy__jar-count { font-size: max(.72cqw, 11px); }
+.alchemy__bottle-name { font-size: max(.72cqw, 11px); white-space: nowrap; }
+.alchemy__puff { font-size: max(.74cqw, 11px); }
+.alchemy__tip { font-size: max(.88cqw, 12px); }
+/* 器物按容器缩放，触屏上仍要留出抓得住的尺寸（热区靠 ::after 撑，不放大图形） */
+.alchemy__jar { min-height: 44px; }
+.alchemy__hood { width: max(4.6cqw, 40px); }
+.alchemy__pestle { width: max(1.95cqw, 17px); }
+.alchemy__bellows { width: max(6cqw, 46px); }
+
+/* 窄屏时给火盆左边的风箱留出位置，不然会被舞台裁掉 */
+@media (max-width: 1100px) {
+  .alchemy__col--center { padding-left: 6.4cqw; }
+}
 
 /* 黑话三选一：字号与点按高度都有下限 */
 .quiz__opt { font-size: max(1.02cqw, 14px); }
