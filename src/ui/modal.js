@@ -57,6 +57,7 @@ export function openDoc(id) {
       </div>
     </div>`;
 
+  const sheet = panelEl.querySelector('.sheet');
   const body = panelEl.querySelector('.sheet__body');
   const pager = panelEl.querySelector('.sheet__pager');
   pageState = { body, pager, pages: [[]], index: 0 };
@@ -71,8 +72,9 @@ export function openDoc(id) {
   const pages = paginate(doc.blocks, body);
   pageState.pages = pages;
 
-  // 只有一页的文书不显示翻页条
+  // 只有一页的文书不显示翻页条，纸张也缩到内容高度，不留一大截空白
   pager.hidden = pages.length <= 1;
+  if (pages.length <= 1) sheet.dataset.single = 'true';
   if (pages.length > 1) {
     pager.querySelector('[data-dir="prev"]').addEventListener('click', () => turnPage(-1));
     pager.querySelector('[data-dir="next"]').addEventListener('click', () => turnPage(1));
@@ -82,10 +84,41 @@ export function openDoc(id) {
 }
 
 /**
- * 按实际排版高度切页：把所有段落临时排进正文容器，量到哪算到哪。
- * 这样字体、纸张高度怎么变，每页都能刚好填满，不会碎成一堆半页。
+ * 分页规则：
+ *  - 带日期的日记 / 账本：一天一页，同一天再长也塞在同一页里，页面内部滚动
+ *  - 没有日期的便条 / 信件：按高度切，短文书就缩成一张小纸
  */
 function paginate(blocks, body) {
+  const hasDates = blocks.some(b => b.t === 'date');
+  if (hasDates) {
+    const groups = groupByDate(blocks);
+    return groups.length ? groups : [[]];
+  }
+
+  const limit = body.clientHeight || 1;
+  return splitByHeight(blocks, body, limit);
+}
+
+/** 以日期为界把段落分组；日期之前的零散内容归到第一组 */
+function groupByDate(blocks) {
+  const groups = [];
+  let cur = [];
+  blocks.forEach((b) => {
+    if (b.t === 'date' && cur.length) {
+      groups.push(cur);
+      cur = [];
+    }
+    cur.push(b);
+  });
+  if (cur.length) groups.push(cur);
+  return groups;
+}
+
+/**
+ * 按实际排版高度切页：把段落临时排进正文容器，量到哪算到哪。
+ * 字体、纸张高度怎么变，每页都能刚好填满，不会碎成一堆半页。
+ */
+function splitByHeight(blocks, body, limit) {
   body.innerHTML = '';
   const nodes = blocks.map(b => {
     const node = blockNode(b);
@@ -93,7 +126,6 @@ function paginate(blocks, body) {
     return { b, node };
   });
 
-  const limit = body.clientHeight || 1;
   const pages = [];
   let cur = [];
   let pageTop = 0;
@@ -102,12 +134,12 @@ function paginate(blocks, body) {
     const top = node.offsetTop;
     const bottom = top + node.offsetHeight;
     if (cur.length && bottom - pageTop > limit) {
-      // 日期不留在页脚：挪到下一页开头
-      const carry = cur[cur.length - 1].t === 'date' ? cur.pop() : null;
-      if (cur.length) pages.push(cur);
-      cur = carry ? [carry] : [];
+      pages.push(cur);
+      cur = [];
       pageTop = top;
     }
+    // 分隔线不落在续页页首，孤零零一条没有意义
+    if (b.t === 'rule' && !cur.length) return;
     cur.push(b);
   });
   if (cur.length) pages.push(cur);
@@ -184,7 +216,7 @@ export function openClue(id) {
   ctx.play('doc-open', { volume: 0.45 });
   panelEl.dataset.kind = 'reader';
   panelEl.innerHTML = `
-    <div class="sheet">
+    <div class="sheet" data-single="true">
       <button class="sheet__close" aria-label="关闭">×</button>
       <h2 class="sheet__title">${clue.name}</h2>
       <div class="sheet__rule"></div>

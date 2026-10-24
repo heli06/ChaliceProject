@@ -1,10 +1,13 @@
 /**
  * 开场：黑底上逐行浮出的独白。
- * 新游戏（或清档重开）时播放一次，点击任意处 / 跳过按钮 / 回车 可提前结束。
+ * 新游戏（或清档重开）时播放一次。
+ * 全部文字出现前，点击 / 回车 / 空格 / Esc 都不生效，避免手快跳过还没读的内容；
+ * 右上角「跳过」是明确操作，随时可用。
  */
 
 let root, linesEl, skipBtn;
 let done = null;
+let ready = false;      // 所有文字是否已经展示完
 let timers = [];
 
 export function initPrologue(r) {
@@ -12,21 +15,30 @@ export function initPrologue(r) {
   linesEl = r.lines;
   skipBtn = r.skip;
 
-  skipBtn.addEventListener('click', close);
-  root.addEventListener('click', close);
+  skipBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    close(true);
+  });
+  root.addEventListener('click', () => close(false));
   window.addEventListener('keydown', (e) => {
-    if (done && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) close();
+    if (done && (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape')) close(false);
   });
 
   return { play };
 
-  /** 退场：淡出 1.1s 后隐藏并回调 */
-  function close() {
+  /**
+   * 退场：淡出 1.1s 后隐藏并回调
+   * @param {boolean} force 跳过按钮 / 自动结束用，忽略"是否展示完"
+   */
+  function close(force) {
     if (!done) return;
+    if (!force && !ready) return;
     const cb = done;
     done = null;
+    ready = false;
     timers.forEach(clearTimeout);
     timers = [];
+    root.classList.remove('is-ready');
     root.classList.add('is-out');
     setTimeout(() => {
       root.hidden = true;
@@ -36,13 +48,15 @@ export function initPrologue(r) {
   }
 
   /**
-   * @param {string[]} copy 逐行出现的独白
+   * @param {string[]} copy 逐行出现的独白（空字符串代表分段停顿）
    * @param {() => void} onDone 退场结束后的回调
    */
   function play(copy, onDone) {
     timers.forEach(clearTimeout);
     timers = [];
     done = onDone || (() => {});
+    ready = false;
+    root.classList.remove('is-ready');
 
     root.classList.remove('is-out');
     root.hidden = false;
@@ -50,12 +64,25 @@ export function initPrologue(r) {
 
     copy.forEach((text, i) => {
       const p = document.createElement('p');
-      p.textContent = text;
+      if (text) {
+        p.textContent = text;
+      } else {
+        // 空行只用来分段/停顿，不占文字高度
+        p.className = 'is-gap';
+        p.setAttribute('aria-hidden', 'true');
+      }
       linesEl.appendChild(p);
       timers.push(setTimeout(() => p.classList.add('show'), 500 + i * 900));
     });
 
-    // 全部出现后再停一会儿，不急着把画面抽走
-    timers.push(setTimeout(close, 500 + copy.length * 900 + 1700));
+    // 最后一行淡入完成，才放出"点击任意处继续"
+    const last = copy.reduce((acc, t, i) => (t ? i : acc), 0);
+    timers.push(setTimeout(() => {
+      ready = true;
+      root.classList.add('is-ready');
+    }, 500 + last * 900 + 1000));
+
+    // 全部出现后再停一会儿，自动退场
+    timers.push(setTimeout(() => close(true), 500 + copy.length * 900 + 1700));
   }
 }

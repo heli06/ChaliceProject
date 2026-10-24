@@ -99,7 +99,7 @@ const ctx = {
     if (id === 'kaya-diary' && !s.flags.diaryRead) {
       this.setFlag('diaryRead');
       this.done('q-diary');
-      this.quest('q-candle', '点一根蜡烛，把这间帐子照亮。');
+      this.quest('q-candle', '点一根蜡烛，准备去外面看看。');
     }
   },
 
@@ -336,7 +336,6 @@ syncAudioUI();
 renderAll(store.get());
 if (isNewGame) {
   prologue.play(PROLOGUE_LINES, () => {
-    ctx.quest('q-wake', '搞清楚「我是谁？我在哪？」');
-    setTimeout(() => toast('雨点砸在帐布上。铁锈味，血腥味，还有一点药汤的苦味。', 'info', 4200), 250);
+    ctx.quest('q-wake', '身上没有一点力气……先想办法恢复吧');
   });
 }

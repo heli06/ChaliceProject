@@ -49,6 +49,16 @@
   /* 毛边：内阴影 + 轻微不规则裁切，避免死板的矩形 */
   clip-path: polygon(.6% 1.4%, 99.2% .3%, 100% 98.6%, 1.2% 99.4%);
 }
+/* 单页文书（便条 / 信件 / 线索详情）：纸张缩到内容高度，不留长空白 */
+.sheet[data-single="true"] {
+  height: auto;
+  max-height: 76cqh;
+}
+.sheet[data-single="true"] .sheet__body {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
 /* 纸张纤维质感（纯 CSS，无图片） */
 .sheet::before {
   content: "";

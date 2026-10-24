@@ -102,6 +102,8 @@
 }
 .prologue__lines p.show { opacity: 1; transform: none; }
 .prologue__lines p:last-child { color: var(--amber); }
+/* 文案里的空行：只贡献一个段间距，不额外撑高 */
+.prologue__lines p.is-gap { height: 0; overflow: hidden; }
 
 /* 底部轻提示：让玩家知道可以点掉开场 */
 .prologue::after {
@@ -113,8 +115,10 @@
   font-size: .82cqw;
   letter-spacing: .3em;
   color: rgba(200, 163, 90, .55);
-  animation: pro-hint 3.2s var(--ease-in-out) infinite;
+  /* 文字没放完之前不提示"继续"，也不响应点击 */
+  opacity: 0;
 }
+.prologue.is-ready::after { animation: pro-hint 3.2s var(--ease-in-out) infinite; }
 @keyframes pro-hint {
   0%, 100% { opacity: .5; }
   50%      { opacity: 1; }

@@ -36,9 +36,11 @@ def main():
         page.on("console", lambda m: errors.append(f"console.{m.type}: {m.text}") if m.type == "error" else None)
         page.on("response", lambda r: errors.append(f"HTTP {r.status}: {r.url}") if r.status >= 400 else None)
 
-        page.goto(URL, wait_until="networkidle")
+        # 用 load 而不是 networkidle：BGM 较大，networkidle 会把首屏拖到十几秒，
+        # 那时开场独白早已播完，截不到也点不到。
+        page.goto(URL, wait_until="load")
         # 新游戏会先播开场独白：留一张截图，然后跳过
-        page.wait_for_timeout(1100)
+        page.wait_for_timeout(900)
         shot(page, "00-prologue.png")
         if page.locator("#prologue").is_visible():
             page.click("#prologue-skip")
