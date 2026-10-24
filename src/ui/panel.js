@@ -1,6 +1,6 @@
 /** 底部抽屉：道具 / 线索网格 + 两槽位工作台 */
 import { itemOf, iconOf, itemName } from '../data/items.js';
-import { clueOf, clueIcon } from '../data/clues.js';
+import { clueOf, clueView, clueIcon } from '../data/clues.js';
 
 let refs, ctx;
 
@@ -66,15 +66,27 @@ export function renderPanel(state) {
     refs.grid.appendChild(empty);
   }
   ids.forEach(id => {
-    const meta = tab === 'items' ? itemOf(id) : clueOf(id);
+    const meta = tab === 'items' ? itemOf(id) : clueView(id, state);
     const label = tab === 'items' ? itemName(id, state) : meta.name;
     const card = document.createElement('button');
     card.className = 'card';
     if (state.selected === id) card.classList.add('is-held');
     // 可阅读的文书类线索：给个角标，提示点开能读
     if (tab === 'clues' && meta.doc) card.classList.add('is-readable');
+    // 黑话：卡片上明写"黑话"，没猜出来的再标"待猜"
+    if (tab === 'clues' && meta.slang) {
+      card.classList.add('is-slang');
+      if (!meta.solved) card.classList.add('is-unsolved');
+    }
+    // 未读：文书类看 read[]，其余线索看点开过没有
+    if (tab === 'clues') {
+      const unread = meta.doc
+        ? !state.read.includes(meta.doc)
+        : !(state.seenClues || []).includes(id);
+      if (unread) card.classList.add('is-unread');
+    }
     card.innerHTML = `${tab === 'items' ? iconOf(meta.icon) : clueIcon(meta.icon)}<span class="card__name">${label}</span>`;
-    card.title = meta.desc || label;
+    card.title = String(meta.desc || label).replace(/<[^>]+>/g, ' ');
 
     // 可阅读道具：右上角常驻"翻阅"角标，卡片本体仍然负责"选中"，两种操作互不干扰
     if (tab === 'items' && meta.doc) {
@@ -96,6 +108,9 @@ export function renderPanel(state) {
       if (tab === 'items') {
         ctx.dispatch({ type: 'SELECT', id });
         ctx.play('ui-hover', { volume: 0.5 });
+      } else if (meta.slang && !meta.solved) {
+        // 没解开的黑话：点开先猜，猜对了才写进对照表
+        ctx.openSlangQuiz(meta.word);
       } else if (meta.doc) {
         // 文书类线索：直接进阅读器
         ctx.openDoc(meta.doc);
@@ -146,6 +161,12 @@ export function renderPanel(state) {
     return meta.doc && !state.read.includes(meta.doc);
   });
 
+  // 线索栏：还没点开过的条目（左上角有小点）
+  const unreadClues = tab === 'clues' ? ids.filter((id) => {
+    const meta = clueView(id, state);
+    return meta.doc ? !state.read.includes(meta.doc) : !(state.seenClues || []).includes(id);
+  }).length : 0;
+
   if (!refs.hint.dataset.locked) {
     if (filled === 2) {
       refs.hint.textContent = '两样东西都放好了，试试能不能凑到一起。';
@@ -153,6 +174,8 @@ export function renderPanel(state) {
       refs.hint.textContent = `已选中「${itemName(selId, state)}」。可放入槽位，或关闭面板对场景使用。`;
     } else if (hasUnreadDoc) {
       refs.hint.textContent = '右上角带书签的道具可以翻阅；点选道具也能查看说明。';
+    } else if (unreadClues) {
+      refs.hint.textContent = `还有 ${unreadClues} 条线索没看过（左上角亮着小点）。黑话点开是三选一。`;
     } else {
       refs.hint.textContent = '点选物品可查看说明、放入槽位；选中道具后关闭面板，可对场景使用。';
     }

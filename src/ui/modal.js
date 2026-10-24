@@ -1,6 +1,8 @@
 /** 模态层：羊皮纸阅读器 / 特写图 / 线索详情 */
 import { docOf, docTitle } from '../data/docs.js';
-import { clueOf, clueIcon } from '../data/clues.js';
+import { clueView, SLANG_TABLE_ID } from '../data/clues.js';
+import { SLANG_ORDER, SLANG_COPY, slangEntry, slangSolved, slangSolvedList } from '../data/slang.js';
+import { iconOf } from '../data/items.js';
 
 let modal, mask, panelEl, ctx;
 let currentDoc = null;
@@ -197,6 +199,55 @@ function turnPage(dir) {
   drawPage(target, dir);
 }
 
+/* ---------------- 翻检物件（包裹、抽屉这类没有特写图的容器） ---------------- */
+export function openInspect({ title, hint = '', tip = '', items = [], onPick }) {
+  ctx.play('doc-open', { volume: 0.5 });
+  panelEl.dataset.kind = 'inspect';
+  panelEl.innerHTML = `
+    <div class="sheet" data-single="true">
+      <button class="sheet__close" aria-label="关闭">×</button>
+      ${title ? `<h2 class="sheet__title">${title}</h2>` : ''}
+      <div class="sheet__rule"></div>
+      ${hint ? `<p class="inspect__hint">${hint}</p>` : ''}
+      ${tip ? `<p class="inspect__tip">${tip}</p>` : ''}
+      <ul class="inspect__list">
+        ${items.map(it => `
+          <li class="inspect__row${it.taken ? ' is-taken' : ''}" data-id="${it.id}">
+            <span class="inspect__icon">${iconOf(it.icon)}</span>
+            <span class="inspect__name">${it.label}</span>
+            <span class="inspect__state">${it.taken ? '已收下' : '查看'}</span>
+          </li>`).join('')}
+      </ul>
+      <p class="inspect__note" hidden></p>
+    </div>`;
+
+  panelEl.querySelector('.sheet__close').addEventListener('click', closeModal);
+
+  const note = panelEl.querySelector('.inspect__note');
+  const list = panelEl.querySelector('.inspect__list');
+  list.addEventListener('click', (e) => {
+    const row = e.target.closest('.inspect__row');
+    if (!row || row.classList.contains('is-taken')) return;
+    const it = items.find(x => x.id === row.dataset.id);
+    if (!it) return;
+    // onPick 返回 false：只是看看，留在原处；返回字符串：把文案铺在纸页下方
+    const kept = onPick?.(it);
+    ctx.play('ui-click', { volume: 0.5 });
+    if (typeof kept === 'string') {
+      note.hidden = false;
+      note.textContent = kept;
+      return;
+    }
+    if (kept === false) return;
+    if (note) note.hidden = true;
+    row.classList.add('is-taken');
+    const label = row.querySelector('.inspect__state');
+    if (label) label.textContent = '已收下';
+  });
+
+  modal.dataset.open = 'true';
+}
+
 /* ---------------- 特写图 ---------------- */
 export function openShot(src, caption = '') {
   ctx.play('doc-open', { volume: 0.5 });
@@ -213,21 +264,109 @@ export function openShot(src, caption = '') {
 
 /* ---------------- 线索详情 ---------------- */
 export function openClue(id) {
-  const clue = clueOf(id);
+  const clue = clueView(id, ctx.state);
   ctx.play('doc-open', { volume: 0.45 });
+  ctx.dispatch({ type: 'CLUE_SEEN', id });
   panelEl.dataset.kind = 'reader';
+  const tag = clue.table
+    ? SLANG_COPY.tagTable
+    : clue.slang
+      ? (clue.solved ? SLANG_COPY.tagSolved : SLANG_COPY.tagUnsolved)
+      : '线索';
+  const retry = clue.slang && !clue.solved
+    ? `<button class="quiz__open" data-quiz="1">${SLANG_COPY.retryBtn}</button>`
+    : '';
   panelEl.innerHTML = `
     <div class="sheet" data-single="true">
       <button class="sheet__close" aria-label="关闭">×</button>
       <h2 class="sheet__title">${clue.name}</h2>
       <div class="sheet__rule"></div>
       <div class="sheet__body">
-        <p style="text-align:center;color:#6b5231;letter-spacing:.18em">线索</p>
+        <p class="sheet__tag">${tag}</p>
         <p>${clue.desc || '（尚未写下更多内容）'}</p>
+        ${retry}
       </div>
     </div>`;
   panelEl.querySelector('.sheet__close').addEventListener('click', closeModal);
+  const retryBtn = panelEl.querySelector('[data-quiz]');
+  if (retryBtn) retryBtn.addEventListener('click', () => openSlangQuiz(clue.word));
   modal.dataset.open = 'true';
+}
+
+/* ---------------- 黑话：三选一 ---------------- */
+/**
+ * 没解开的黑话：弹出两到三个选项让玩家猜。
+ * 猜错只提示，停在原题；猜对写进对照表，并把这一条换成解密后的说明。
+ */
+export function openSlangQuiz(word) {
+  const entry = slangEntry(word);
+  if (!entry) return;
+  if (slangSolved(ctx.state, word)) { openClue(`kw:${word}`); return; }
+
+  ctx.play('doc-open', { volume: 0.45 });
+  ctx.dispatch({ type: 'CLUE_SEEN', id: `kw:${word}` });
+  panelEl.dataset.kind = 'reader';
+  panelEl.innerHTML = `
+    <div class="sheet" data-single="true">
+      <button class="sheet__close" aria-label="关闭">×</button>
+      <h2 class="sheet__title">黑话「${word}」</h2>
+      <div class="sheet__rule"></div>
+      <div class="sheet__body">
+        <p class="sheet__tag">营里的说法</p>
+        <p class="quiz__ask">${SLANG_COPY.ask}</p>
+        <div class="quiz__opts">
+          ${entry.options.map((o, i) => `
+            <button class="quiz__opt" data-opt="${i}">
+              <b>${'ABCD'[i]}</b><span>${o}</span>
+            </button>`).join('')}
+        </div>
+        <p class="quiz__tip" hidden></p>
+      </div>
+    </div>`;
+
+  panelEl.querySelector('.sheet__close').addEventListener('click', closeModal);
+
+  const tip = panelEl.querySelector('.quiz__tip');
+  panelEl.querySelectorAll('.quiz__opt').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const picked = entry.options[Number(btn.dataset.opt)];
+      if (picked !== entry.answer) {
+        btn.classList.remove('is-wrong');
+        void btn.offsetWidth;
+        btn.classList.add('is-wrong');
+        ctx.play('denied', { volume: 0.55 });
+        tip.hidden = false;
+        tip.textContent = SLANG_COPY.wrong;
+        return;
+      }
+      solveSlang(word, btn);
+    });
+  });
+
+  modal.dataset.open = 'true';
+}
+
+function solveSlang(word, btn) {
+  const entry = slangEntry(word);
+  btn.classList.add('is-right');
+  btn.disabled = true;
+  ctx.play('combine-ok', { volume: 0.55 });
+
+  const firstSolve = !ctx.state.clues.includes(SLANG_TABLE_ID);
+  ctx.dispatch({ type: 'SOLVE', id: `kw:${word}` });
+  if (firstSolve) ctx.dispatch({ type: 'ADD_CLUE', id: SLANG_TABLE_ID });
+  // 已经写进对照表，就没必要再在线索栏占一格
+  ctx.dispatch({ type: 'REMOVE_CLUE', id: `kw:${word}` });
+  ctx.pulseDock('clues');
+
+  const all = slangSolvedList(ctx.state).length === SLANG_ORDER.length;
+
+  // 先把"猜对了"这一下留在屏幕上，再翻成解密后的词条
+  setTimeout(() => {
+    if (!isModalOpen()) return;
+    openClue(`kw:${word}`);
+    ctx.toast(all ? SLANG_COPY.allRight : SLANG_COPY.right(word, entry.answer), 'info', 3800);
+  }, 460);
 }
 
 /* ---------------- 富文本 ---------------- */
@@ -246,7 +385,7 @@ function bindKeywords(root) {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (btn.classList.contains('is-taken')) {
-        ctx.toast('这条已经记下了。');
+        ctx.toast(ctx.state.solved[`kw:${word}`] ? '这条已经解开了，去黑话对照表看。' : '这条已经记下了。');
         return;
       }
       btn.classList.add('is-taken');

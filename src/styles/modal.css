@@ -32,6 +32,18 @@
 }
 .modal[data-open="true"] .modal__panel { transform: none; opacity: 1; }
 
+/**
+ * 模态打开时的提示条：默认的 z-index 60 会被模态（80）压住，
+ * 这里抬到最上层，并让到纸页下沿（纸页下方是暗色遮罩，字看得清）。
+ * 提示条本身 pointer-events: none，压到翻页条也不会挡住点击。
+ */
+.stage:has(.modal[data-open="true"]) .toast-wrap {
+  z-index: 120;
+  bottom: 1.4cqh;
+}
+/* 纸页本来就占满视口，提示条放宽一点，尽量单行，少压内容 */
+.stage:has(.modal[data-open="true"]) .toast { max-width: 86cqw; }
+
 /* ---------- 阅读器 ---------- */
 .sheet {
   position: relative;
@@ -217,6 +229,74 @@
 .sheet__close::after  { transform: translate(-50%, -50%) rotate(-45deg); }
 .sheet__close:hover { color: #8c2a1e; border-color: #8c2a1e; transform: rotate(90deg); }
 
+/* ---------- 翻检物件（包裹、抽屉） ---------- */
+.inspect__hint {
+  margin: 0 0 1.4cqh;
+  font-size: .9cqw;
+  line-height: 1.85;
+  letter-spacing: .04em;
+  color: rgba(70, 52, 28, .72);
+}
+.inspect__tip {
+  margin: -.4cqh 0 1.2cqh;
+  font-size: .84cqw;
+  letter-spacing: .06em;
+  color: rgba(140, 42, 30, .8);
+}
+.inspect__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  max-height: 54cqh;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(80, 58, 30, .3) transparent;
+}
+/* 有说明文案时，列表让出高度，整张纸不超出视口 */
+.sheet:has(.inspect__note:not([hidden])) .inspect__list { max-height: 42cqh; }
+/* 只看不拿的物件（连枷、木念珠）：文案直接铺在纸页下方，不弹会被框盖住的 toast */
+.inspect__note {
+  margin: 1.2cqh 0 0;
+  padding: .8cqh 1cqw;
+  font-size: .94cqw;
+  line-height: 1.9;
+  letter-spacing: .04em;
+  color: #2a2016;
+  background: rgba(255, 250, 235, .55);
+  border-left: 2px solid rgba(140, 42, 30, .5);
+  animation: info-in .22s var(--ease-out);
+}
+.inspect__row {
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+  padding: 1.1cqh .6cqw;
+  border-bottom: 1px dashed rgba(80, 58, 30, .2);
+  cursor: pointer;
+  transition: background var(--dur-fast), color var(--dur-fast);
+}
+.inspect__row:hover { background: rgba(140, 42, 30, .07); }
+.inspect__icon {
+  flex: 0 0 auto;
+  width: 2.6cqw; height: 2.6cqw;
+  color: #6b4f2a;
+}
+.inspect__icon svg { width: 100%; height: 100%; }
+.inspect__name {
+  flex: 1;
+  font-size: 1.02cqw;
+  letter-spacing: .06em;
+  color: #2a2016;
+}
+.inspect__state {
+  flex: 0 0 auto;
+  font-size: .78cqw;
+  letter-spacing: .14em;
+  color: rgba(140, 42, 30, .7);
+}
+.inspect__row.is-taken { opacity: .45; cursor: default; }
+.inspect__row.is-taken .inspect__state { color: rgba(80, 58, 30, .55); }
+
 /* ---------- 特写图 ---------- */
 .shot {
   position: relative;
@@ -268,6 +348,94 @@
 .shot__close::after  { transform: translate(-50%, -50%) rotate(-45deg); }
 .shot__close:hover { color: var(--amber); transform: rotate(90deg); }
 @keyframes shot-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; } }
+
+/* ---------- 线索小标签 / 黑话三选一 ---------- */
+.sheet__tag {
+  margin: 0 0 1.1em;
+  text-align: center;
+  letter-spacing: .18em;
+  color: #6b5231;
+}
+
+.quiz__ask {
+  margin: 0 0 1.4em;
+  font-weight: 600;
+  color: #3b2a16;
+}
+
+.quiz__opts {
+  display: flex;
+  flex-direction: column;
+  gap: .9cqh;
+  margin: 0 0 1.2em;
+}
+
+.quiz__opt {
+  display: flex;
+  align-items: center;
+  gap: .9cqw;
+  width: 100%;
+  min-height: 46px;
+  padding: .8cqh 1.1cqw;
+  font-size: 1.02cqw;
+  letter-spacing: .06em;
+  text-align: left;
+  color: #2a2016;
+  border: 1px solid rgba(80, 58, 30, .35);
+  background: rgba(255, 250, 235, .42);
+  transition: color var(--dur-fast), border-color var(--dur-fast), background var(--dur-fast);
+}
+.quiz__opt:hover:not(:disabled) {
+  border-color: rgba(140, 42, 30, .6);
+  background: rgba(255, 250, 235, .82);
+}
+.quiz__opt b {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 1.9cqw;
+  height: 1.9cqw;
+  font-size: .82cqw;
+  font-weight: 400;
+  color: #6b5231;
+  border: 1px solid rgba(80, 58, 30, .4);
+  border-radius: 50%;
+}
+.quiz__opt.is-wrong {
+  color: #8c2a1e;
+  border-color: rgba(140, 42, 30, .75);
+  background: rgba(140, 42, 30, .1);
+  animation: quiz-shake .32s var(--ease-out);
+}
+.quiz__opt.is-right {
+  color: #3d5226;
+  border-color: rgba(107, 138, 74, .8);
+  background: rgba(140, 170, 90, .22);
+}
+@keyframes quiz-shake {
+  0%, 100% { transform: none; }
+  25% { transform: translateX(-.5cqw); }
+  60% { transform: translateX(.4cqw); }
+}
+
+.quiz__tip {
+  margin: 0;
+  font-size: .92cqw;
+  letter-spacing: .04em;
+  color: #8c2a1e;
+}
+.quiz__open {
+  margin-top: .4em;
+  padding: .4cqh 1.2cqw;
+  min-height: 40px;
+  font-size: .92cqw;
+  letter-spacing: .16em;
+  color: #8c2a1e;
+  border: 1px solid rgba(140, 42, 30, .5);
+  background: rgba(140, 42, 30, .07);
+  transition: color var(--dur-fast), background var(--dur-fast);
+}
+.quiz__open:hover { color: #f6e8d2; background: #8c2a1e; }
 
 /* 关键词飞入线索栏的弧线提示（阶段 3 会接真正的飞行轨迹） */
 .kw-fly {

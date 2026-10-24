@@ -60,16 +60,19 @@ def main():
         page.wait_for_timeout(800)
         s = state(page)
         print("包裹后 items:", s.get("items"))
-        assert {"candle", "cheese", "tablet", "diary"} <= set(s["items"]), "包裹掉落不全"
+        assert {"candle", "cheese", "tablet"} <= set(s["items"]), "包裹掉落不全"
+        assert "kaya-diary" in s.get("clues", []), "日记没有进线索栏"
         shot(page, "02-parcel.png")
 
-        # 3. 打开背包 → 读日记 → 点关键词
+        # 3. 打开背包 → 切到线索 → 读日记 → 点关键词
         page.click('#dock button[data-open="items"]')
         page.wait_for_timeout(600)
         shot(page, "03-panel.png")
-        # 可阅读道具：点右上角"翻阅"角标读，点卡片本体是选中
+        # 日记只在线索栏：点卡片本体直接进阅读器
+        page.click('.tab[data-tab="clues"]')
+        page.wait_for_timeout(400)
         diary = page.locator(".card", has_text="日记").first
-        diary.locator(".card__read").click()
+        diary.click()
         page.wait_for_timeout(700)
         shot(page, "04-diary.png")
         # 日记已分页，关键词在后面几页：逐页翻找
@@ -93,14 +96,16 @@ def main():
         s = state(page)
         assert s["flags"].get("diaryRead"), "diaryRead 未置位"
 
-        # 3.5 反复阅读：读完再点角标仍应能打开
-        diary.locator(".card__read").click()
+        # 3.5 反复阅读：读完再点同一张线索卡仍应能打开
+        diary.click()
         page.wait_for_timeout(600)
         assert page.locator(".sheet").count() == 1, "日记无法重复阅读"
         page.click(".sheet__close")
         page.wait_for_timeout(400)
 
-        # 4. 选中蜡烛 → 关面板 → 点油灯
+        # 4. 回到道具栏，选中蜡烛 → 关面板 → 点油灯
+        page.click('.tab[data-tab="items"]')
+        page.wait_for_timeout(300)
         page.locator(".card", has_text="蜡烛").first.click()
         page.wait_for_timeout(400)
         page.click("#panel-close")

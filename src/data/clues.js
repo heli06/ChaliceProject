@@ -1,8 +1,14 @@
 /**
  * 线索定义
  * 线索与道具分栏存放，但同样可以放进工作台槽位参与交互。
- * 约定：黑话关键词的 id 统一为 `kw:词条`，后续 9 个词会自动汇入黑话对照表。
+ * 约定：黑话关键词的 id 统一为 `kw:词条`，正文与答案在 data/slang.js，
+ * 这里只负责"线索长什么样"：没猜对时只记下说法，猜对后才写进对照表。
  */
+import { SLANG_ORDER, SLANG_COPY, slangEntry, slangSolved, slangSolvedList } from './slang.js';
+
+/** 黑话对照表（不完整 → 完整）的线索 id */
+export const SLANG_TABLE_ID = 'slang-table';
+
 const svg = (inner) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
 
@@ -60,26 +66,95 @@ export const CLUES = {
     doc: 'smith-note'
   },
 
-  'kw:老酒囊': {
-    name: '黑话「老酒囊」',
-    desc: '布热捏克用来自称的词。听起来是骂人的话，可他说这话时笑得挺得意。',
-    icon: 'word'
+  /* 日记本体也在线索里留一份：黑话撤走后，原文随时能翻回来 */
+  'kaya-diary': {
+    name: (state) => (state?.flags?.kayaNameRevealed ? '卡娅的日记' : '？？的日记'),
+    desc: '牛皮包边的草纸本子，字迹一笔一划，写得很用力。封皮上没有名字。',
+    icon: 'note',
+    doc: 'kaya-diary'
   },
-  'kw:粮仓': {
-    name: '黑话「粮仓」',
-    desc: '科林死死守着的东西——白石城还能撑多久，就看这个了。',
-    icon: 'word'
+
+  /* 布热涅克包裹里的东西 */
+  'iou': {
+    name: '一张欠条',
+    desc: '布热涅克欠杰特三枚银币，赌桌上输的。落款按着红手印。',
+    icon: 'note',
+    doc: 'iou'
   },
-  'kw:拐杖': {
-    name: '黑话「拐杖」',
-    desc: '给南门卢卡斯队长打的新拐杖。那位老队长的腿伤又犯了。',
-    icon: 'word'
+  'ledger': {
+    name: '布热涅克的账本',
+    desc: '一本物资流水账，字里行间全是行话。',
+    icon: 'note',
+    doc: 'ledger'
+  },
+  'alchemy-manuscript': {
+    name: '炼金术手稿',
+    desc: '一叠写满配方的散页，边角被药水烧出小洞。',
+    icon: 'note',
+    doc: 'alchemy-manuscript'
+  },
+
+  /* 保险箱里的两封密信（阶段四接上箱子后才有来源） */
+  'cipher-2': {
+    name: '密信二',
+    desc: '保险箱里翻出来的一封信，通篇是营里的黑话。得对着黑话对照表才看得明白。',
+    icon: 'cipher',
+    doc: 'cipher-2'
   }
 };
 
-export const clueOf = (id) => {
-  if (CLUES[id]) return CLUES[id];
-  const plain = String(id).replace(/^kw:/, '').replace(/^cipher:/, '');
-  return { name: plain, desc: '', icon: id.startsWith('kw:') ? 'word' : 'note' };
-};
+/* ---------------- 黑话：线索侧呈现 ---------------- */
+
+function slangClue(word, state) {
+  const solved = slangSolved(state, word);
+  const entry = slangEntry(word);
+  return {
+    name: `黑话「${word}」`,
+    desc: solved ? (entry?.desc || '（这条还没写下解释）') : SLANG_COPY.unsolved,
+    icon: 'word',
+    slang: true,
+    word,
+    solved
+  };
+}
+
+function slangTableClue(state) {
+  const list = slangSolvedList(state);
+  const total = SLANG_ORDER.length;
+  const complete = list.length === total;
+  const rows = SLANG_ORDER.map(w => (list.includes(w)
+    ? `<b>${w}</b> —— ${slangEntry(w).answer}`
+    : `<b>？</b> —— ${SLANG_COPY.tablePending}`));
+  const tail = complete ? SLANG_COPY.tableAll : SLANG_COPY.tableLeft(total - list.length);
+  return {
+    name: complete ? SLANG_COPY.tableComplete : SLANG_COPY.tableIncomplete,
+    desc: `${SLANG_COPY.tableProgress(list.length, total)}<br>${rows.join('<br>')}<br>${tail}`,
+    icon: 'word',
+    table: true,
+    complete
+  };
+}
+
+/**
+ * 线索视图：静态条目直接用，黑话与对照表按存档现算。
+ * name / desc 也可以写成 (state) => string，用于随剧情改口的标题。
+ * state 传 null 时按"未解密"处理（例如场景里的提示气泡）。
+ */
+export function clueView(id, state) {
+  if (id === SLANG_TABLE_ID) return slangTableClue(state);
+  const key = String(id);
+  if (key.startsWith('kw:')) return slangClue(key.slice(3), state);
+  const c = CLUES[key];
+  if (c) {
+    return {
+      ...c,
+      name: typeof c.name === 'function' ? c.name(state) : c.name,
+      desc: typeof c.desc === 'function' ? c.desc(state) : c.desc
+    };
+  }
+  const plain = key.replace(/^cipher:/, '');
+  return { name: plain, desc: '', icon: 'note' };
+}
+
+export const clueOf = (id) => clueView(id, null);
 export const clueIcon = (key) => CLUE_ICONS[key] || CLUE_ICONS.note;

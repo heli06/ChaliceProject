@@ -3,6 +3,16 @@ import { SAVE_KEY, SAVE_VERSION, createInitialState } from './state.js';
 
 let timer = null;
 
+/**
+ * 旧存档里被当成道具收下的东西：
+ *  - flail / beads 现在只作为包里的旧物查看，不再入库
+ *  - diary 现在只留在线索栏，道具栏不再保留一份
+ */
+const LEGACY_ITEMS = ['flail', 'beads', 'diary'];
+
+/** 黑话词条改过名：旧档里的说法、线索、解密记录一起搬到新词条上 */
+const LEGACY_SLANG = { '粮仓': '管粮仓的', '拐杖': '铁拐' };
+
 export function loadState() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
@@ -10,7 +20,32 @@ export function loadState() {
     const data = JSON.parse(raw);
     if (!data || data.version !== SAVE_VERSION) return null;
     // 与初始状态合并，避免旧存档缺字段
-    return { ...createInitialState(), ...data, ui: { ...createInitialState().ui, ...(data.ui || {}) } };
+    const state = { ...createInitialState(), ...data, ui: { ...createInitialState().ui, ...(data.ui || {}) } };
+    const stale = (state.items || []).filter(id => LEGACY_ITEMS.includes(id));
+    if (stale.length) {
+      state.items = state.items.filter(id => !stale.includes(id));
+      state.slots = (state.slots || []).map(id => (stale.includes(id) ? null : id));
+      if (stale.includes(state.selected)) state.selected = null;
+      // 旧档里日记在道具栏：搬去线索栏，别让玩家丢掉这本本子
+      if (stale.includes('diary') && !state.clues.includes('kaya-diary')) {
+        state.clues = [...state.clues, 'kaya-diary'];
+      }
+    }
+
+    // 黑话改名：关键词、线索 id、解密记录三处一起换，顺带去重
+    const renamed = (v) => {
+      const key = String(v);
+      if (key.startsWith('kw:') && LEGACY_SLANG[key.slice(3)]) return 'kw:' + LEGACY_SLANG[key.slice(3)];
+      return key;
+    };
+    const hasOld = state.keywords.some(w => LEGACY_SLANG[w])
+      || state.clues.some(c => String(c).startsWith('kw:') && LEGACY_SLANG[String(c).slice(3)]);
+    if (hasOld) {
+      state.keywords = [...new Set(state.keywords.map(w => LEGACY_SLANG[w] || w))];
+      state.clues = [...new Set(state.clues.map(renamed))];
+      state.solved = Object.fromEntries(Object.entries(state.solved).map(([k, v]) => [renamed(k), v]));
+    }
+    return state;
   } catch {
     return null;
   }

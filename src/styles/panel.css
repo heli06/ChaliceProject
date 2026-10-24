@@ -188,6 +188,43 @@
   border: 1px solid rgba(200, 163, 90, .28);
   background: rgba(8, 6, 4, .55);
 }
+/* 黑话线索：右上角标出来，未解开的打虚线边并写"待猜" */
+.card.is-slang::after {
+  content: "黑话";
+  position: absolute;
+  top: .3cqw;
+  right: .3cqw;
+  padding: 0 .3cqw;
+  font-size: .66cqw;
+  letter-spacing: 0;
+  color: rgba(200, 163, 90, .6);
+  border: 1px solid rgba(200, 163, 90, .28);
+  background: rgba(8, 6, 4, .55);
+}
+.card.is-unsolved { border-style: dashed; }
+.card.is-unsolved::after {
+  content: "待猜";
+  color: var(--amber);
+  border-color: rgba(240, 178, 74, .5);
+  animation: read-hint 2.6s var(--ease-in-out) infinite;
+}
+
+/* 未读线索：左上角一个亮点，点开过就消失（不占用"阅/待猜"角标的位置） */
+.card.is-unread::before {
+  content: "";
+  position: absolute;
+  top: .5cqw;
+  left: .5cqw;
+  width: .48cqw;
+  height: .48cqw;
+  min-width: 6px;
+  min-height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 1cqw rgba(240, 178, 74, .85);
+  animation: read-hint 2.6s var(--ease-in-out) infinite;
+}
+
 .card.is-new { animation: card-new .7s var(--ease-out); }
 
 /* 可阅读道具的"翻阅"角标 */

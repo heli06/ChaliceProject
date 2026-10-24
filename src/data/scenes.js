@@ -82,10 +82,12 @@ export const SCENES = {
           }
           ctx.play('paper-crush');
           ctx.setFlag('parcelTaken');
-          ctx.giveItems(['candle', 'cheese', 'tablet', 'diary']);
+          /* 本子只做线索：同一件东西不在道具栏占两份 */
+          ctx.giveItems(['candle', 'cheese', 'tablet']);
+          ctx.addClues(['kaya-diary']);
           ctx.done('q-parcel');
-          ctx.quest('q-diary', '看看新获得的道具吧。');
-          ctx.toast('包裹里有一截蜡烛、半块干酪、一块冰凉的黑色石板，还有一本牛皮包边的草纸本子。', 'info', 4200);
+          ctx.quest('q-diary', '翻翻那本牛皮本子。');
+          ctx.toast('包裹里有一截蜡烛、半块干酪、一块冰凉的黑色石板，还有一本牛皮包边的草纸本子。东西收进道具栏，本子记在线索里。', 'info', 4800);
         }
       },
       {
@@ -182,10 +184,66 @@ export const SCENES = {
         }
       },
       {
-        id: 'bench-parcel', x: 43.5, y: 85.5, label: '长凳上的包裹',
+        id: 'bench-parcel', x: 43.5, y: 85.5, label: '布热涅克的包裹',
         when: (s) => !!s.flags.outerLit,
         onClick(ctx) {
-          ctx.toast('（下一阶段开放）布热涅克的东西，绳结打得很死。', 'info');
+          if (!ctx.flag('outerLit')) {
+            ctx.toast('光线太暗，看不清包裹里的东西。', 'warn');
+            ctx.play('denied');
+            return;
+          }
+          const has = (id) => ctx.has(id) || ctx.state.clues.includes(id);
+          ctx.openInspect({
+            title: '布热涅克的包裹',
+            hint: '一个鼓鼓囊囊的皮口袋，绳结打得很死。里面的东西不像一个人的行李。',
+            tip: '拿起来的会收进道具栏，能读的收进线索。',
+            items: [
+              { id: 'flail', label: '断掉的连枷', icon: 'flail', taken: has('flail') },
+              { id: 'beads', label: '木念珠', icon: 'beads', taken: has('beads') },
+              { id: 'iou', label: '一张折起来的欠条', icon: 'note', taken: has('iou') },
+              { id: 'alchemy-kit-partial', label: '炼金工具箱', icon: 'kit', taken: has('alchemy-kit-partial') },
+              { id: 'ledger', label: '布热涅克的账本', icon: 'note', taken: has('ledger') },
+              { id: 'part-1', label: '奇怪的零件一', icon: 'parts', taken: has('part-1') || ctx.has('astrolabe') },
+              { id: 'part-2', label: '奇怪的零件二', icon: 'astrolabe', taken: has('part-2') || ctx.has('astrolabe') },
+              { id: 'touchstone', label: '试金石', icon: 'touchstone', taken: ctx.has('touchstone') || ctx.has('touchstone-marked') }
+            ],
+            onPick(it) {
+              switch (it.id) {
+                /* 连枷 / 木念珠只做查看：包里的旧物，看完留在原处（文案直接铺在框里，不弹 toast） */
+                case 'flail':
+                  ctx.play('paper-crush', { volume: 0.5 });
+                  return '木柄从中间折断，铁链和短棍还拴在头上。断口很新，像是被人一脚踩断的。';
+                case 'beads':
+                  ctx.play('paper-crush', { volume: 0.5 });
+                  return '一串磨得发亮的木珠，缺了两颗。绳结打得很外行，不像是常年念经的人串的。';
+                case 'iou':
+                  ctx.addClues(['iou']);
+                  ctx.pulseDock('clues');
+                  ctx.toast('欠条收进线索了。三枚银币，赌桌上输的。', 'info', 3600);
+                  break;
+                case 'alchemy-kit-partial':
+                  ctx.giveItems(['alchemy-kit-partial']);
+                  ctx.addClues(['alchemy-manuscript']);
+                  ctx.pulseDock('clues');
+                  ctx.toast('套装收进道具栏，压在里面的一叠手稿收进线索。');
+                  break;
+                case 'ledger':
+                  ctx.addClues(['ledger']);
+                  ctx.pulseDock('clues');
+                  ctx.toast('账本收进线索了。里头的字得慢慢看。');
+                  break;
+                case 'part-1':
+                case 'part-2':
+                  ctx.giveItems([it.id]);
+                  ctx.toast('零件收进道具栏了。两个奇怪的零件……或许能拼在一起？', 'info', 3800);
+                  break;
+                case 'touchstone':
+                  ctx.giveItems(['touchstone']);
+                  ctx.toast('试金石收进道具栏了。一块黑色细石，边角磨得很圆。', 'info', 3400);
+                  break;
+              }
+            }
+          });
         }
       },
       {

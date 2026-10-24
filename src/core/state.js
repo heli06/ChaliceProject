@@ -17,6 +17,7 @@ export function createInitialState() {
     items: [],             // ['candle', 'bowl', ...]
     clues: [],             // ['note-jet', ...]
     read: [],              // 已读文档 id
+    seenClues: [],         // 已经点开过的线索 id（不打"新"点）
     keywords: [],          // 已收录关键词（黑话表用）
     selected: null,        // 当前选中的道具 id
     slots: [null, null],   // 工作台两槽
@@ -45,6 +46,17 @@ function reducer(state, action) {
 
     case 'ADD_CLUE':
       return state.clues.includes(action.id) ? state : { ...state, clues: [...state.clues, action.id] };
+
+    /* 猜对的黑话从线索栏撤下，内容已经在对照表里了 */
+    case 'REMOVE_CLUE':
+      return state.clues.includes(action.id)
+        ? { ...state, clues: state.clues.filter(c => c !== action.id) }
+        : state;
+
+    case 'CLUE_SEEN':
+      return state.seenClues.includes(action.id)
+        ? state
+        : { ...state, seenClues: [...state.seenClues, action.id] };
 
     case 'ADD_KEYWORD':
       return state.keywords.includes(action.word) ? state : { ...state, keywords: [...state.keywords, action.word] };

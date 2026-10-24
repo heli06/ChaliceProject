@@ -8,10 +8,11 @@ import { loadState, saveSoon, clearSave } from './core/save.js';
 import * as audio from './core/audio.js';
 import { initScene, renderScene, flashHotspots } from './ui/sceneView.js';
 import { initPanel, renderPanel } from './ui/panel.js';
-import { initModal, openDoc, openShot, openClue, closeModal, isModalOpen } from './ui/modal.js';
+import { initModal, openDoc, openShot, openClue, openInspect, openSlangQuiz, closeModal, isModalOpen } from './ui/modal.js';
 import { initToast, toast } from './ui/toast.js';
 import { initPrologue } from './ui/prologue.js';
-import { clueOf } from './data/clues.js';
+import { clueView } from './data/clues.js';
+import { SLANG_COPY } from './data/slang.js';
 import { docOf } from './data/docs.js';
 import { sceneOf } from './data/scenes.js';
 import { PROLOGUE_LINES } from './data/prologue.js';
@@ -80,6 +81,8 @@ const ctx = {
   openDoc: (id) => openDoc(id),
   openShot: (src, cap) => openShot(src, cap),
   openClue: (id) => openClue(id),
+  openSlangQuiz: (word) => openSlangQuiz(word),
+  openInspect: (config) => openInspect(config),
 
   quest(id, text) {
     if (!text) return;
@@ -105,7 +108,7 @@ const ctx = {
     const doc = docOf(id);
     if (doc && doc.clue && !s.clues.includes(doc.clue)) {
       store.dispatch({ type: 'ADD_CLUE', id: doc.clue });
-      toast(`已收入线索：${clueOf(doc.clue).name}`);
+      toast(`已收入线索：${clueView(doc.clue, store.get()).name}`);
       audio.play('combine-ok', { volume: 0.35 });
     }
     if (id === 'kaya-diary' && !s.flags.diaryRead) {
@@ -115,12 +118,12 @@ const ctx = {
     }
   },
 
-  /** 关键词收录（黑话） */
+  /** 关键词收录（黑话）：先只记下说法，去线索栏猜它指什么 */
   collectKeyword(word) {
     store.dispatch({ type: 'ADD_KEYWORD', word });
     store.dispatch({ type: 'ADD_CLUE', id: 'kw:' + word });
     audio.play('page-turn');
-    toast(`记下了「${word}」`);
+    toast(SLANG_COPY.collected(word), 'info', 3200);
   },
 
   /** 组合：查配方表（阶段二接入，目前只有兜底反馈） */
