@@ -18,7 +18,7 @@ export const SCENES = {
         label: '掀开帘子去外帐',
         onClick(ctx) {
           if (!ctx.flag('candleLit')) {
-            ctx.toast('先点燃蜡烛吧。先点击蜡烛选中，再点击油灯即可。', 'warn');
+            ctx.toast('外面很暗，先点燃蜡烛吧。先点击蜡烛选中，再点击油灯即可。', 'warn');
             ctx.play('denied');
             return;
           }
@@ -148,7 +148,35 @@ export const SCENES = {
       {
         id: 'candlestick', x: 53.2, y: 52.6, label: '烛台',
         onClick(ctx) {
+          /* 选中带焦痕的信凑近烛火：火一燎，字缝里的字才浮出来 */
+          const revealed = ctx.flag('cipher1Revealed') || ctx.state.clues.includes('peace-letter');
+          if (ctx.state.selected === 'cipher-1') {
+            if (!ctx.flag('outerLit')) {
+              ctx.toast('蜡烛还没点上，凑过去也看不清。', 'warn');
+              ctx.play('denied');
+              return;
+            }
+            if (revealed) {
+              ctx.toast('缝里的字已经显出来了，翻出密信一就能看到。');
+              ctx.dispatch({ type: 'CLEAR_SELECT' });
+              return;
+            }
+            ctx.play('fire-ignite');
+            ctx.setFlag('cipher1Revealed');
+            ctx.setFlag('cipher1Fresh');
+            ctx.addClues(['peace-letter']);
+            ctx.pulseDock('clues');
+            ctx.dispatch({ type: 'CLEAR_SELECT' });
+            ctx.toast('火光贴着纸面一晃，字缝里浮出成行的字——线索栏多了一封「和谈信」。', 'info', 4600);
+            ctx.openDoc('cipher-1');
+            return;
+          }
           if (ctx.flag('outerLit')) {
+            // 手里拿着带焦痕的信却没选中：给一句不点破的提示
+            if (ctx.has('cipher-1') && !revealed) {
+              ctx.toast('烛火晃了晃。那封带焦痕的信，凑近些说不定能看出点什么。', 'info', 3800);
+              return;
+            }
             ctx.toast('烛火把整张地图照得发亮。');
             return;
           }
@@ -235,7 +263,13 @@ export const SCENES = {
                 case 'part-1':
                 case 'part-2':
                   ctx.giveItems([it.id]);
-                  ctx.toast('零件收进道具栏了。两个奇怪的零件……或许能拼在一起？', 'info', 3800);
+                  // 两件都到手了才给任务目标，省得拿第一件时就催玩家
+                  if (ctx.has('part-1') && ctx.has('part-2') && !ctx.has('astrolabe')) {
+                    ctx.quest('q-parts', '尝试组合奇怪的零件一和二。');
+                    ctx.toast('两个零件都齐了——也许能拼在一起？', 'info', 3800);
+                  } else {
+                    ctx.toast('零件收进道具栏了。两个奇怪的零件……或许能拼在一起？', 'info', 3800);
+                  }
                   break;
                 case 'touchstone':
                   ctx.giveItems(['touchstone']);
@@ -250,7 +284,21 @@ export const SCENES = {
         id: 'safe', x: 86.1, y: 53.4, label: '包铁皮的橡木箱',
         when: (s) => !!s.flags.outerLit,
         onClick(ctx) {
-          ctx.toast('箱子有半人高，四角包着铁皮。锁孔周围插着几根染色的铁棍……（阶段四开放）', 'info', 3800);
+          if (ctx.flag('safeOpen')) {
+            ctx.toast('箱盖敞着，里面已经空了。');
+            return;
+          }
+          ctx.play('page-turn');
+          ctx.openLock({
+            tries: ctx.state.flags.safeTries || 0,
+            onFail(tries) { ctx.setFlag('safeTries', tries); },
+            onSolved() {
+              ctx.setFlag('safeOpen');
+              ctx.giveItems(['cipher-1', 'cipher-2', 'gold-coin']);
+              ctx.quest('q-decrypt', '解密密信一和密信二，并验证这袋金币的真假。');
+              ctx.toast('「咔哒」一声，箱盖弹开了。里面是两封信，和一袋金币。', 'info', 4200);
+            }
+          });
         }
       }
     ]

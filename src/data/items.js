@@ -13,6 +13,7 @@ export const ICONS = {
   cheese: svg('<path d="M3 17.5 16 7.5l5 2.4v7.6H3Z"/><circle cx="9" cy="14.6" r=".9"/><circle cx="14" cy="13" r=".7"/><circle cx="17.5" cy="15.4" r=".6"/>'),
   tablet: svg('<rect x="7" y="3" width="10" height="18" rx="1.6"/><path d="M9.4 7.2h5.2M9.4 10.6h5.2M9.4 14h3.4" opacity=".55"/><path d="M4 8.5 2.6 7M4 15.5 2.4 17M20 8.5 21.4 7M20 15.5l1.6 1.5"/>'),
   parts: svg('<circle cx="12" cy="12" r="3.2"/><path d="M12 3.6v2.2M12 18.2v2.2M20.4 12h-2.2M5.8 12H3.6M18 6l-1.6 1.6M7.6 16.4 6 18M18 18l-1.6-1.6M7.6 7.6 6 6"/>'),
+  note: svg('<path d="M6 4h9l3 3v13H6Z"/><path d="M14.5 4v3.5H18"/><path d="M8.5 11h7M8.5 14h7M8.5 17h4"/>'),
   astrolabe: svg('<circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.6"/><path d="M12 3.6v16.8M3.6 12h16.8"/><path d="M6.4 6.4 17.6 17.6M17.6 6.4 6.4 17.6" opacity=".45"/>'),
   kit: svg('<path d="M9 4h6v3H9z"/><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9.5 12h5"/><path d="M12 12v5.5"/>'),
   touchstone: svg('<path d="M3.5 16.5 5 9l7-2 6 2.5 2 7Z"/><path d="M9 12.5l7-1.6" stroke-width="2" opacity=".8"/>'),
@@ -31,13 +32,17 @@ export const ITEMS = {
   cheese:      { name: '半块干酪', desc: '硬得能当砖头使，但确实是吃的。', icon: 'cheese' },
   tablet:      { name: '神秘黑石板', desc: '巴掌大的黑色石板，触手冰凉。表面偶尔会浮起极淡的纹路，像被擦掉的字。', icon: 'tablet' },
   /* 卡娅的日记只在线索栏里，道具栏不再保留一份（见 data/clues.js） */
+
+  /* 保险箱里的两封信：纸面平淡，得靠蜡烛或黑话对照表才读得出第二层 */
+  'cipher-1': { name: '密信一', desc: '写给韦尔登男爵的信，通篇在谈羊毛、葡萄酒和雨季。信纸边缘有些焦痕，还有些奇怪味道。', icon: 'note', doc: 'cipher-1' },
+  'cipher-2': { name: '密信二', desc: '保险箱里翻出来的信，通篇是营里的黑话。', icon: 'note', doc: 'cipher-2' },
   'part-1':    { name: '奇怪的零件一', desc: '带刻度的黄铜环，边缘有几处卡口。', icon: 'parts' },
   'part-2':    { name: '奇怪的零件二', desc: '带指针的黄铜盘，似乎能和什么卡在一起。', icon: 'astrolabe' },
   astrolabe:   { name: '星盘', desc: '两件零件拼合而成。背面的照准仪还能转动。', icon: 'astrolabe' },
   'alchemy-kit': { name: '完整的炼金套装', desc: '陶碗、石杵、火盆与收集瓶，像模像样。', icon: 'kit' },
   touchstone:  { name: '试金石', desc: '黑色的细密石条，用来验金。', icon: 'touchstone' },
   'touchstone-marked': { name: '带划痕的试金石', desc: '石面上一道暗金色的条痕，颜色有点发灰。', icon: 'touchstone' },
-  'gold-coin': { name: '金币？', desc: '沉甸甸，图案模糊。指腹一搓，边缘有细粉。', icon: 'coin' },
+  'gold-coin': { name: '一袋金币？', desc: '一小袋金币，掂着沉手。币面图案模糊，指腹一搓，边缘有细粉。', icon: 'coin' },
   acid:        { name: '一小滴强水', desc: '收集瓶底的一小滴透明液体，凑近有刺鼻的酸味。', icon: 'acid' },
   'wet-cloth': { name: '湿布', desc: '浸过冷水的粗布，拧得出水。', icon: 'cloth' },
   'part-tools':{ name: '修犁头的工具', desc: '一整套铁匠家伙，沉手。', icon: 'parts' },

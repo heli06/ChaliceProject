@@ -10,6 +10,9 @@ let timer = null;
  */
 const LEGACY_ITEMS = ['flail', 'beads', 'diary'];
 
+/** 投降信并进密信一之后改了 id：旧档的线索、槽位、选中一起搬过去 */
+const LEGACY_CLUES = { surrender: 'peace-letter' };
+
 /** 黑话词条改过名：旧档里的说法、线索、解密记录一起搬到新词条上 */
 const LEGACY_SLANG = { '粮仓': '管粮仓的', '拐杖': '铁拐' };
 
@@ -30,6 +33,17 @@ export function loadState() {
       if (stale.includes('diary') && !state.clues.includes('kaya-diary')) {
         state.clues = [...state.clues, 'kaya-diary'];
       }
+    }
+
+    // 投降信 -> 和谈信：线索、槽位、选中一起换；旧的投降信文档已删除
+    const needClueRename = (state.clues || []).some(id => LEGACY_CLUES[id])
+      || (state.slots || []).some(id => LEGACY_CLUES[id])
+      || !!LEGACY_CLUES[state.selected];
+    if (needClueRename) {
+      state.clues = [...new Set(state.clues.map(id => LEGACY_CLUES[id] || id))];
+      state.slots = (state.slots || []).map(id => LEGACY_CLUES[id] || id);
+      if (LEGACY_CLUES[state.selected]) state.selected = LEGACY_CLUES[state.selected];
+      state.read = (state.read || []).filter(id => id !== 'surrender');
     }
 
     // 黑话改名：关键词、线索 id、解密记录三处一起换，顺带去重

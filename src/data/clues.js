@@ -94,12 +94,19 @@ export const CLUES = {
     doc: 'alchemy-manuscript'
   },
 
-  /* 保险箱里的两封密信（阶段四接上箱子后才有来源） */
-  'cipher-2': {
-    name: '密信二',
-    desc: '保险箱里翻出来的一封信，通篇是营里的黑话。得对着黑话对照表才看得明白。',
+  /* 密信解开之后的第二层（阶段四） */
+  'peace-letter': {
+    name: '和谈信',
+    desc: '密信一被火一燎，字缝里浮出另一层字：白石城的圣杯派在跟帝国谈条件。',
     icon: 'cipher',
-    doc: 'cipher-2'
+    // 隐文就在密信一里，点开直接翻到那封信
+    doc: 'cipher-1'
+  },
+  'rescue-letter': {
+    name: '求援信',
+    desc: '密信二对着黑话对照表逐词换过，原来是一封求援信，落款是科林。',
+    icon: 'cipher',
+    doc: 'rescue-letter'
   }
 };
 

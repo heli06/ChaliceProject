@@ -68,11 +68,11 @@ def main():
         page.click('#dock button[data-open="items"]')
         page.wait_for_timeout(600)
         shot(page, "03-panel.png")
-        # 日记只在线索栏：点卡片本体直接进阅读器
+        # 日记只在线索栏：本体点选（可放进工作台），右上角角标进阅读器
         page.click('.tab[data-tab="clues"]')
         page.wait_for_timeout(400)
         diary = page.locator(".card", has_text="日记").first
-        diary.click()
+        diary.locator(".card__read").click()
         page.wait_for_timeout(700)
         shot(page, "04-diary.png")
         # 日记已分页，关键词在后面几页：逐页翻找
@@ -96,8 +96,8 @@ def main():
         s = state(page)
         assert s["flags"].get("diaryRead"), "diaryRead 未置位"
 
-        # 3.5 反复阅读：读完再点同一张线索卡仍应能打开
-        diary.click()
+        # 3.5 反复阅读：读完再点同一张卡的角标，仍应能打开
+        diary.locator(".card__read").click()
         page.wait_for_timeout(600)
         assert page.locator(".sheet").count() == 1, "日记无法重复阅读"
         page.click(".sheet__close")

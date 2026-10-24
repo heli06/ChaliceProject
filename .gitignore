@@ -1,0 +1,23 @@
+# ---- 测试 / 调试产出 ----
+# 冒烟测试与素材质检截图，每次跑都会变，不入库（README 里已注明"可随时删除"）
+tools/_qc/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ---- 依赖（本项目无构建，留作兜底）----
+node_modules/
+
+# ---- 编辑器 / 系统 ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- 本地缓存 / 日志 ----
+*.log
+.codebuddy/

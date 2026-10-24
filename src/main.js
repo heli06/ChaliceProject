@@ -8,7 +8,7 @@ import { loadState, saveSoon, clearSave } from './core/save.js';
 import * as audio from './core/audio.js';
 import { initScene, renderScene, flashHotspots } from './ui/sceneView.js';
 import { initPanel, renderPanel } from './ui/panel.js';
-import { initModal, openDoc, openShot, openClue, openInspect, openSlangQuiz, closeModal, isModalOpen } from './ui/modal.js';
+import { initModal, openDoc, openShot, openClue, openInspect, openSlangQuiz, openLock, closeModal, isModalOpen } from './ui/modal.js';
 import { initToast, toast } from './ui/toast.js';
 import { initPrologue } from './ui/prologue.js';
 import { clueView } from './data/clues.js';
@@ -83,6 +83,17 @@ const ctx = {
   openClue: (id) => openClue(id),
   openSlangQuiz: (word) => openSlangQuiz(word),
   openInspect: (config) => openInspect(config),
+  openLock: (config) => openLock(config),
+
+  /** 把一件东西直接放进工作台的空槽位（线索详情里的「放入工作台」） */
+  toSlot(id) {
+    const s = store.get();
+    const index = s.slots[0] ? (s.slots[1] ? 0 : 1) : 0;
+    store.dispatch({ type: 'SET_SLOT', index, id });
+    store.dispatch({ type: 'UI_PANEL', open: true });
+    audio.play('lock-rod', { volume: 0.5 });
+    toast(`已放进工作台槽位 ${index === 0 ? 'A' : 'B'}。`, 'info', 2600);
+  },
 
   quest(id, text) {
     if (!text) return;
@@ -151,7 +162,14 @@ const RECIPES = [
     a: 'part-1', b: 'part-2',
     consume: ['part-1', 'part-2'],
     out: ['astrolabe'],
+    done: 'q-parts',
     msg: '两个零件咔嗒一声咬合，拼成了一台星盘。'
+  },
+  /* 阶段四：密信二 + 黑话对照表 → 求援信（线索也能放进槽位） */
+  {
+    a: 'cipher-2', b: 'slang-table',
+    clues: ['rescue-letter'],
+    msg: '照着黑话对照表逐词换过去，这封信露出了真面目。'
   }
 ];
 function tryRecipe(a, b) {
@@ -160,6 +178,7 @@ function tryRecipe(a, b) {
   (hit.consume || []).forEach(id => ctx.removeItem(id));
   (hit.out || []).forEach(id => store.dispatch({ type: 'ADD_ITEM', id }));
   (hit.clues || []).forEach(id => store.dispatch({ type: 'ADD_CLUE', id }));
+  if (hit.done) ctx.done(hit.done);
   store.dispatch({ type: 'CLEAR_SLOTS' });
   audio.play('combine-ok');
   toast(hit.msg || '成了。');
@@ -177,16 +196,14 @@ function renderQuest(state) {
     refs.questList.appendChild(li);
   });
   refs.quest.hidden = active.length === 0;
+  // 当前目标常驻展开，不再自动收起；点标题仍可手动折起来
+  if (active.length) refs.quest.dataset.open = 'true';
 }
-let questTimer = null;
 function flashQuest() {
   refs.quest.classList.remove('is-new');
   void refs.quest.offsetWidth;
   refs.quest.classList.add('is-new');
   refs.quest.dataset.open = 'true';
-  // 展开 4.5 秒后自动收起，避免长期遮挡左上角的场景细节
-  clearTimeout(questTimer);
-  questTimer = setTimeout(() => { refs.quest.dataset.open = 'false'; }, 4500);
 }
 refs.questHead.addEventListener('click', () => {
   refs.quest.dataset.open = refs.quest.dataset.open === 'true' ? 'false' : 'true';

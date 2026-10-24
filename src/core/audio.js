@@ -59,6 +59,40 @@ export function unlockAudio() {
   a.play().then(() => { a.pause(); a.currentTime = 0; a.volume = v; }).catch(() => {});
 }
 
+/* ---------------- 自动播放被拦截：等第一次用户手势再拉起来 ---------------- */
+const pendingPlay = new Map();   // node -> 'bgm' | 'loop'
+let gestureArmed = false;
+
+function kickPending() {
+  [...pendingPlay].forEach(([node, kind]) => {
+    pendingPlay.delete(node);
+    if (kind === 'bgm' ? !bgmOn : !sfxOn) return;
+    if (!node.paused) return;
+    node.play().catch(() => { pendingPlay.set(node, kind); armGesture(); });
+  });
+  if (pendingPlay.size) armGesture();
+}
+
+function armGesture() {
+  if (gestureArmed) return;
+  gestureArmed = true;
+  const events = ['pointerdown', 'keydown', 'touchstart'];
+  const handler = () => {
+    gestureArmed = false;
+    events.forEach(ev => document.removeEventListener(ev, handler, true));
+    kickPending();
+  };
+  events.forEach(ev => document.addEventListener(ev, handler, true));
+}
+
+/** 循环类音频（BGM / 底噪）被拦截时记下来，用户一碰屏幕就补播 */
+function safePlay(node, kind) {
+  const p = node.play();
+  if (p && typeof p.catch === 'function') {
+    p.catch(() => { pendingPlay.set(node, kind); armGesture(); });
+  }
+}
+
 export function play(name, { volume = 0.7, rate = 1 } = {}) {
   if (!sfxOn || !SRC[name]) return;
   const node = el(name).cloneNode();
@@ -73,7 +107,12 @@ let loopName = null;
 let loopWant = null;       // 记住"本该在播"的底噪，开关重新打开后可恢复
 
 function killLoop() {
-  if (loopNode) { loopNode.pause(); loopNode = null; loopName = null; }
+  if (loopNode) {
+    pendingPlay.delete(loopNode);
+    loopNode.pause();
+    loopNode = null;
+    loopName = null;
+  }
 }
 
 export function loop(name, { volume = 0.28 } = {}) {
@@ -84,7 +123,7 @@ export function loop(name, { volume = 0.28 } = {}) {
   const node = el(name).cloneNode();
   node.loop = true;
   node.volume = volume;
-  node.play().catch(() => {});
+  safePlay(node, 'loop');
   loopNode = node;
   loopName = name;
 }
@@ -124,6 +163,7 @@ export function bgm(name, { volume = 0.16, fade = 1800 } = {}) {
   if (bgmNode) {
     const old = bgmNode;
     bgmNode = null;
+    pendingPlay.delete(old);
     clearInterval(bgmRamp);
     rampTo(old, 0, 700, () => old.pause());
   }
@@ -132,7 +172,8 @@ export function bgm(name, { volume = 0.16, fade = 1800 } = {}) {
   const node = el(name).cloneNode();
   node.loop = true;
   node.volume = 0;
-  node.play().catch(() => { /* 自动化被拦截，等用户手势后再试 */ });
+  // 刷新后没有用户手势，浏览器会拒绝播放：记下来，首次点击时补上
+  safePlay(node, 'bgm');
   bgmNode = node;
   rampTo(node, volume, fade);
 }
@@ -157,7 +198,12 @@ export function toggleBgm() {
   bgmOn = !bgmOn;
   localStorage.setItem(BGM_KEY, bgmOn ? '1' : '0');
   if (!bgmOn) {
-    if (bgmNode) { clearInterval(bgmRamp); bgmNode.pause(); bgmNode = null; }
+    if (bgmNode) {
+      clearInterval(bgmRamp);
+      pendingPlay.delete(bgmNode);
+      bgmNode.pause();
+      bgmNode = null;
+    }
   } else if (bgmName) {
     const want = bgmName;
     bgmName = null;          // 骗过 bgm() 的幂等判断，重新拉起

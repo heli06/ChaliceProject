@@ -30,11 +30,12 @@ export function initPanel(r, context) {
     });
   });
 
-  // 说明区里的「翻阅」按钮（手机端的主要阅读入口）
+  // 说明区里的「翻阅 / 查看」按钮（手机端的主要阅读入口）
   refs.info.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-doc]');
-    if (!btn) return;
-    ctx.openDoc(btn.dataset.doc);
+    const docBtn = e.target.closest('[data-doc]');
+    if (docBtn) { ctx.openDoc(docBtn.dataset.doc); return; }
+    const clueBtn = e.target.closest('[data-clue]');
+    if (clueBtn) ctx.openClue(clueBtn.dataset.clue);
   });
 
   refs.btnClear.addEventListener('click', () => {
@@ -71,8 +72,6 @@ export function renderPanel(state) {
     const card = document.createElement('button');
     card.className = 'card';
     if (state.selected === id) card.classList.add('is-held');
-    // 可阅读的文书类线索：给个角标，提示点开能读
-    if (tab === 'clues' && meta.doc) card.classList.add('is-readable');
     // 黑话：卡片上明写"黑话"，没猜出来的再标"待猜"
     if (tab === 'clues' && meta.slang) {
       card.classList.add('is-slang');
@@ -88,48 +87,61 @@ export function renderPanel(state) {
     card.innerHTML = `${tab === 'items' ? iconOf(meta.icon) : clueIcon(meta.icon)}<span class="card__name">${label}</span>`;
     card.title = String(meta.desc || label).replace(/<[^>]+>/g, ' ');
 
-    // 可阅读道具：右上角常驻"翻阅"角标，卡片本体仍然负责"选中"，两种操作互不干扰
-    if (tab === 'items' && meta.doc) {
+    // 右上角常驻角标：道具是"翻阅"，线索是"查看"。卡片本体只负责"选中"，两种操作互不干扰
+    const canOpen = tab === 'items' ? !!meta.doc : !meta.slang;
+    if (canOpen) {
+      const isDoc = !!meta.doc;
       const badge = document.createElement('span');
       badge.className = 'card__read';
       badge.setAttribute('role', 'button');
-      badge.setAttribute('aria-label', `翻阅${label}`);
-      badge.title = `翻阅${label}`;
+      badge.setAttribute('aria-label', `${isDoc ? '翻阅' : '查看'}${label}`);
+      badge.title = `${isDoc ? '翻阅' : '查看'}${label}`;
       badge.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 5.5h6.5a2 2 0 0 1 2 2V19a1.6 1.6 0 0 0-1.6-1.6H4Z"/><path d="M20 5.5h-6.5a2 2 0 0 0-2 2V19a1.6 1.6 0 0 1 1.6-1.6H20Z"/></svg>';
-      if (!state.read.includes(meta.doc)) badge.classList.add('is-unread');
+      const unread = isDoc ? !state.read.includes(meta.doc) : !(state.seenClues || []).includes(id);
+      if (unread) badge.classList.add('is-unread');
       badge.addEventListener('click', (e) => {
         e.stopPropagation();
-        ctx.openDoc(meta.doc);
+        if (isDoc) {
+          ctx.openDoc(meta.doc);
+        } else {
+          ctx.openClue(id);
+          ctx.play('page-turn', { volume: 0.4 });
+        }
       });
       card.appendChild(badge);
     }
 
     card.addEventListener('click', () => {
-      if (tab === 'items') {
-        ctx.dispatch({ type: 'SELECT', id });
-        ctx.play('ui-hover', { volume: 0.5 });
-      } else if (meta.slang && !meta.solved) {
+      if (meta.slang && !meta.solved) {
         // 没解开的黑话：点开先猜，猜对了才写进对照表
         ctx.openSlangQuiz(meta.word);
-      } else if (meta.doc) {
-        // 文书类线索：直接进阅读器
-        ctx.openDoc(meta.doc);
-      } else {
-        ctx.openClue(id);
-        ctx.play('page-turn', { volume: 0.4 });
+        return;
       }
+      // 道具与线索都能选中；选中后点槽位即可放进工作台
+      ctx.dispatch({ type: 'SELECT', id });
+      ctx.play('ui-hover', { volume: 0.5 });
     });
     refs.grid.appendChild(card);
   });
 
-  // ---- 选中道具的说明（手机端没有 hover，说明必须常驻可见）----
-  const selId = state.selected && state.items.includes(state.selected) ? state.selected : null;
-  if (selId) {
+  // ---- 选中物的说明（手机端没有 hover，说明必须常驻可见）----
+  const selId = state.selected && (state.items.includes(state.selected) || state.clues.includes(state.selected))
+    ? state.selected
+    : null;
+  const selIsItem = !!selId && state.items.includes(selId);
+  if (selId && selIsItem) {
     const meta = itemOf(selId);
     refs.info.hidden = false;
     refs.info.innerHTML = `
       <b>${itemName(selId, state)}${meta.doc ? `<button class="item-info__read" data-doc="${meta.doc}">翻阅</button>` : ''}</b>
       <p>${meta.desc || '（没有更多记录）'}</p>
+    `;
+  } else if (selId) {
+    const meta = clueView(selId, state);
+    refs.info.hidden = false;
+    refs.info.innerHTML = `
+      <b>${meta.name}<button class="item-info__read" data-clue="${selId}">翻阅</button></b>
+      <p>${meta.desc || '（尚未写下更多内容）'}</p>
     `;
   } else {
     refs.info.hidden = true;
@@ -171,13 +183,16 @@ export function renderPanel(state) {
     if (filled === 2) {
       refs.hint.textContent = '两样东西都放好了，试试能不能凑到一起。';
     } else if (selId) {
-      refs.hint.textContent = `已选中「${itemName(selId, state)}」。可放入槽位，或关闭面板对场景使用。`;
+      const selName = selIsItem ? itemName(selId, state) : clueView(selId, state).name;
+      refs.hint.textContent = selIsItem
+        ? `已选中「${selName}」。可放入槽位，或关闭面板对场景使用。`
+        : `已选中线索「${selName}」。点槽位放进工作台，或点右上角角标查看。`;
     } else if (hasUnreadDoc) {
       refs.hint.textContent = '右上角带书签的道具可以翻阅；点选道具也能查看说明。';
     } else if (unreadClues) {
       refs.hint.textContent = `还有 ${unreadClues} 条线索没看过（左上角亮着小点）。黑话点开是三选一。`;
     } else {
-      refs.hint.textContent = '点选物品可查看说明、放入槽位；选中道具后关闭面板，可对场景使用。';
+      refs.hint.textContent = '点选物品或线索即可放入槽位；右上角角标负责翻阅 / 查看。';
     }
     refs.hint.dataset.kind = '';
   }
