@@ -64,9 +64,6 @@ export function openDoc(id) {
 
   panelEl.querySelector('.sheet__close').addEventListener('click', closeModal);
 
-  // 手机端：正文更宽松（先定字号，分页测量才准）
-  if (window.matchMedia('(max-width: 900px)').matches) body.style.fontSize = '1.5cqw';
-
   // 先打开模态，拿到真实版心高度再分页
   modal.dataset.open = 'true';
   const pages = paginate(doc.blocks, body);
@@ -186,6 +183,10 @@ function drawPage(index, dir) {
     void body.offsetWidth;
     body.classList.add(dir > 0 ? 'is-turn-next' : 'is-turn-prev');
   }
+
+  // 翻到最后一页时触发文档自己的收尾（例如日记里夹着的便条）
+  const doc = currentDoc ? docOf(currentDoc) : null;
+  if (doc && doc.onLastPage && i === pages.length - 1) doc.onLastPage(ctx);
 }
 
 function turnPage(dir) {

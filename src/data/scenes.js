@@ -5,6 +5,8 @@
  *   when   —— 返回 false 时光点不渲染（默认渲染）
  *   onClick—— 拿到上下文 ctx（见 main.js），做判定与演出
  */
+import { clueOf } from './clues.js';
+
 export const SCENES = {
   /* ================= 内帐 ================= */
   inner: {
@@ -158,13 +160,13 @@ export const SCENES = {
           ctx.play('fire-ignite');
           ctx.removeItem('lit-candle');
           ctx.setFlag('outerLit');
-          ctx.quest('q-search', '探索营帐。', true);
+          ctx.done('q-search');
           ctx.toast('蜡烛稳稳立在烛台上。外帐亮了起来。', 'info', 3000);
         }
       },
       {
         id: 'papers', x: 45.8, y: 64.1, label: '乱糟糟的文件',
-        when: (s) => !!s.flags.outerLit,
+        when: (s) => !!s.flags.outerLit && !s.flags.papersTaken,
         onClick(ctx) {
           if (!ctx.flag('outerLit')) {
             ctx.toast('光线太暗，桌上的字看不清。得先弄个亮。', 'warn');
@@ -172,7 +174,11 @@ export const SCENES = {
             return;
           }
           ctx.play('paper-crush');
-          ctx.toast('（下一阶段开放）桌面上摊着地图、军令、账目和几张盖了印的纸。', 'info', 3200);
+          ctx.setFlag('papersTaken');
+          const ids = ['jet-diary', 'open-letter', 'white-terms', 'punitive-order', 'wanted'];
+          ctx.addClues(ids);
+          ctx.pulseDock('clues');
+          ctx.toast(`已收入线索：${ids.map(id => clueOf(id).name).join('、')}`, 'info', 4600);
         }
       },
       {

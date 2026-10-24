@@ -30,6 +30,13 @@ export function initPanel(r, context) {
     });
   });
 
+  // 说明区里的「翻阅」按钮（手机端的主要阅读入口）
+  refs.info.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-doc]');
+    if (!btn) return;
+    ctx.openDoc(btn.dataset.doc);
+  });
+
   refs.btnClear.addEventListener('click', () => {
     ctx.dispatch({ type: 'CLEAR_SLOTS' });
     ctx.play('ui-hover', { volume: 0.4 });
@@ -64,6 +71,8 @@ export function renderPanel(state) {
     const card = document.createElement('button');
     card.className = 'card';
     if (state.selected === id) card.classList.add('is-held');
+    // 可阅读的文书类线索：给个角标，提示点开能读
+    if (tab === 'clues' && meta.doc) card.classList.add('is-readable');
     card.innerHTML = `${tab === 'items' ? iconOf(meta.icon) : clueIcon(meta.icon)}<span class="card__name">${label}</span>`;
     card.title = meta.desc || label;
 
@@ -103,7 +112,10 @@ export function renderPanel(state) {
   if (selId) {
     const meta = itemOf(selId);
     refs.info.hidden = false;
-    refs.info.innerHTML = `<b>${itemName(selId, state)}</b><p>${meta.desc || '（没有更多记录）'}</p>`;
+    refs.info.innerHTML = `
+      <b>${itemName(selId, state)}${meta.doc ? `<button class="item-info__read" data-doc="${meta.doc}">翻阅</button>` : ''}</b>
+      <p>${meta.desc || '（没有更多记录）'}</p>
+    `;
   } else {
     refs.info.hidden = true;
     refs.info.innerHTML = '';
@@ -146,4 +158,7 @@ export function renderPanel(state) {
     }
     refs.hint.dataset.kind = '';
   }
+
+  // 选中道具时说明区已经把信息说完了，底部提示让位（小屏空间很紧）
+  refs.hint.hidden = !!selId && !refs.hint.dataset.locked;
 }

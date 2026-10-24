@@ -35,6 +35,12 @@
 }
 .dock__btn:hover { color: var(--amber); border-color: var(--gold); }
 .dock__btn:hover::after { opacity: 1; }
+/* 有新东西进栏时，对应的常驻按钮闪一下 */
+.dock__btn.is-new { animation: dock-pulse 1.8s var(--ease-out); }
+@keyframes dock-pulse {
+  0%, 100% { color: var(--paper-2); border-color: rgba(200, 163, 90, .28); }
+  25%, 60% { color: var(--amber); border-color: var(--gold); box-shadow: 0 0 2.4cqw rgba(240, 178, 74, .4); }
+}
 .dock__btn--look { color: var(--gold); }
 .dock__btn--icon {
   width: 4.4cqw;
@@ -130,10 +136,12 @@
 .grid {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(6.2cqw, 1fr));
+  /* 手机端卡片至少 66px 宽，5 个字的道具名才放得下 */
+  grid-template-columns: repeat(auto-fill, minmax(max(6.2cqw, 66px), 1fr));
   gap: .9cqw;
   overflow-y: auto;
-  padding-right: .4cqw;
+  /* 顶部留出卡片 hover 上滑的空间，否则首行会被裁掉一截 */
+  padding: .5cqw .4cqw 0 0;
   align-content: start;
 }
 .grid::-webkit-scrollbar { width: 4px; }
@@ -166,6 +174,19 @@
 .card.is-held {
   border-color: var(--amber);
   box-shadow: 0 0 2cqw rgba(240, 178, 74, .35), 0 0 0 1px rgba(240, 178, 74, .5) inset;
+}
+/* 可阅读的线索：右上角一个"阅"字角标 */
+.card.is-readable::after {
+  content: "阅";
+  position: absolute;
+  top: .3cqw;
+  right: .3cqw;
+  padding: 0 .3cqw;
+  font-size: .66cqw;
+  letter-spacing: 0;
+  color: rgba(200, 163, 90, .6);
+  border: 1px solid rgba(200, 163, 90, .28);
+  background: rgba(8, 6, 4, .55);
 }
 .card.is-new { animation: card-new .7s var(--ease-out); }
 
@@ -238,7 +259,10 @@
   animation: info-in .22s var(--ease-out);
 }
 .item-info b {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8cqw;
   margin-bottom: .35cqh;
   font-size: .92cqw;
   font-weight: 400;
@@ -251,6 +275,28 @@
   line-height: 1.8;
   letter-spacing: .04em;
   color: var(--paper-3);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* 手机端的主要阅读入口：放在名称右侧，比卡片角标好点且不占额外一行 */
+.item-info__read {
+  flex: 0 0 auto;
+  margin: -.15cqh 0;
+  padding: .3cqh .9cqw;
+  min-height: 26px;
+  font-size: .76cqw;
+  letter-spacing: .18em;
+  color: var(--amber);
+  border: 1px solid rgba(200, 163, 90, .45);
+  background: rgba(200, 163, 90, .08);
+  transition: color var(--dur-fast), border-color var(--dur-fast), background var(--dur-fast);
+}
+.item-info__read:hover {
+  color: #1a1206;
+  background: var(--gold);
+  border-color: #e0c07a;
 }
 @keyframes info-in { from { opacity: 0; transform: translateY(-.4cqh); } to { opacity: 1; transform: none; } }
 

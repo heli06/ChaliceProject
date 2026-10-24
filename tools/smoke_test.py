@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 第一章 阶段一 冒烟测试：用系统 Chrome 跑一遍"醒来 → 喝药 → 翻包裹 → 读日记 → 点蜡烛 → 去外帐 → 点烛台"。
-用法：先 `python -m http.server 5173`，再 `python tools/smoke_test.py`
+用法：先 `python -m http.server 5199 --bind 0.0.0.0`，再 `python tools/smoke_test.py`
 产出截图在 tools/_qc/
 """
 import json
@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 QC = os.path.join(ROOT, "tools", "_qc")
 os.makedirs(QC, exist_ok=True)
-BASE = os.environ.get("CHALICE_URL", "http://localhost:5173/")
+BASE = os.environ.get("CHALICE_URL", "http://localhost:5199/")
 URL = BASE + "?reset=1"
 
 errors = []

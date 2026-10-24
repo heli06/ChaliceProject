@@ -28,9 +28,51 @@ export const CLUES = {
     doc: 'jet-diary'
   },
 
+  /* 外帐文件堆里翻出来的文书 */
+  'open-letter': {
+    name: '致白石城的公开信',
+    desc: '杰特写给白石城市民的信，字里行间都是鼓动。',
+    icon: 'note',
+    doc: 'open-letter'
+  },
+  'white-terms': {
+    name: '白石城条款（草稿）',
+    desc: '四条律法的草稿，墨迹还没干透。',
+    icon: 'note',
+    doc: 'white-terms'
+  },
+  'punitive-order': {
+    name: '惩戒令',
+    desc: '帝国皇帝的惩戒令，措辞像一把刀。',
+    icon: 'note',
+    doc: 'punitive-order'
+  },
+  'wanted': {
+    name: '帝国通缉令',
+    desc: '杰特的通缉令，赏格标得很高。',
+    icon: 'note',
+    doc: 'wanted'
+  },
+  'smith-note': {
+    name: '铁匠铺的便条',
+    desc: '铁匠铺写给杰特的回条，提到给卢卡斯队长打了新拐杖。',
+    icon: 'note',
+    doc: 'smith-note'
+  },
+
   'kw:老酒囊': {
     name: '黑话「老酒囊」',
     desc: '布热捏克用来自称的词。听起来是骂人的话，可他说这话时笑得挺得意。',
+    icon: 'word'
+  },
+  'kw:粮仓': {
+    name: '黑话「粮仓」',
+    desc: '科林死死守着的东西——白石城还能撑多久，就看这个了。',
+    icon: 'word'
+  },
+  'kw:拐杖': {
+    name: '黑话「拐杖」',
+    desc: '给南门卢卡斯队长打的新拐杖。那位老队长的腿伤又犯了。',
     icon: 'word'
   }
 };

@@ -31,6 +31,16 @@ body {
   box-shadow: 0 0 12vh rgba(0, 0, 0, .9) inset;
 }
 
+/* 手机浏览器：100vh 是"地址栏收起时"的高度，非全屏时会让舞台底部被工具栏压住，
+   道具栏正好在底部。改用动态视口单位，舞台跟着可视高度收缩。 */
+@supports (height: 100dvh) {
+  html, body { height: 100dvh; }
+  .stage {
+    width: min(100vw, 177.78dvh);
+    height: min(56.25vw, 100dvh);
+  }
+}
+
 /* 舞台外的暗角，弱化黑边存在感 */
 body::after {
   content: "";
@@ -65,6 +75,16 @@ body::after {
   position: relative;
   animation: tilt 2.4s var(--ease-in-out) infinite;
 }
+/* 补充提示：方向锁定 / 全屏，别抢主文案 */
+.rotate-hint__tip {
+  max-width: 24em;
+  margin: -2vh 0 0;
+  font-size: .84rem;
+  line-height: 1.9;
+  letter-spacing: .05em;
+  color: rgba(200, 163, 90, .58);
+}
+.rotate-hint__tip + .rotate-hint__tip { margin-top: -1.8vh; }
 .rotate-hint__icon::after {
   content: "";
   position: absolute;
@@ -81,7 +101,7 @@ body::after {
   60%, 90%  { transform: rotate(-90deg); }
   100%      { transform: rotate(-90deg); }
 }
-@media (orientation: portrait) and (max-width: 900px) {
+@media (orientation: portrait) and (max-width: 1100px) {
   .rotate-hint { display: flex; }
   .stage { visibility: hidden; }
 }

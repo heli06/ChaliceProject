@@ -51,6 +51,17 @@ const ctx = {
   loop: audio.loop,
   stopLoop: audio.stopLoop,
   toast,
+
+  /** 有新东西进栏时，让对应的常驻按钮闪一下，提示去哪儿看 */
+  pulseDock(tab) {
+    const btn = refs.dock.querySelector(`[data-open="${tab}"]`);
+    if (!btn) return;
+    btn.classList.remove('is-new');
+    void btn.offsetWidth;
+    btn.classList.add('is-new');
+    setTimeout(() => btn.classList.remove('is-new'), 1900);
+  },
+
   hint: (text, kind = '') => {
     refs.hint.textContent = text;
     refs.hint.dataset.kind = kind;
@@ -64,6 +75,7 @@ const ctx = {
   setFlag: (k, v = true) => store.dispatch({ type: 'FLAG', key: k, value: v }),
   giveItems: (ids) => ids.forEach(id => store.dispatch({ type: 'ADD_ITEM', id })),
   removeItem: (id) => store.dispatch({ type: 'REMOVE_ITEM', id }),
+  addClues: (ids) => ids.forEach(id => store.dispatch({ type: 'ADD_CLUE', id })),
 
   openDoc: (id) => openDoc(id),
   openShot: (src, cap) => openShot(src, cap),
@@ -130,9 +142,14 @@ const ctx = {
   }
 };
 
-/** 配方表（阶段二会扩容） */
+/** 配方表：a + b -> out，consume 里的道具会被消耗 */
 const RECIPES = [
-  // { a:'part-1', b:'part-2', out:['astrolabe'], itemsConsumed:['part-1','part-2'], msg:'…' }
+  {
+    a: 'part-1', b: 'part-2',
+    consume: ['part-1', 'part-2'],
+    out: ['astrolabe'],
+    msg: '两个零件咔嗒一声咬合，拼成了一台星盘。'
+  }
 ];
 function tryRecipe(a, b) {
   const hit = RECIPES.find(r => (r.a === a && r.b === b) || (r.a === b && r.b === a));
@@ -149,13 +166,14 @@ function tryRecipe(a, b) {
 /* ---------- 任务目标 ---------- */
 function renderQuest(state) {
   refs.questList.innerHTML = '';
-  state.quests.forEach(q => {
+  // 已完成的目标不再占位置，只留当前还在追的
+  const active = state.quests.filter(q => !q.done);
+  active.forEach(q => {
     const li = document.createElement('li');
     li.textContent = q.text;
-    if (q.done) li.classList.add('is-done');
     refs.questList.appendChild(li);
   });
-  refs.quest.hidden = state.quests.length === 0;
+  refs.quest.hidden = active.length === 0;
 }
 let questTimer = null;
 function flashQuest() {

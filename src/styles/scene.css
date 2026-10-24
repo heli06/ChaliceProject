@@ -212,7 +212,8 @@
   transform: rotate(45deg);
 }
 .quest__list li.is-done { color: rgba(200, 163, 90, .45); text-decoration: line-through; }
-.quest[data-open="false"] { width: 9cqw; }
+.quest[data-open="false"] { width: 11cqw; }
+.quest__title { white-space: nowrap; }
 .quest[data-open="false"] .quest__list { max-height: 0; opacity: 0; padding-bottom: 0; }
 .quest.is-new { animation: quest-new 1.2s var(--ease-out); }
 @keyframes quest-new {
