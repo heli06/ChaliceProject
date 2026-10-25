@@ -39,6 +39,8 @@
 | `brass-lock.mp3` | 照准仪夹紧 / 星网咬合 | 两声脆响 + 低频落座 |
 | `brass-ring.mp3` | 举起星盘 / 读数 | 五个不正谐分音的长余振 |
 | `bead-set.mp3` | 拼豆落进箱盖 | 极短噪声头 + 三个不正谐分音，按颜色改播放速率 |
+| `blade-draw.mp3` | 坏结局：拔剑 | 由闷到亮的金属摩擦 + 两个高频余振 |
+| `blade-stab.mp3` | 坏结局：利刃入肉（闷响） | 62/93Hz 低频冲击 + 一记被压住的破空声 |
 
 ## 三、编码规格
 
@@ -54,4 +56,5 @@ python tools/gen_sfx.py                                          # 重新合成�
 python tools/gen_sfx.py wind wind-2 wind-3                       # 只重做风声
 python tools/gen_sfx.py brass-tick brass-lock brass-ring         # 只重做铜件音
 python tools/gen_sfx.py bead-set                                # 只重做拼豆落座声
+python tools/gen_sfx.py blade-draw blade-stab                   # 只重做拔剑与闷响
 ```

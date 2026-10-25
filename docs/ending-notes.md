@@ -193,3 +193,12 @@ python tools/ending_e2e.py --shots        # 存图到 tools/_qc/ending-*.png
 - 星盘的第二步实装成「拖星标改半径」，原文是「旋转星盘网」；盘面观感一致，判定口径不变。
 - 排序题是点两张交换，不是拖拽（触屏与自动化都更稳）。
 - 第二幕没有可点的光点：原文是过场，加了交互会打断节奏。
+
+## 9. 第一幕的三问三答与坏结局
+
+- 对白树写在 `ui/tentScene.js` 的 `NODES` 里：每个节点是 `{ lines, choices?, next?, done? }`，`next` 串下一段，`done` 是终点（进星盘 / 进坏结局）。
+- `parley` 新增 `opts.choices`：最后一句打完字后在对话框上方浮出按钮，点选或按 `1/2/3`；选项期间点击不再翻页，选完调用 `onDone(index)`。同一次对话里接下一段不会重新淡入。
+- 玩家名字在杰特说出「小机灵鬼卡娅」之后从「你」改成「卡娅」，之前的「还好。」仍用「你」。
+- 坏结局：`ctx.badEnd({ text, title, onReturn })` 显示 `#badend`（z 240），放 `blade-draw` / `blade-stab`；「回到过去」淡出黑屏后从 `plan` 节点重开，不重看前两问。
+- 坏结局不写新 flag，也不改主存档；`timeRead` 仍是第一幕的完成条件。
+- 回归：`tools/ending_e2e.py -c badend`（选 出差 → 真的 → 投诚，断言黑屏、判词、回到第三问）。

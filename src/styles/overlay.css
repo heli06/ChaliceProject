@@ -357,6 +357,91 @@
   50% { opacity: .95; transform: translateY(.35cqh); }
 }
 
+/* 选项：浮在对话框上方，一列窄条，键盘 1-3 也能选 */
+.parley__choices {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 1.4cqh);
+  transform: translateX(-50%);
+  width: 62cqw;
+  display: flex;
+  flex-direction: column;
+  gap: .8cqh;
+  pointer-events: none;
+  animation: parley-choices-in .26s var(--ease-out);
+}
+.parley__choices[hidden] { display: none; }
+@keyframes parley-choices-in {
+  from { opacity: 0; transform: translate(-50%, .8cqh); }
+  to { opacity: 1; transform: translateX(-50%); }
+}
+.parley__choice {
+  pointer-events: auto;
+  display: flex;
+  align-items: baseline;
+  gap: .9cqw;
+  width: 100%;
+  padding: 1cqh 1.4cqw;
+  text-align: left;
+  font: inherit;
+  font-size: max(1.02cqw, 14px);
+  line-height: 1.6;
+  letter-spacing: .08em;
+  color: #e8dcc0;
+  background: linear-gradient(180deg, rgba(22, 16, 10, .95), rgba(9, 7, 5, .97));
+  border: 1px solid rgba(200, 163, 90, .3);
+  border-left: 2px solid rgba(200, 163, 90, .55);
+  cursor: pointer;
+  transition: color .15s, border-color .15s, background .15s, transform .15s;
+}
+.parley__choice b { color: var(--gold); font-weight: 400; letter-spacing: .08em; }
+.parley__choice:hover,
+.parley__choice:focus-visible {
+  color: #fff3d0;
+  border-color: rgba(240, 178, 74, .75);
+  background: linear-gradient(180deg, rgba(58, 42, 22, .96), rgba(20, 14, 9, .98));
+  transform: translateX(.2cqw);
+}
+
+/* ---------- 坏结局：附身的异端 ---------- */
+.badend {
+  position: absolute;
+  inset: 0;
+  z-index: 240;
+  display: grid;
+  place-items: center;
+  background: #050404;
+  opacity: 0;
+  transition: opacity .55s var(--ease-in-out);
+}
+.badend[hidden] { display: none; }
+.badend.is-on { opacity: 1; }
+.badend__inner { text-align: center; }
+.badend__line {
+  margin: 0 0 2.6cqh;
+  font-size: max(1.32cqw, 16px);
+  line-height: 2.4;
+  letter-spacing: .24em;
+  color: #e6edf4;
+  text-shadow: 0 0 2cqh rgba(190, 215, 240, .22);
+}
+.badend__title {
+  margin: 0;
+  font-size: max(1.02cqw, 14px);
+  letter-spacing: .4em;
+  color: #a9bccb;
+}
+.badend__btn {
+  margin-top: 5cqh;
+  padding: 1.1cqh 3cqw;
+  font-size: max(1.05cqw, 15px);
+  letter-spacing: .32em;
+  color: #f0e4c8;
+  border-color: rgba(200, 163, 90, .62);
+  background: linear-gradient(180deg, rgba(54, 39, 22, .92), rgba(16, 11, 8, .96));
+}
+.badend__btn:hover:not(:disabled) { color: #fff3d0; border-color: var(--gold); }
+
 /* 立绘：站在对话框后面，从右侧淡入 */
 .portrait {
   position: absolute;

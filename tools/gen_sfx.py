@@ -141,6 +141,38 @@ def bead_set(dur=0.11, f0=2360):
     return fade(normalize(x, 0.55), 0.001, 0.02)
 
 
+def blade_draw(dur=0.6):
+    """拔剑：由闷到亮的金属摩擦 + 两三个高频余振"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    rng = np.random.default_rng(913)
+    noise = rng.standard_normal(n)
+
+    # 摩擦：暗噪声渐弱、亮噪声渐强，听着像剑从鞘里滑出来
+    dark = lowpass_fast(noise, 1100) * np.linspace(1.0, 0.25, n)
+    bright = highpass_fast(noise, 1700) * np.linspace(0.2, 1.0, n)
+    scrape = (dark + bright) * np.minimum(1, t / 0.04) * np.exp(-t * 2.6)
+
+    # 金属余振：两个不正谐的高频，衰减比摩擦快
+    ring = (np.sin(2 * np.pi * 3150 * t) * 0.22
+            + np.sin(2 * np.pi * 5070 * t) * 0.12) * np.exp(-t * 7)
+
+    return fade(normalize((scrape + ring) * 0.8, 0.7), 0.004, 0.14)
+
+
+def blade_stab(dur=0.5):
+    """闷响：低频冲击 + 一记被压住的破空声"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    rng = np.random.default_rng(77)
+
+    thud = (np.sin(2 * np.pi * 62 * t) * 0.85
+            + np.sin(2 * np.pi * 93 * t) * 0.35) * np.exp(-t * 13)
+    burst = lowpass_fast(rng.standard_normal(n), 900) * np.exp(-t * 42) * 0.9
+
+    return fade(normalize(thud + burst, 0.85), 0.002, 0.14)
+
+
 def wind(dur=6.4, seed=23, body_cut=420, gust_period=0.17, gust2_period=0.43, leaf_period=0.37):
     """一阵风：低频气流打底，阵风包络忽强忽弱，高频带一点枯草沙沙。
 
@@ -249,6 +281,9 @@ def main(only=None):
         "brass-ring": brass_ring(),
         # 拼豆落座：三色靠播放速率分音高
         "bead-set": bead_set(),
+        # 坏结局：拔剑与一记闷响
+        "blade-draw": blade_draw(),
+        "blade-stab": blade_stab(),
     }
     for name, data in jobs.items():
         if only and name not in only:

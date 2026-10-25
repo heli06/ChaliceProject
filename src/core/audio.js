@@ -35,6 +35,8 @@ const SRC = {
   'brass-lock': 'brass-lock.mp3',
   'brass-ring': 'brass-ring.mp3',
   'bead-set':   'bead-set.mp3',
+  'blade-draw': 'blade-draw.mp3',
+  'blade-stab': 'blade-stab.mp3',
   'bgm-explore':'bgm-explore.mp3'
 };
 

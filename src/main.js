@@ -38,6 +38,7 @@ const refs = {
   quest: $('quest'), questList: $('quest-list'), questHead: $('quest-head'),
   toastWrap: $('toast-wrap'), saved: $('saved'), subtitle: $('subtitle'),
   blackout: $('blackout'), blackoutText: $('blackout-text'),
+  badend: $('badend'), badendLine: $('badend-line'), badendTitle: $('badend-title'), badendBack: $('badend-back'),
   prologue: $('prologue'), prologueLines: $('prologue-lines'), prologueSkip: $('prologue-skip'),
   dock: $('dock'), btnLook: $('btn-look'),
   btnSfx: $('btn-sfx'), btnBgm: $('btn-bgm'), btnMenu: $('btn-menu'),
@@ -58,6 +59,7 @@ let savedTimer = null;
 let sayTimer = null;
 let sayChain = 0;
 let windTimer = null;
+let badEndReturn = null;
 /** 字幕收回去；内容一并清掉，免得下次打开前闪一下旧字 */
 function hideSubtitle() {
   refs.subtitle.hidden = true;
@@ -207,6 +209,20 @@ const ctx = {
   isParleyActive: () => isParleyActive(),
   portrait: (name) => (name ? showPortrait(name) : hidePortrait()),
   hideParley: () => hideParley(),
+
+  /** 坏结局：黑屏 + 冷白判词 +「回到过去」；onReturn 决定重来哪一段 */
+  badEnd({ text, title, onReturn } = {}) {
+    hideParley();
+    hidePortrait(true);
+    refs.badendLine.textContent = text || '';
+    refs.badendTitle.textContent = title || '';
+    badEndReturn = onReturn || null;
+    refs.badend.hidden = false;
+    void refs.badend.offsetWidth;
+    refs.badend.classList.add('is-on');
+    audio.play('blade-draw', { volume: 0.55 });
+    setTimeout(() => audio.play('blade-stab', { volume: 0.6 }), 420);
+  },
 
   /** 进入过场：收掉背包 / 目标 / 出口，之后只认"点一下翻页" */
   beginCutscene() {
@@ -532,6 +548,15 @@ $('held-cancel').addEventListener('click', () => { store.dispatch({ type: 'CLEAR
 refs.scene.addEventListener('click', (e) => {
   if (e.target.closest('.hotspot, .scene__edge, .dock, .panel, .held, .quest')) return;
   if (store.get().selected) store.dispatch({ type: 'CLEAR_SELECT' });
+});
+
+/* 坏结局的「回到过去」：黑屏淡掉后回到第三问 */
+refs.badendBack.addEventListener('click', () => {
+  refs.badend.classList.remove('is-on');
+  setTimeout(() => { refs.badend.hidden = true; }, 560);
+  const back = badEndReturn;
+  badEndReturn = null;
+  if (back) setTimeout(back, 480);
 });
 
 /* ---------- 键盘 ---------- */

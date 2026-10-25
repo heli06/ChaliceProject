@@ -202,10 +202,10 @@ def run_muster(page):
     assert flag(page, "musterDone"), "排序对了没置 musterDone"
     assert page.locator("#modal").get_attribute("data-open") == "false", "答完面板没收起"
 
-    # 第一幕：杰特掀帘进来，说完话自动开星盘
+    # 第一幕：杰特掀帘进来（现在走 parley，不再是字幕）
     page.wait_for_function(
-        "(() => { const t = document.querySelector('#subtitle');"
-        " return t && !t.hidden && /帘子|醒了|星盘/.test(t.textContent); })()",
+        "(() => { const t = document.querySelector('.parley__text');"
+        " return t && t.textContent.includes('帘子'); })()",
         timeout=8000,
     )
     shot(page, "05-tent-briefing")
@@ -218,12 +218,15 @@ def run_astro(page):
     boot(page, "tent")
     page.wait_for_timeout(400)
     page.click("#edge-right")
-    # 杰特说完最后一句才自动开星盘（对白要一句句点过去）
-    for _ in range(24):
+    # 杰特进帐后的三问三答：遇到选项一律选第一条，点到最后自动开星盘
+    for _ in range(200):
         if page.locator(".astro[data-step]").count():
             break
-        page.mouse.click(800, 430)
-        page.wait_for_timeout(280)
+        if page.locator(".parley__choices:not([hidden]) .parley__choice").count():
+            page.locator(".parley__choices:not([hidden]) .parley__choice").first.click()
+        else:
+            page.mouse.click(800, 200)
+        page.wait_for_timeout(180)
     page.wait_for_selector(".astro[data-step='sight']", timeout=8000)
     page.wait_for_timeout(500)
     shot(page, "04-astro-1")
@@ -271,32 +274,46 @@ def run_astro(page):
 
 def run_end(page):
     print("[3] 尾声")
-    boot(page, "ending")
-    # 圣餐礼已开始：过场不再重播，直接起尾声
-    page.wait_for_selector(".epilogue", timeout=6000)
-    page.wait_for_timeout(400)
-    assert page.locator(".epilogue").count() == 1, "尾声没起来"
-    assert page.locator(".epilogue").get_attribute("data-phase") == "dark"
-    shot(page, "07-epilogue-line")
 
-    def wait_phase(name, timeout=12000):
+    def phase_now():
+        return page.evaluate("document.querySelector('.epilogue')?.dataset.phase")
+
+    def wait_phase(name, timeout=15000):
         # 按阶段等，不按秒数算：截图本身也要花时间，累加起来会错过 0.6s 的手机桌面
         page.wait_for_function(
             f"document.querySelector('.epilogue')?.dataset.phase === '{name}'",
             timeout=timeout,
         )
 
-    # 白光 → 黑屏代码 → 手机桌面闪一下 → 杰特特写
-    wait_phase("flash")
-    shot(page, "08-epilogue-flash")
-    wait_phase("boot", timeout=6000)
-    page.wait_for_timeout(700)          # 等打字机敲出几个字再拍
-    assert page.locator(".epilogue__boot-text").inner_text().startswith("SYSTEM"), "黑屏代码没敲出来"
+    def click_until(name, tries=14):
+        for _ in range(tries):
+            if phase_now() == name:
+                return
+            page.mouse.click(800, 200)
+            page.wait_for_timeout(260)
+        assert phase_now() == name, f"没走到 {name}（当前 {phase_now()}）"
+
+    boot(page, "ending")
+    # 圣餐礼已开始：过场不再重播，直接起尾声
+    page.wait_for_selector(".epilogue", timeout=8000)
+    page.wait_for_timeout(300)
+    assert page.locator(".epilogue").count() == 1, "尾声没起来"
+    assert phase_now() == "stage", f"尾声起手不对：{phase_now()}"
+    shot(page, "07-epilogue-line")
+
+    # 石板浮起 → 白光 → 黑屏代码 → 手机桌面闪一下 → 杰特特写
+    click_until("white")
+    shot(page, "08-epilogue-white")
+    wait_phase("tablet", timeout=6000)
+    click_until("screen")
+    page.wait_for_timeout(900)          # 等打字机敲出几个字再拍
+    assert page.locator(".epilogue__boot span").inner_text().startswith("SYSTEM"), "黑屏代码没敲出来"
     shot(page, "09-epilogue-boot")
-    wait_phase("boot-phone", timeout=6000)
-    page.wait_for_timeout(280)          # 等它从透明闪到全亮再拍
+    wait_phase("phone", timeout=6000)
+    page.wait_for_timeout(250)          # 等它从透明闪到全亮再拍
     shot(page, "10-epilogue-phone")
-    wait_phase("gaze", timeout=6000)
+    wait_phase("dark", timeout=6000)
+    click_until("gaze")
     page.wait_for_timeout(1400)         # 特写是 1.8s 淡入，等它亮起来
     shot(page, "11-epilogue-gaze")
 
@@ -306,16 +323,17 @@ def run_end(page):
     assert "以圣杯之名" in page.locator(".epilogue__title").inner_text()
     shot(page, "12-end-card")
 
-    # 重看：上一次的时间轴要清干净，从黑幕第一幕重新开始
+    # 重看：上一次的时间轴要清干净，从第一句重新开始
     page.click('[data-act="replay"]')
     page.wait_for_timeout(1200)
-    assert page.locator(".epilogue").get_attribute("data-phase") == "dark", "重看没有回到第一幕"
+    assert phase_now() == "stage", f"重看没有回到开头：{phase_now()}"
     assert page.locator(".epilogue__end").is_hidden(), "重看后章末卡还挂着"
 
     # 尾声进行到一半刷新：靠存档里的 communionStarted 自动续播，别把人晾在空营门外
     page.goto(f"{base_url}/", wait_until="load")
-    page.wait_for_selector(".epilogue", timeout=5000)
-    assert page.locator(".epilogue").get_attribute("data-phase") == "dark", "刷新后没有续播尾声"
+    page.wait_for_selector(".epilogue", timeout=8000)
+    page.wait_for_timeout(300)
+    assert phase_now() == "stage", f"刷新后没有续播尾声：{phase_now()}"
     print("    尾声通过（含重看 / 刷新续播）")
 
 
@@ -324,17 +342,60 @@ def run_commune(page):
     boot(page, "outside")
     page.wait_for_timeout(1500)
     assert scene(page) == "outside", scene(page)
-    assert "夜风刺骨" in page.locator("#subtitle").inner_text(), "第二幕过场没开演"
+    page.wait_for_function(
+        "(() => { const t = document.querySelector('.parley__text');"
+        " return t && t.textContent.includes('夜风刺骨'); })()",
+        timeout=8000,
+    )
     shot(page, "06-commune")
-    # 四句旁白播完自动发动神迹，不需要点任何东西
+    # 四句旁白要点过去，最后一句播完自动发动神迹
+    for _ in range(14):
+        if page.locator(".epilogue").count():
+            break
+        page.mouse.click(800, 200)
+        page.wait_for_timeout(320)
     page.wait_for_selector(".epilogue", timeout=45000)
     print("    过场自动接上尾声")
+
+
+def run_badend(page):
+    print("[3] 第三问选投诚 → 坏结局 → 回到过去")
+    boot(page, "tent")
+    page.wait_for_timeout(400)
+    page.click("#edge-right")
+
+    picks = [0, 0, 2]          # 出差 / 真的 / 投诚
+    for _ in range(240):
+        if page.locator(".badend.is-on").count():
+            break
+        sel = ".parley__choices:not([hidden]) .parley__choice"
+        if page.locator(sel).count():
+            page.locator(sel).nth(picks.pop(0) if picks else 0).click()
+        else:
+            page.mouse.click(800, 200)
+        page.wait_for_timeout(170)
+
+    assert page.locator(".badend.is-on").is_visible(), "没进坏结局"
+    assert "附身的异端" in page.locator("#badend-title").inner_text(), page.locator("#badend-title").inner_text()
+    page.wait_for_timeout(900)          # 等黑场淡完再截
+    shot(page, "08-badend")
+
+    page.click("#badend-back")
+    page.wait_for_selector(".parley__choice", timeout=6000)
+    page.wait_for_timeout(500)
+    assert page.locator("#badend").is_hidden(), "黑屏没收起"
+    # 回到第三问：三个选项重新出现
+    opts = page.locator(".parley__choices:not([hidden]) .parley__choice")
+    assert opts.count() == 3, f"没有回到第三问（{opts.count()} 个选项）"
+    shot(page, "09-badend-return")
+    print("    坏结局与「回到过去」：通过")
 
 
 CASES = {
     "gate": run_gate,
     "muster": run_muster,
     "astro": run_astro,
+    "badend": run_badend,
     "commune": run_commune,
     "end": run_end,
 }
