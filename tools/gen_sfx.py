@@ -144,6 +144,63 @@ def wind(dur=6.4, seed=23, body_cut=420, gust_period=0.17, gust2_period=0.43, le
     return fade(normalize(x, 0.72), 0.03, 0.55)
 
 
+def _metal_partials(t, partials, decay):
+    """一组不正谐的金属分音，指数衰减"""
+    x = np.zeros(len(t))
+    for i, (f, a) in enumerate(partials):
+        x += a * np.sin(2 * np.pi * f * t + i * 1.37) * np.exp(-t * decay * (1 + i * 0.18))
+    return x
+
+
+def brass_tick(dur=0.13):
+    """刻度上的一声轻响：极短的高频脉冲，尾音带一点铜味"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    rng = np.random.default_rng(19)
+
+    click = rng.standard_normal(n) * np.exp(-t * 110)
+    click = highpass_fast(click, 2400) * 0.9
+    ring = _metal_partials(t, [(2380, .5), (3410, .28), (4870, .14)], 30) * 0.16
+    return fade(normalize(click + ring, 0.5), 0.002, 0.03)
+
+
+def brass_lock(dur=0.42):
+    """卡榫咬合：两下脆响，随后一声闷实的落座"""
+    n = int(dur * SR)
+
+    def put(buf, t0, seg):
+        i = int(t0 * SR)
+        m = min(len(seg), len(buf) - i)
+        if m > 0:
+            buf[i:i + m] += seg[:m]
+
+    x = np.zeros(n)
+    rng = np.random.default_rng(23)
+    for t0, amp in ((0.0, 1.0), (0.062, 0.55)):
+        ln = int(0.09 * SR)
+        tt = np.linspace(0, 0.09, ln)
+        click = rng.standard_normal(ln) * np.exp(-tt * 90)
+        click = highpass_fast(click, 1900) * amp
+        ring = _metal_partials(tt, [(2150, .5), (3180, .3), (4520, .16)], 45) * 0.22 * amp
+        put(x, t0, click + ring)
+    # 落座的低频闷响
+    tt = np.linspace(0, dur, n)
+    x += np.sin(2 * np.pi * 128 * tt) * np.exp(-np.maximum(0, tt - 0.03) * 22) * 0.32
+    return fade(normalize(x, 0.78), 0.002, 0.16)
+
+
+def brass_ring(dur=1.7):
+    """铜环被拨动：几个不正谐分音慢慢化开"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    rng = np.random.default_rng(29)
+    x = _metal_partials(t, [(1180, .5), (1770, .28), (2490, .2), (3310, .12), (4380, .07)], 2.6)
+    attack = np.minimum(1.0, t / 0.012) * np.exp(-t * 0.35)
+    x = x * attack
+    x += highpass_fast(rng.standard_normal(n), 3000) * np.exp(-t * 90) * 0.15
+    return fade(normalize(x, 0.55), 0.002, 0.9)
+
+
 def write_wav(path, x):
     pcm = np.clip(x, -1, 1)
     pcm = (pcm * 32767).astype("<i2")
@@ -168,6 +225,10 @@ def main(only=None):
                        gust_period=0.13, gust2_period=0.31, leaf_period=0.29),
         "wind-3": wind(dur=5.6, seed=67, body_cut=520,
                        gust_period=0.23, gust2_period=0.53, leaf_period=0.47),
+        # 星盘：刻度轻响 / 卡榫咬合 / 铜环余振
+        "brass-tick": brass_tick(),
+        "brass-lock": brass_lock(),
+        "brass-ring": brass_ring(),
     }
     for name, data in jobs.items():
         if only and name not in only:

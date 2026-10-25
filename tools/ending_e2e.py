@@ -17,8 +17,8 @@
     .quiz__opt / .quiz__tip           清点选项与提示
     .order__card                      时间线卡片
     .muster__done                     已答完（面板应收起）
-    .astro__steps li[data-state]      星盘当前步骤
-    .astro__time                      读数（23:00）
+    .astro[data-step]                 星盘阶段：sight / align / rule / done
+    #astro-readout                     读数（高度角 → 时辰）
     .epilogue[data-phase]             尾声阶段
     .epilogue__end                    章末卡
     #scene[data-scene]                当前场景
@@ -218,37 +218,52 @@ def run_astro(page):
     boot(page, "tent")
     page.wait_for_timeout(400)
     page.click("#edge-right")
-    # 杰特说完最后一句才自动开星盘（五句，约 18 秒）
-    page.wait_for_function(
-        "document.querySelector('.sheet__title')?.textContent === '星盘'", timeout=30000
-    )
+    # 杰特说完最后一句才自动开星盘（对白要一句句点过去）
+    for _ in range(24):
+        if page.locator(".astro[data-step]").count():
+            break
+        page.mouse.click(800, 430)
+        page.wait_for_timeout(280)
+    page.wait_for_selector(".astro[data-step='sight']", timeout=8000)
+    page.wait_for_timeout(500)
     shot(page, "04-astro-1")
 
-    svg = page.locator(".astro__svg")
-    svg.focus()                                # 起始 28°；右键一下 +1°，按到 45°
-    for _ in range(17):
+    # 第一步：起始 34°，按 11 下到 45°，夹紧读数
+    for _ in range(11):
         page.keyboard.press("ArrowRight")
-    page.wait_for_timeout(200)
-    page.click('[data-act="read"]')
-    page.wait_for_timeout(900)
-    assert "对刻度" in page.locator(".astro__steps li[data-state=now]").inner_text(), "没进第二步"
+    page.click('[data-act="clamp"]')
+    page.wait_for_timeout(500)
+    assert "45°00′" in page.locator("#astro-readout").inner_text(), page.locator("#astro-readout").inner_text()
     shot(page, "05-astro-2")
 
-    # 星标起始 92（36°），微调按钮一下 +2 单位 = +1°，按到 110（45°）
-    for _ in range(9):
-        page.click('[data-act="fine-right"]')
-    page.wait_for_timeout(200)
-    page.click('[data-act="read"]')
+    # 翻面 → 星网从 26° 外转回正确时角（1° 一下，按 26 下）
+    page.click('[data-act="flip"]')
     page.wait_for_timeout(900)
-    assert page.locator(".astro__time").is_visible(), "没读出时辰"
-    assert "23:00" in page.locator(".astro__time").inner_text(), page.locator(".astro__time").inner_text()
+    assert page.locator(".astro").get_attribute("data-step") == "align"
+    for _ in range(26):
+        page.keyboard.press("ArrowLeft")
+    page.click('[data-act="lock"]')
+    page.wait_for_timeout(500)
+    assert page.locator(".astro").get_attribute("data-step") == "rule", "星网没咬住"
+
+    # 规则尺拨 52° 到太阳记号上，读时
+    for _ in range(52):
+        page.keyboard.press("ArrowLeft")
+    page.click('[data-act="read"]')
+    page.wait_for_timeout(600)
+    assert page.locator(".astro").get_attribute("data-step") == "done", page.locator("#astro-goal").inner_text()
+    assert "23:00" in page.locator("#astro-readout").inner_text(), page.locator("#astro-readout").inner_text()
     shot(page, "06-astro-done")
     assert flag(page, "timeRead"), "timeRead 未置位"
 
     page.locator('[data-act="close"]').click()
-    page.wait_for_timeout(600)
-    assert "晨祷" in page.locator("#subtitle").inner_text(), "收起星盘后没接上杰特的对白"
+    page.wait_for_timeout(700)
+    assert page.locator(".parley__text").is_visible(), "收起星盘后没接上杰特的对白"
+    assert "晨祷" in page.locator(".parley__text").inner_text(), page.locator(".parley__text").inner_text()
     # 杰特交代完圣餐礼就出帐，场景自动切到营门外（第二幕）
+    for _ in range(10):
+        page.mouse.click(800, 430)
+        page.wait_for_timeout(300)
     page.wait_for_function("document.querySelector('#scene').dataset.scene === 'outside'", timeout=30000)
     shot(page, "07-outside")
     print("    星盘通过：读数 23:00 → 第二幕")

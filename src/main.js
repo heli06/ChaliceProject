@@ -9,7 +9,8 @@ import { applyDevJump } from './core/devJump.js';
 import * as audio from './core/audio.js';
 import { initScene, renderScene, flashHotspots } from './ui/sceneView.js';
 import { initPanel, renderPanel } from './ui/panel.js';
-import { initModal, openDoc, openShot, openClue, openInspect, openSlangQuiz, openLock, openAlchemy, openMuster, openAstrolabe, closeModal, isModalOpen } from './ui/modal.js';
+import { initModal, openDoc, openShot, openClue, openInspect, openSlangQuiz, openLock, openAlchemy, openMuster, closeModal, isModalOpen } from './ui/modal.js';
+import { initAstrolabe, openAstrolabe } from './ui/astrolabe.js';
 import { initToast, toast } from './ui/toast.js';
 import { initPrologue } from './ui/prologue.js';
 import { initEpilogue, playEpilogue } from './ui/epilogue.js';
@@ -406,6 +407,7 @@ initToast(refs.toastWrap);
 initScene(refs, ctx);
 initPanel({ panel: refs.panel, grid: refs.grid, tabs: refs.tabs, slots: refs.slots, btnClear: refs.btnClear, btnCombine: refs.btnCombine, hint: refs.hint, info: refs.itemInfo }, ctx);
 initModal({ modal: refs.modal, mask: refs.mask, panel: refs.modalPanel }, ctx);
+initAstrolabe(ctx);
 
 /** 每次状态变化后局部刷新 */
 function renderAll(state) {

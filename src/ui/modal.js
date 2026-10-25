@@ -6,10 +6,8 @@ import { LOCK_COLS, LOCK_TARGET, LOCK_COLORS, LOCK_LEFT, LOCK_IS_GIVEN, LOCK_REV
 import { QUIZ, TIMELINE, MUSTER_COPY } from '../data/muster.js';
 import { iconOf } from '../data/items.js';
 import { initAlchemy, stopAlchemy } from './alchemy.js';
-import { initAstrolabe } from './astrolabe.js';
-// 炼金台 / 星盘都在自己的模块里接管面板，这里只把入口转出去
+// 炼金台在自己的模块里接管面板，这里只把入口转出去
 export { openAlchemy } from './alchemy.js';
-export { openAstrolabe } from './astrolabe.js';
 
 let modal, mask, panelEl, ctx;
 let currentDoc = null;
@@ -22,7 +20,6 @@ export function initModal(r, context) {
   ctx = context;
 
   initAlchemy({ ctx: context, panelEl, modalEl: modal, closeModal });
-  initAstrolabe({ ctx: context, panelEl, modalEl: modal, closeModal });
   mask.addEventListener('click', () => closeModal());
 
   // 阅读器支持左右方向键翻页

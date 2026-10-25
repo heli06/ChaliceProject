@@ -1,470 +1,1033 @@
 /**
- * 星盘小游戏（阶段七）
+ * 星盘（重做版）：全屏的一件黄铜仪器
  *
- * 两步都靠"看"，不靠数字：
- *   1. 背面测角：拖动照准仪，让它的延长线压住北斗勺柄中间的「开阳」。点「读取高度角」。
- *      偏了就说视线没对上；两次都没对上，才提示别对着勺口。
- *   2. 正面定位：把星标拖到刚才读出的那道高度圈上。三十、四十五、六十三道圈挨得很近，
- *      差一点时间指针就歪到别的时辰；确认对了，指针停在 23:00。
+ * 玩家做的三步，都是仪器上真实存在的动作：
+ *   1. 照准：星盘挂在铜环上会晃。拖动照准仪，让它的延长线压住开阳，夹紧读数。
+ *      读数来自 limb 上的游标，不是"判定角差"；晃着夹紧，读出的数就是歪的。
+ *   2. 翻面：正面是北纬 49.7° 的立体投影盘面（比尔森），上面有高度圈、方位线和星网。
+ *   3. 对网读时：转星网，让开阳的指针压住刚读出那道高度圈；再拨规则尺到太阳记号，
+ *      时环才给出时辰。高度读歪了，最后就落在别的钟点，由剧情点出来，不弹"错误"。
  *
- * 判定用「度」，界面上不显示度——只在第三步把时间亮出来。
- * 错三次给「查看刻度」，把当前度数摊在明面上，免得在触屏上跟两像素较劲。
+ * 右上角留了「跳过」：万一有 bug 或玩不动，直接记下 timeRead，不卡关。
  */
 let ctx = null;
-let panelEl = null;
-let modalEl = null;
-let closeModal = null;
+let root = null;
+let solvedCb = null;
+let raf = 0;
+let lastTs = 0;
+let timers = [];
 
-/** 背面：量角器圆心在左下，弧朝右上 */
-const P = { x: 150, y: 322 };
-const ARC_R = 262;
-/** 正面：盘面圆心 */
-const C = { x: 320, y: 178 };
-const RINGS = [
-  { deg: 30, r: 80 },
-  { deg: 45, r: 110 },
-  { deg: 60, r: 140 }
-];
-const MEASURED = 45;
-const TOL_ANGLE = 2.5;      // 第一步：对星星（手机上 1° 只有一像素多，别卡太死）
-const TOL_RING = 1.8;       // 第二步：对圈
-const NEAR_RING = 0.45;     // 星标贴近某道圈时那道圈会亮，给触屏一个准头
-const WRONG_HELP_AFTER = 3;
+const at = (ms, fn) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
+const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
 
-export function initAstrolabe(deps) {
-  ctx = deps.ctx;
-  panelEl = deps.panelEl;
-  modalEl = deps.modalEl;
-  closeModal = deps.closeModal;
+const D2R = Math.PI / 180;
+const R2D = 180 / Math.PI;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+/** 系统里关掉动画的：不让盘面晃，省得读数全凭运气 */
+const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+/* ---------------- 天文常数 ---------------- */
+const LAT = 49.7;                 // 比尔森
+const ALT_TARGET = 45;            // 天上的开阳，高度角 45°
+const HOUR_TARGET = 23;
+const STAR = { name: '开阳', ra: 13.40, dec: 54.93 };
+const SUN = { ra: 13.50, dec: -9.2 };   // 十月中旬，太阳在天秤座
+
+/** 开阳在高度 45° 时的时角（东侧，取负） */
+const H_CORRECT = (() => {
+  const c = (Math.sin(ALT_TARGET * D2R) - Math.sin(LAT * D2R) * Math.sin(STAR.dec * D2R))
+    / (Math.cos(LAT * D2R) * Math.cos(STAR.dec * D2R));
+  return -Math.acos(clamp(c, -1, 1)) * R2D;
+})();
+const H_START = H_CORRECT + 26;   // 一开始星还高着，要往下转
+const H_MIN = H_CORRECT - 28;
+const H_MAX = H_CORRECT + 28;
+/** 太阳相对开阳的时角差（度） */
+const SUN_DH = (STAR.ra - SUN.ra) * 15;
+const PSI_23 = 90 - (H_CORRECT + SUN_DH);   // 23:00 在时环上的方位角
+
+/** 某赤纬、时角处的高度角 */
+function altOf(dec, H) {
+  const s = Math.sin(LAT * D2R) * Math.sin(dec * D2R)
+    + Math.cos(LAT * D2R) * Math.cos(dec * D2R) * Math.cos(H * D2R);
+  return Math.asin(clamp(s, -1, 1)) * R2D;
 }
 
-/* ---------------- 几何 ---------------- */
-const rad = (deg) => (deg * Math.PI) / 180;
-const polar = (cx, cy, r, deg) => ({
-  x: cx + r * Math.cos(rad(deg)),
-  y: cy - r * Math.sin(rad(deg))
-});
-const fix = (n) => n.toFixed(1);
-/** 星标半径 → 高度角：30°/45°/60° 分别落在 80 / 110 / 140 上 */
-const radiusToDeg = (r) => 0.5 * r - 10;
-const degToRadius = (d) => (d + 10) / 0.5;
-/** 把客户端坐标换到 SVG 的 viewBox 坐标 */
-function toView(svg, e) {
-  const pt = svg.createSVGPoint();
-  pt.x = e.clientX;
-  pt.y = e.clientY;
-  return pt.matrixTransform(svg.getScreenCTM().inverse());
+/* ---------------- 盘面投影 ---------------- */
+const CX = 500;
+const CY = 500;
+const R_PLATE = 344;
+const RAW_EDGE = Math.tan((90 + 23.4) / 2 * D2R);   // 南回归线落在盘缘
+
+/** 赤纬 → 盘面半径（做了 0.38 次幂的放大：北天区不放大就挤在盘心一小团） */
+function radiusOf(dec) {
+  const raw = Math.tan((90 - dec) / 2 * D2R) / RAW_EDGE;
+  return R_PLATE * Math.pow(Math.max(0, raw), 0.38);
+}
+/** 赤纬 + 时角 → 盘面坐标（子午线朝上，东在左） */
+function platePoint(dec, H) {
+  const a = (90 - H) * D2R;
+  const r = radiusOf(dec);
+  return { x: CX + r * Math.cos(a), y: CY - r * Math.sin(a), r };
+}
+function polar(a, r, cx = CX, cy = CY) {
+  return { x: cx + r * Math.cos(a * D2R), y: cy - r * Math.sin(a * D2R) };
+}
+/** 地平坐标 → 赤道坐标 */
+function altAzToDecH(h, A) {
+  const sinDec = Math.sin(h * D2R) * Math.sin(LAT * D2R)
+    + Math.cos(h * D2R) * Math.cos(LAT * D2R) * Math.cos(A * D2R);
+  const dec = Math.asin(clamp(sinDec, -1, 1)) * R2D;
+  const H = Math.atan2(
+    -Math.cos(h * D2R) * Math.sin(A * D2R),
+    Math.sin(h * D2R) * Math.cos(LAT * D2R) - Math.cos(h * D2R) * Math.sin(LAT * D2R) * Math.cos(A * D2R)
+  ) * R2D;
+  return { dec, H };
+}
+/** 等高圈（almucantar）路径 */
+function almuPath(alt, step = 4) {
+  const pts = [];
+  for (let A = 0; A < 360; A += step) {
+    const { dec, H } = altAzToDecH(alt, A);
+    const p = platePoint(dec, H);
+    if (!isFinite(p.x) || !isFinite(p.y)) continue;
+    pts.push(`${p.x.toFixed(1)} ${p.y.toFixed(1)}`);
+  }
+  return `M${pts.join('L')}Z`;
+}
+/** 方位线路径 */
+function azimuthPath(A) {
+  const pts = [];
+  for (let h = 0; h <= 90; h += 3) {
+    const { dec, H } = altAzToDecH(h, A);
+    const p = platePoint(dec, H);
+    if (!isFinite(p.x) || !isFinite(p.y)) continue;
+    pts.push(`${p.x.toFixed(1)} ${p.y.toFixed(1)}`);
+  }
+  return `M${pts.join('L')}`;
 }
 
-/* ---------------- 星图 ---------------- */
-/** 北斗：勺口四颗在右上，勺柄三颗往左下，开阳正好在 45° 的射线上 */
+/* ---------------- 星表 ---------------- */
 const DIPPER = [
-  { n: '天枢', x: 400, y: 100, r: 3.0 },
-  { n: '天璇', x: 420, y: 132, r: 2.9 },
-  { n: '天玑', x: 390, y: 158, r: 2.9 },
-  { n: '天权', x: 372, y: 128, r: 2.5 },
-  { n: '玉衡', x: 345, y: 130, r: 3.1 },
-  { n: '开阳', x: 323, y: 147, r: 3.8 },
-  { n: '摇光', x: 297, y: 166, r: 3.0 }
+  ['天枢', 11.062, 61.75, 1.8],
+  ['天璇', 11.031, 56.38, 2.4],
+  ['天玑', 11.897, 53.69, 2.4],
+  ['天权', 12.257, 57.03, 3.3],
+  ['玉衡', 12.900, 55.96, 1.8],
+  ['开阳', 13.398, 54.93, 2.2],
+  ['摇光', 13.792, 49.31, 1.9]
 ];
-const DIPPER_LINE = '400,100 420,132 390,158 372,128 400,100 345,130 323,147 297,166';
-
-function starsMarkup() {
-  const others = DIPPER.map(s => `
-    <circle class="astro__star" cx="${s.x}" cy="${s.y}" r="${s.r}"></circle>
-    <circle class="astro__halo" cx="${s.x}" cy="${s.y}" r="${s.r * 3.4}"></circle>`).join('');
-  // 开阳旁边那颗小伴星（辅）：别让它抢了视线
-  return `
-    <polyline class="astro__link" points="${DIPPER_LINE}"></polyline>
-    ${others}
-    <circle class="astro__star astro__star--key" cx="323" cy="147" r="3.8"></circle>
-    <circle class="astro__halo" cx="323" cy="147" r="15"></circle>
-    <circle class="astro__star astro__star--tiny" cx="330" cy="140" r="1.4"></circle>`;
+/** 星网上的星：以开阳为锚，按时角差摆位 */
+function reteStar(ra, dec, H) {
+  return platePoint(dec, H + (STAR.ra - ra) * 15);
 }
-
-/** 第一步：黄铜量角器 + 照准仪 + 夜空 */
-function step1Markup() {
-  const ticks = [];
-  for (let a = 0; a <= 90; a += 5) {
-    const long = a % 15 === 0;
-    const p1 = polar(P.x, P.y, ARC_R, a);
-    const p2 = polar(P.x, P.y, ARC_R - (long ? 20 : 10), a);
-    ticks.push(`<line class="astro__tick${long ? ' is-long' : ''}" x1="${fix(p1.x)}" y1="${fix(p1.y)}" x2="${fix(p2.x)}" y2="${fix(p2.y)}"></line>`);
+/** 黄道：一整年的太阳位置 */
+function eclipticPath(H) {
+  const pts = [];
+  for (let lam = 0; lam < 360; lam += 4) {
+    const dec = Math.asin(Math.sin(23.44 * D2R) * Math.sin(lam * D2R)) * R2D;
+    let ra = Math.atan2(Math.cos(23.44 * D2R) * Math.sin(lam * D2R), Math.cos(lam * D2R)) * R2D / 15;
+    if (ra < 0) ra += 24;
+    const p = reteStar(ra, dec, H);
+    if (!isFinite(p.x) || !isFinite(p.y)) continue;
+    pts.push(`${p.x.toFixed(1)} ${p.y.toFixed(1)}`);
   }
-  const labels = [0, 30, 60, 90].map((a) => {
-    const p = polar(P.x, P.y, ARC_R - 40, a);
-    return `<text class="astro__label" x="${fix(p.x)}" y="${fix(p.y + 4)}">${a}</text>`;
-  }).join('');
-  const arc = `M ${P.x + ARC_R} ${P.y} A ${ARC_R} ${ARC_R} 0 0 0 ${P.x} ${P.y - ARC_R}`;
-
-  return `
-    <defs>
-      <radialGradient id="astro-brass" cx="35%" cy="75%" r="80%">
-        <stop offset="0" stop-color="#e3c483"></stop>
-        <stop offset="55%" stop-color="#b08a44"></stop>
-        <stop offset="100%" stop-color="#5d4520"></stop>
-      </radialGradient>
-    </defs>
-    ${starsMarkup()}
-    <path class="astro__limb" d="${arc}"></path>
-    <path class="astro__arc" d="${arc}"></path>
-    ${ticks.join('')}
-    ${labels}
-    <circle class="astro__hub" cx="${P.x}" cy="${P.y}" r="9"></circle>
-    <g id="astro-alidade" class="astro__alidade" transform="rotate(-30 ${P.x} ${P.y})">
-      <line class="astro__rule-line" x1="${P.x}" y1="${P.y}" x2="${P.x + 306}" y2="${P.y}"></line>
-      <circle class="astro__tip-dot" cx="${P.x + 306}" cy="${P.y}" r="4"></circle>
-    </g>`;
+  return `M${pts.join('L')}Z`;
+}
+/** 故事那一夜的太阳记号（黄道上的一点） */
+function sunPoint(H) {
+  return reteStar(SUN.ra, SUN.dec, H);
 }
 
-/** 第二步：盘面同心圆 + 可转的星盘网 + 外圈时辰指针 */
-function step2Markup() {
-  // 三道圈的刻度统一压在左侧水平线上：三行一字排开，不会互相压住，也不挡时辰刻度
-  const rings = RINGS.map((ring) => `
-    <circle class="astro__ring${ring.deg === 45 ? ' is-target' : ''}" data-ring="${ring.deg}"
-      cx="${C.x}" cy="${C.y}" r="${ring.r}"></circle>
-    <line class="astro__ring-tick" x1="${C.x - ring.r - 3}" y1="${C.y}" x2="${C.x - ring.r - 11}" y2="${C.y}"></line>
-    <text class="astro__ring-label" x="${C.x - ring.r - 14}" y="${C.y + 4}">${ring.deg}</text>`).join('');
+/* ---------------- 文案 ---------------- */
+const GOAL = {
+  sight: '举起星盘，让照准仪的延长线压住开阳——北斗勺柄中间那颗。',
+  readBack: '读到了。把盘翻过来，正面才有能读时辰的星网。',
+  align: '转星网，让开阳的指针压住刚才读出那道高度圈。',
+  rule: '星网咬住了。把规则尺拨到太阳记号上，时环才读得出时辰。',
+  result: ''
+};
 
-  const hours = [];
-  for (let h = 0; h < 24; h += 1) {
-    const long = h % 6 === 0;
-    const p1 = polar(C.x, C.y, 148, 90 - h * 15);
-    const p2 = polar(C.x, C.y, 148 - (long ? 12 : 6), 90 - h * 15);
-    hours.push(`<line class="astro__hour-tick${long ? ' is-long' : ''}" x1="${fix(p1.x)}" y1="${fix(p1.y)}" x2="${fix(p2.x)}" y2="${fix(p2.y)}"></line>`);
-  }
-  // 只标 0 与 12：左右两侧留给高度圈的刻度
-  const hourLabels = [0, 12].map((h) => {
-    const p = polar(C.x, C.y, 166, 90 - h * 15);
-    return `<text class="astro__hour-label" x="${fix(p.x)}" y="${fix(p.y + 4)}">${h}</text>`;
-  }).join('');
+/* ---------------- 状态 ---------------- */
+let S = null;
 
-  return `
-    <defs>
-      <radialGradient id="astro-plate" cx="50%" cy="45%" r="60%">
-        <stop offset="0" stop-color="#1b2433"></stop>
-        <stop offset="100%" stop-color="#0a0d13"></stop>
-      </radialGradient>
-    </defs>
-    <circle class="astro__dial" cx="${C.x}" cy="${C.y}" r="150"></circle>
-    <circle class="astro__rim" cx="${C.x}" cy="${C.y}" r="150"></circle>
-    ${hours.join('')}
-    ${hourLabels}
-    ${rings}
-    <g id="astro-arm" class="astro__arm">
-      <line x1="${C.x}" y1="${C.y}" x2="${C.x}" y2="${C.y - 110}"></line>
-    </g>
-    <circle class="astro__hub" cx="${C.x}" cy="${C.y}" r="7"></circle>
-    <g id="astro-reaching" class="astro__rete">
-      <circle class="astro__rete-ring" cx="${C.x}" cy="${C.y}" r="150"></circle>
-    </g>
-    <g id="astro-star" class="astro__star-head" data-grab="1">
-      <circle class="astro__star-glow" r="20"></circle>
-      <circle class="astro__star-body" r="5"></circle>
-      <line class="astro__star-cross" x1="-10" y1="0" x2="10" y2="0"></line>
-      <line class="astro__star-cross" x1="0" y1="-10" x2="0" y2="10"></line>
-    </g>
-    <g id="astro-hour" class="astro__hour-hand" transform="rotate(0 ${C.x} ${C.y})">
-      <line x1="${C.x}" y1="${C.y}" x2="${C.x}" y2="${C.y - 122}"></line>
-      <circle cx="${C.x}" cy="${C.y - 122}" r="3.4"></circle>
-    </g>`;
-}
-
-/* ---------------- 打开 ---------------- */
-export function openAstrolabe({ onSolved } = {}) {
-  ctx.play('doc-open', { volume: 0.5 });
-  panelEl.dataset.kind = 'astrolabe';
-
-  const u = {
-    step: 1,
-    angle: 28,          // 照准仪当前角度
-    star: { r: 92, a: 118 },  // 星标：半径与方位角（只用于显示）
-    hour: 0,            // 时辰指针角度
-    fails1: 0,
-    fails2: 0,
+function freshState() {
+  return {
+    step: 'sight',
+    alt: 34,               // 照准仪在仪器内的角度
+    reading: null,         // 夹紧时读到的数
+    H: H_START,            // 星网时角
+    rule: PSI_23 + 62,     // 规则尺方位角
+    ruleOn: false,
+    locked: false,
+    sway: 0,
+    swayT: 0.4,
+    amp: 0.55,
+    hold: false,
     drag: null,
-    done: false
+    fails: 0,
+    done: false,
+    lastTick: 0,
+    hintTimer: 0
   };
+}
 
-  panelEl.innerHTML = `
-    <div class="sheet" data-single="true">
-      <button class="sheet__close" aria-label="关闭">×</button>
-      <h2 class="sheet__title">星盘</h2>
-      <div class="sheet__rule"></div>
-      <div class="astro">
-        <ol class="astro__steps">
-          <li data-step="1">测角</li>
-          <li data-step="2">对刻度</li>
-        </ol>
-        <p class="astro__goal"></p>
-        <div class="astro__stage">
-          <svg class="astro__svg" viewBox="0 0 640 360" tabindex="0" role="application"
-            aria-label="星盘操作区：拖动指针"></svg>
-        </div>
-        <p class="astro__tip" hidden></p>
-        <div class="astro__actions">
-          <button class="astro__nudge" data-act="fine-left" aria-label="向左微调">‹</button>
-          <button class="btn btn--primary" data-act="read">读取高度角</button>
-          <button class="astro__nudge" data-act="fine-right" aria-label="向右微调">›</button>
-          <button class="btn" data-act="help" hidden>查看刻度</button>
-        </div>
-      </div>
+/* ---------------- 小工具 ---------------- */
+function fmtDMS(v) {
+  let d = Math.floor(v + 1e-6);
+  let m = Math.round((v - d) * 60);
+  if (m >= 60) { d += 1; m -= 60; }
+  return `${d}°${String(m).padStart(2, '0')}′`;
+}
+function hourFromPsi(psi) {
+  let h = HOUR_TARGET + (PSI_23 - psi) / 15;
+  h = ((h % 24) + 24) % 24;
+  return h;
+}
+function fmtHour(h) {
+  h = ((h % 24) + 24) % 24;
+  let hh = Math.floor(h);
+  let mm = Math.round((h - hh) * 60);
+  if (mm >= 60) { hh = (hh + 1) % 24; mm = 0; }
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ---------------- 夜空 ---------------- */
+const SKY_W = 1600;
+const SKY_H = 900;
+const EYE = { x: 800, y: 545 };                 // 视点：也是星盘圆心
+const STAR_POS = { x: 1132, y: 213 };           // 开阳：从视点看正好 45°
+const SKY_K = 8.4;                              // 星空每度多少像素
+
+function skyMarkup() {
+  const rng = mulberry32(7);
+  const dust = [];
+  for (let i = 0; i < 150; i += 1) {
+    const x = rng() * SKY_W;
+    const y = rng() * 560;
+    const r = 0.4 + rng() * 1.5;
+    dust.push(`<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r.toFixed(1)}" opacity="${(0.12 + rng() * 0.55).toFixed(2)}"></circle>`);
+  }
+
+  const dipper = DIPPER.map(([name, ra, dec, mag]) => {
+    const dx = (ra - STAR.ra) * 15 * Math.cos(STAR.dec * D2R) * SKY_K;
+    const dy = -(dec - STAR.dec) * SKY_K;
+    return { name, x: STAR_POS.x + dx, y: STAR_POS.y + dy, r: 1.4 + (2.6 - mag) * 0.9, mag };
+  });
+  // 斗身四颗 + 斗柄三颗，照星图连线
+  const links = [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]];
+  const lines = links.map(([a, b]) =>
+    `<line x1="${dipper[a].x.toFixed(0)}" y1="${dipper[a].y.toFixed(0)}" x2="${dipper[b].x.toFixed(0)}" y2="${dipper[b].y.toFixed(0)}"></line>`).join('');
+  const stars = dipper.map((s) => `
+    <circle class="sky-star" cx="${s.x.toFixed(0)}" cy="${s.y.toFixed(0)}" r="${s.r.toFixed(1)}"></circle>
+    <circle class="sky-halo" cx="${s.x.toFixed(0)}" cy="${s.y.toFixed(0)}" r="${(s.r * 5).toFixed(1)}"></circle>`).join('');
+
+  return `
+    <defs>
+      <linearGradient id="astro-sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#05070d"></stop>
+        <stop offset="52%" stop-color="#0b1220"></stop>
+        <stop offset="78%" stop-color="#1a1a1f"></stop>
+        <stop offset="100%" stop-color="#0a0a0b"></stop>
+      </linearGradient>
+      <radialGradient id="astro-glow" cx="50%" cy="72%" r="62%">
+        <stop offset="0" stop-color="rgba(240,178,74,.20)"></stop>
+        <stop offset="55%" stop-color="rgba(160,96,32,.07)"></stop>
+        <stop offset="100%" stop-color="rgba(0,0,0,0)"></stop>
+      </radialGradient>
+      <radialGradient id="astro-vig" cx="50%" cy="46%" r="72%">
+        <stop offset="55%" stop-color="rgba(0,0,0,0)"></stop>
+        <stop offset="100%" stop-color="rgba(0,0,0,.78)"></stop>
+      </radialGradient>
+    </defs>
+    <rect width="${SKY_W}" height="${SKY_H}" fill="url(#astro-sky)"></rect>
+    <g fill="#cfe6f2">${dust.join('')}</g>
+    <g class="sky-dipper">
+      ${lines}
+      ${stars}
+      <circle class="sky-ring" cx="${STAR_POS.x}" cy="${STAR_POS.y}" r="21"></circle>
+      <circle class="sky-core" cx="${STAR_POS.x}" cy="${STAR_POS.y}" r="3.6"></circle>
+    </g>
+    <rect width="${SKY_W}" height="${SKY_H}" fill="url(#astro-glow)"></rect>
+    <g class="sky-ground">
+      <path d="M0 ${EYE.y} L${SKY_W} ${EYE.y} L${SKY_W} ${SKY_H} L0 ${SKY_H} Z"></path>
+      <path d="M0 ${EYE.y} L90 ${EYE.y - 26} L150 ${EYE.y - 8} L260 ${EYE.y - 34} L360 ${EYE.y} Z" opacity=".9"></path>
+      <path d="M1240 ${EYE.y} L1330 ${EYE.y - 30} L1430 ${EYE.y - 8} L1540 ${EYE.y - 40} L1600 ${EYE.y} Z" opacity=".9"></path>
+    </g>
+    <rect width="${SKY_W}" height="${SKY_H}" fill="url(#astro-vig)"></rect>`;
+}
+
+/* ---------------- 背面：照准 ---------------- */
+function backSvg() {
+  const ticks = [];
+  for (let a = 0; a < 360; a += 1) {
+    const long = a % 10 === 0;
+    const mid = a % 5 === 0;
+    const p1 = polar(a, 400);
+    const p2 = polar(a, 400 - (long ? 30 : mid ? 18 : 10));
+    ticks.push(`<line class="limb-tick${long ? ' is-long' : mid ? ' is-mid' : ''}" x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}"></line>`);
+  }
+  const nums = [];
+  for (let a = 0; a < 360; a += 10) {
+    const p = polar(a, 358);
+    nums.push(`<text class="limb-num" x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" transform="rotate(${90 - a} ${p.x.toFixed(1)} ${p.y.toFixed(1)})">${a}</text>`);
+  }
+  const grid = [];
+  for (let i = 1; i < 8; i += 1) {
+    const x = 250 + i * 24;
+    const y = 620 + i * 24;
+    grid.push(`<line x1="${x}" y1="620" x2="${x}" y2="812"></line>`);
+    grid.push(`<line x1="250" y1="${y}" x2="442" y2="${y}"></line>`);
+  }
+  return `
+  <svg class="astro__face" viewBox="0 0 1000 1000" role="img" aria-label="星盘背面：外圈刻度与照准仪">
+    <defs>
+      <linearGradient id="brass-limb" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#f3ddae"></stop>
+        <stop offset="26%" stop-color="#c9a35f"></stop>
+        <stop offset="58%" stop-color="#8a6830"></stop>
+        <stop offset="82%" stop-color="#d8b877"></stop>
+        <stop offset="100%" stop-color="#6a4d20"></stop>
+      </linearGradient>
+      <radialGradient id="brass-body" cx="34%" cy="26%" r="82%">
+        <stop offset="0" stop-color="#8a6a35"></stop>
+        <stop offset="38%" stop-color="#5d4622"></stop>
+        <stop offset="72%" stop-color="#312512"></stop>
+        <stop offset="100%" stop-color="#171009"></stop>
+      </radialGradient>
+      <linearGradient id="brass-sheen" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="rgba(255,240,200,.20)"></stop>
+        <stop offset="45%" stop-color="rgba(255,240,200,0)"></stop>
+        <stop offset="100%" stop-color="rgba(0,0,0,.25)"></stop>
+      </linearGradient>
+      <linearGradient id="brass-bar" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f6e2b4"></stop>
+        <stop offset="35%" stop-color="#c69d59"></stop>
+        <stop offset="70%" stop-color="#8b672c"></stop>
+        <stop offset="100%" stop-color="#4a3413"></stop>
+      </linearGradient>
+      <filter id="brass-shadow" x="-30%" y="-30%" width="160%" height="160%">
+        <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000" flood-opacity=".55"></feDropShadow>
+      </filter>
+    </defs>
+
+    <g class="astro__throne">
+      <rect x="470" y="46" width="60" height="34" rx="8" fill="url(#brass-bar)"></rect>
+      <circle cx="500" cy="36" r="22" fill="none" stroke="url(#brass-bar)" stroke-width="11"></circle>
+    </g>
+
+    <circle cx="500" cy="500" r="404" fill="url(#brass-body)" stroke="url(#brass-limb)" stroke-width="16"></circle>
+    <circle cx="500" cy="500" r="404" fill="url(#brass-sheen)" opacity=".7"></circle>
+    <circle cx="500" cy="500" r="396" fill="none" stroke="#120d07" stroke-width="2" opacity=".8"></circle>
+    <circle cx="500" cy="500" r="374" fill="url(#brass-body)" stroke="#3a2c18" stroke-width="2"></circle>
+    <circle cx="500" cy="500" r="374" fill="url(#brass-sheen)" opacity=".55"></circle>
+    <g class="astro__engrave" opacity=".32">
+      <circle cx="500" cy="500" r="344"></circle>
+      <circle cx="500" cy="500" r="262"></circle>
+      <circle cx="500" cy="500" r="182"></circle>
+    </g>
+
+    <g class="limb-ticks">${ticks.join('')}</g>
+    <g class="limb-nums">${nums.join('')}</g>
+
+    <g class="astro__shadow-square" opacity=".6">${grid.join('')}
+      <rect x="250" y="620" width="192" height="192" fill="none"></rect>
+      <line x1="250" y1="812" x2="442" y2="620"></line>
+    </g>
+
+    <g class="astro__engrave" opacity=".6">
+      <circle cx="500" cy="500" r="300" fill="none" stroke-dasharray="2 7"></circle>
+      <text x="500" y="790" text-anchor="middle" class="astro__motto">HORIZON · BILIN</text>
+    </g>
+
+    <g id="alidade" class="alidade" filter="url(#brass-shadow)">
+      <rect x="196" y="489" width="608" height="22" rx="8" fill="url(#brass-bar)"></rect>
+      <rect x="196" y="489" width="608" height="3" fill="#f8e8c2" opacity=".55"></rect>
+      <g class="vane">
+        <rect x="742" y="446" width="9" height="60" rx="2"></rect>
+        <rect x="742" y="466" width="9" height="7" fill="#0d0a06"></rect>
+      </g>
+      <g class="vane">
+        <rect x="249" y="446" width="9" height="60" rx="2"></rect>
+        <rect x="249" y="466" width="9" height="7" fill="#0d0a06"></rect>
+      </g>
+      <path class="alidade__point" d="M804 478 L846 500 L804 522 Z"></path>
+      <circle cx="500" cy="500" r="27" fill="url(#brass-bar)" stroke="#3a2c18" stroke-width="3"></circle>
+      <circle cx="500" cy="500" r="8" fill="#140f08"></circle>
+      <g class="vernier">
+        ${Array.from({ length: 11 }, (_, i) => `<line x1="${716 + i * 8}" y1="513" x2="${716 + i * 8}" y2="${i % 5 === 0 ? 528 : 521}"></line>`).join('')}
+        <text x="758" y="548" text-anchor="middle">10′</text>
+      </g>
+    </g>
+
+    <circle cx="500" cy="500" r="418" fill="none" stroke="rgba(0,0,0,.5)" stroke-width="30"></circle>
+  </svg>`;
+}
+
+/* ---------------- 正面：星网与读时 ---------------- */
+function frontSvg(reading, H) {
+  const almu = [];
+  for (let h = 2; h < 90; h += 5) {
+    if (h === 45) continue;
+    almu.push(`<path class="almu" d="${almuPath(h)}"></path>`);
+  }
+  // 高度圈的数字刻在北边那条子午线上：南边几道圈挤在盘心，读不出来
+  const almuLabels = [];
+  for (let h = 10; h <= 80; h += 10) {
+    const { dec, H: hh } = altAzToDecH(h, 0);
+    const p = platePoint(dec, hh);
+    if (p.r > 330) continue;
+    almuLabels.push(`<text class="almu-num" x="${p.x.toFixed(1)}" y="${(p.y + 5).toFixed(1)}" text-anchor="middle">${h}</text>`);
+  }
+  const azis = [];
+  for (let A = 0; A < 360; A += 30) azis.push(`<path class="azi" d="${azimuthPath(A)}"></path>`);
+  const horizon = `<path class="horizon" d="${almuPath(0)}"></path>`;
+
+  const hourTicks = [];
+  const hourNums = [];
+  for (let hh = 0; hh < 24; hh += 1) {
+    const a = PSI_23 + (hh - HOUR_TARGET) * 15;
+    const p1 = polar(a, 398);
+    const p2 = polar(a, hh % 3 === 0 ? 372 : 384);
+    hourTicks.push(`<line class="hour-tick${hh % 3 === 0 ? ' is-long' : ''}" x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}"></line>`);
+    if (hh % 3 === 0) {
+      const p = polar(a, 360);
+      hourNums.push(`<text class="hour-num" x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" transform="rotate(${90 - a} ${p.x.toFixed(1)} ${p.y.toFixed(1)})">${hh}</text>`);
+    }
+  }
+
+  const rete = [];
+  DIPPER.forEach(([name, ra, dec, mag]) => {
+    const p = reteStar(ra, dec, H_START);
+    if (!isFinite(p.x)) return;
+    const a = Math.atan2(CY - p.y, p.x - CX) * R2D;
+    const tip = polar(a, p.r + (name === '开阳' ? 64 : 50));
+    // 开阳的名字摆在刀刃侧面，别跟本来就同方位的太阳记号撞在一起
+    const lp = polar(a, p.r + 26);
+    const lx = lp.x + Math.cos((a + 90) * D2R) * 16;
+    const ly = lp.y - Math.sin((a + 90) * D2R) * 16;
+    rete.push(`
+      <g class="rete-star${name === '开阳' ? ' is-key' : ''}">
+        <line x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${tip.x.toFixed(1)}" y2="${tip.y.toFixed(1)}"></line>
+        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(2.6 - mag * 0.25).toFixed(1)}"></circle>
+        ${name === '开阳' ? `<text x="${lx.toFixed(1)}" y="${(ly + 5).toFixed(1)}" text-anchor="middle">开阳</text>` : ''}
+      </g>`);
+  });
+  const sun = sunPoint(H_START);
+
+  return `
+  <svg class="astro__face" viewBox="0 0 1000 1000" role="img" aria-label="星盘正面：高度圈、星网与规则尺">
+    <defs>
+      <linearGradient id="brass-limb2" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#f3ddae"></stop>
+        <stop offset="26%" stop-color="#c9a35f"></stop>
+        <stop offset="58%" stop-color="#8a6830"></stop>
+        <stop offset="82%" stop-color="#d8b877"></stop>
+        <stop offset="100%" stop-color="#6a4d20"></stop>
+      </linearGradient>
+      <radialGradient id="plate" cx="48%" cy="42%" r="62%">
+        <stop offset="0" stop-color="#22303f"></stop>
+        <stop offset="62%" stop-color="#111a24"></stop>
+        <stop offset="100%" stop-color="#070a0e"></stop>
+      </radialGradient>
+      <linearGradient id="rete-gold" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#f7e7bd"></stop>
+        <stop offset="50%" stop-color="#cba55f"></stop>
+        <stop offset="100%" stop-color="#7c5a26"></stop>
+      </linearGradient>
+      <filter id="rete-shadow" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="5" stdDeviation="7" flood-color="#000" flood-opacity=".6"></feDropShadow>
+      </filter>
+      <clipPath id="plate-clip"><circle cx="500" cy="500" r="344"></circle></clipPath>
+    </defs>
+
+    <circle cx="500" cy="500" r="404" fill="#140f09" stroke="url(#brass-limb2)" stroke-width="18"></circle>
+    <circle cx="500" cy="500" r="344" fill="url(#plate)" stroke="#3a2c18" stroke-width="3"></circle>
+    <g class="limb-ticks">${hourTicks.join('')}</g>
+    <g class="hour-nums">${hourNums.join('')}</g>
+
+    <g clip-path="url(#plate-clip)">
+      <g class="plategrid">
+        ${azis.join('')}
+        ${almu.join('')}
+        ${horizon}
+      </g>
+      <g class="almu-labels">${almuLabels.join('')}</g>
+      <path class="cursor-ring" d="${almuPath(clamp(reading, 2, 88))}"></path>
+    </g>
+
+    <g id="rete" class="rete" filter="url(#rete-shadow)">
+      <circle cx="500" cy="500" r="336" class="rete-ring"></circle>
+      <path class="ecliptic" d="${eclipticPath(H_START)}"></path>
+      ${rete.join('')}
+      <g class="sun-mark" transform="translate(${sun.x.toFixed(1)} ${sun.y.toFixed(1)})">
+        <circle r="9" class="sun-circle"></circle>
+        <g class="sun-rays">${Array.from({ length: 8 }, (_, i) => {
+          const a = i * 45;
+          const p1 = { x: Math.cos(a * D2R) * 13, y: Math.sin(a * D2R) * 13 };
+          const p2 = { x: Math.cos(a * D2R) * 20, y: Math.sin(a * D2R) * 20 };
+          return `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}"></line>`;
+        }).join('')}</g>
+      </g>
+    </g>
+
+    <g id="rule" class="rule">
+      <rect x="512" y="492" width="308" height="16" rx="6" fill="url(#rete-gold)"></rect>
+      <rect x="512" y="492" width="308" height="3" fill="#fff6dd" opacity=".4"></rect>
+      <path class="rule__tip" d="M820 490 L868 500 L820 510 Z" fill="url(#rete-gold)"></path>
+      <line class="rule__sight" x1="512" y1="500" x2="840" y2="500"></line>
+      <circle cx="500" cy="500" r="22" class="rule-hub"></circle>
+    </g>
+    <circle cx="500" cy="500" r="7" fill="#f0d9a3"></circle>
+  </svg>`;
+}
+
+/* ---------------- 放大镜 ---------------- */
+function scopeMarkup(mode) {
+  if (mode === 'sight') {
+    return wrapScope(`
+      <defs>
+        <linearGradient id="scope-brass" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#e8cf9a"></stop>
+          <stop offset="55%" stop-color="#a5813f"></stop>
+          <stop offset="100%" stop-color="#4d3717"></stop>
+        </linearGradient>
+      </defs>
+      <rect width="200" height="200" fill="#070a0e"></rect>
+      <circle cx="100" cy="100" r="86" fill="#080b10"></circle>
+      <line x1="18" y1="100" x2="182" y2="100" stroke="rgba(207,230,242,.22)" stroke-width="1"></line>
+      <line x1="100" y1="18" x2="100" y2="182" stroke="rgba(207,230,242,.14)" stroke-width="1"></line>
+      <circle cx="100" cy="100" r="26" fill="none" stroke="rgba(207,230,242,.12)" stroke-width="1"></circle>
+      <circle id="scope-star" class="scope-star" cx="100" cy="100" r="6"></circle>
+      <circle cx="100" cy="100" r="88" fill="none" stroke="rgba(16,12,8,.8)" stroke-width="14"></circle>
+      <circle cx="100" cy="100" r="86" fill="none" stroke="rgba(240,178,74,.32)" stroke-width="1.6"></circle>`);
+  }
+  if (mode === 'scale') {
+    return wrapScope(`
+      <rect width="200" height="200" fill="#0b0a07"></rect>
+      <g class="scope-ruler">
+        ${Array.from({ length: 21 }, (_, i) => `<line x1="${20 + i * 8}" y1="${i % 5 === 0 ? 96 : 108}" x2="${20 + i * 8}" y2="126"></line>`).join('')}
+      </g>
+      <line id="scope-index" x1="100" y1="70" x2="100" y2="132" class="scope-index"></line>
+      <circle cx="100" cy="100" r="88" fill="none" stroke="rgba(200,163,90,.35)" stroke-width="10"></circle>`);
+  }
+  return wrapScope(`
+    <rect width="200" height="200" fill="#0b0f14"></rect>
+    <path d="M8 100 Q100 66 192 100" class="scope-arc"></path>
+    <g class="scope-arc-ticks">
+      ${Array.from({ length: 9 }, (_, i) => `<line x1="${40 + i * 15}" y1="88" x2="${40 + i * 15}" y2="96"></line>`).join('')}
+    </g>
+    <line x1="100" y1="20" x2="100" y2="180" stroke="rgba(207,230,242,.14)" stroke-width="1"></line>
+    <circle id="scope-star" class="scope-star" cx="100" cy="100" r="7"></circle>
+    <circle cx="100" cy="100" r="88" fill="none" stroke="rgba(200,163,90,.35)" stroke-width="10"></circle>`);
+}
+
+function wrapScope(inner) {
+  return `<svg class="astro__scope-svg" viewBox="0 0 200 200" aria-hidden="true">${inner}</svg>`;
+}
+
+/* ---------------- 生命周期 ---------------- */
+export function initAstrolabe(context) {
+  ctx = context;
+}
+
+export function openAstrolabe({ onSolved } = {}) {
+  if (root) return;
+  solvedCb = onSolved;
+  S = freshState();
+
+  const stage = document.getElementById('stage');
+  root = document.createElement('div');
+  root.className = 'astro';
+  root.dataset.step = 'sight';
+  root.innerHTML = `
+    <svg class="astro__sky" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      ${skyMarkup()}
+    </svg>
+    <svg class="astro__sightline" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <line id="sightline" x1="${EYE.x}" y1="${EYE.y}" x2="${EYE.x}" y2="${EYE.y}"></line>
+    </svg>
+    <div class="astro__rig">
+      <div class="astro__disc" data-face="back">${backSvg()}</div>
+    </div>
+    <div class="astro__scope" data-mode="sight" aria-hidden="true">${scopeMarkup('sight')}</div>
+    <p class="astro__kicker">外帐 · 子夜</p>
+    <button class="astro__skip" type="button" data-act="skip">跳过 ›</button>
+    <div class="astro__hud">
+      <p class="astro__goal" id="astro-goal"></p>
+      <p class="astro__readout" id="astro-readout" aria-live="polite" hidden></p>
+      <p class="astro__hint" id="astro-hint" hidden></p>
+      <div class="astro__actions" id="astro-actions"></div>
     </div>`;
+  stage.appendChild(root);
 
-  const svg = panelEl.querySelector('.astro__svg');
-  const goal = panelEl.querySelector('.astro__goal');
-  const tip = panelEl.querySelector('.astro__tip');
-  const btnRead = panelEl.querySelector('[data-act="read"]');
-  const btnHelp = panelEl.querySelector('[data-act="help"]');
-  const steps = [...panelEl.querySelectorAll('.astro__steps li')];
+  paintAlidade();
+  setStep('sight');
+  bindEvents();
+  lastTs = 0;
+  raf = requestAnimationFrame(loop);
+  ctx.play('brass-ring', { volume: 0.35 });
+  armHint();
+}
 
-  panelEl.querySelector('.sheet__close').addEventListener('click', () => closeModal());
-
-  /* ---------- 文案 ---------- */
-  function say(text, kind = '') {
-    tip.hidden = !text;
-    tip.textContent = text || '';
-    tip.dataset.kind = kind;
-  }
-  function setStep(n) {
-    u.step = n;
-    steps.forEach((li) => {
-      const k = Number(li.dataset.step);
-      li.dataset.state = k < n ? 'done' : k === n ? 'now' : '';
-    });
-    btnRead.textContent = n === 1 ? '读取高度角' : '确认对齐';
-    btnHelp.hidden = true;
-  }
-
-  /* ---------- 绘制 ---------- */
-  function paintAlidade() {
-    const g = svg.querySelector('#astro-alidade');
-    if (g) g.setAttribute('transform', `rotate(${-u.angle} ${P.x} ${P.y})`);
-  }
-  function starPoint() {
-    return polar(C.x, C.y, u.star.r, u.star.a);
-  }
-  function paintStar() {
-    const g = svg.querySelector('#astro-star');
-    if (!g) return;
-    const p = starPoint();
-    g.setAttribute('transform', `translate(${fix(p.x)} ${fix(p.y)})`);
-    const arm = svg.querySelector('#astro-arm line');
-    if (arm) {
-      arm.setAttribute('x2', fix(p.x));
-      arm.setAttribute('y2', fix(p.y));
-    }
-    // 靠近某道圈时那道圈亮一下：不是吸附，只是让"对准了"看得见
-    const deg = radiusToDeg(u.star.r);
-    svg.querySelectorAll('.astro__ring').forEach((ring) => {
-      ring.classList.toggle('is-near', Math.abs(deg - Number(ring.dataset.ring)) < NEAR_RING);
-    });
-  }
-  function paintHour() {
-    const g = svg.querySelector('#astro-hour');
-    if (g) g.setAttribute('transform', `rotate(${u.hour} ${C.x} ${C.y})`);
-  }
-
-  /* ---------- 第一步 ---------- */
-  function mountStep1() {
-    setStep(1);
-    goal.textContent = '拖动照准仪，让它的延长线压住北斗勺柄中间那颗星——开阳。';
-    svg.innerHTML = step1Markup();
-    paintAlidade();
-    say('');
-  }
-
-  function angleAt(e) {
-    const p = toView(svg, e);
-    const dx = p.x - P.x;
-    const dy = P.y - p.y;
-    let deg = (Math.atan2(dy, dx) * 180) / Math.PI;
-    return Math.max(0, Math.min(90, deg));
-  }
-
-  function readAngle() {
-    if (u.step !== 1) return;
-    if (Math.abs(u.angle - MEASURED) <= TOL_ANGLE) {
-      ctx.play('combine-ok', { volume: 0.5 });
-      say(`对准了。高度角：${MEASURED}°。`, 'ok');
-      setStep(2);
-      setTimeout(mountStep2, 620);
-      return;
-    }
-    u.fails1 += 1;
-    ctx.play('denied', { volume: 0.5 });
-    svg.classList.remove('is-shake');
-    void svg.getBoundingClientRect();
-    svg.classList.add('is-shake');
-    if (u.fails1 >= 2) {
-      say('视线偏了，没对准星星。勺子中间那颗才是开阳，别对着勺口那四颗。', 'warn');
-    } else {
-      say('视线偏了，没对准星星。', 'warn');
-    }
-  }
-
-  /* ---------- 第二步 ---------- */
-  function mountStep2() {
-    if (!panelEl.contains(svg)) return;
-    setStep(2);
-    goal.textContent = `星标要压住 ${MEASURED}° 那道圈。三道圈挨得很近，差一点，时间就歪到别的时辰。`;
-    svg.innerHTML = step2Markup();
-    u.star.a = 118;
-    u.star.r = 92;
-    paintStar();
-    paintHour();
-    say('');
-  }
-
-  function starTo(e) {
-    const p = toView(svg, e);
-    const dx = p.x - C.x;
-    const dy = C.y - p.y;
-    const dist = Math.hypot(dx, dy);
-    u.star.r = Math.max(66, Math.min(146, dist));
-    u.star.a = (Math.atan2(dy, dx) * 180) / Math.PI;
-  }
-
-  function confirmRing() {
-    if (u.step !== 2) return;
-    const deg = radiusToDeg(u.star.r);
-    if (Math.abs(deg - MEASURED) <= TOL_RING) {
-      u.done = true;
-      btnRead.disabled = true;
-      btnHelp.hidden = true;
-      // 指针转到 23:00
-      u.hour = 345;
-      paintHour();
-      ctx.play('lock-open', { volume: 0.55 });
-      svg.querySelector('[data-ring="45"]')?.classList.add('is-hit');
-      say('', '');
-      finish();
-      return;
-    }
-    u.fails2 += 1;
-    ctx.play('denied', { volume: 0.5 });
-    svg.classList.remove('is-shake');
-    void svg.getBoundingClientRect();
-    svg.classList.add('is-shake');
-    // 偏内 → 星高得离谱，时间还早；偏外 → 星压得低，天快亮了
-    const high = deg > MEASURED;
-    u.hour = high ? 30 : 120;    // 2:00 / 8:00
-    paintHour();
-    if (u.fails2 === 1) {
-      say(`指针歪到了 ${high ? '2:00' : '8:00'}。天边连个亮光都没有，这个时辰不对，再挪。`, 'warn');
-    } else if (u.fails2 === 2) {
-      say('放屁，还是不对。你看错圈了——认准中间那道。', 'warn');
-    } else {
-      say('别跟两像素较劲了，把刻度摊开看。', 'warn');
-      btnHelp.hidden = false;
-    }
-  }
-
-  function showHelp() {
-    if (u.step !== 2) return;
-    const deg = radiusToDeg(u.star.r);
-    ctx.play('page-turn', { volume: 0.5 });
-    say(`星标现在压在 ${deg.toFixed(1)}°。${MEASURED}° 那道圈在它${deg > MEASURED ? '外' : '里'}侧，差 ${Math.abs(deg - MEASURED).toFixed(1)}°。`, 'info');
-    btnHelp.hidden = true;
-  }
-
-  /* ---------- 结算 ---------- */
-  function finish() {
+function close({ solved = false } = {}) {
+  if (!root) return;
+  const el = root;
+  root = null;
+  cancelAnimationFrame(raf);
+  raf = 0;
+  clearTimers();
+  clearTimeout(S.hintTimer);
+  window.removeEventListener('keydown', onKey);
+  el.classList.add('is-out');
+  setTimeout(() => el.remove(), 480);
+  if (solved) {
     ctx.setFlag('timeRead');
-    ctx.play('hum', { volume: 0.35 });
-    const astro = panelEl.querySelector('.astro');
-    astro.classList.add('is-done');
-    const box = document.createElement('div');
-    box.className = 'astro__result';
-    box.innerHTML = `
-      <p class="astro__time">子时三刻 · 23:00</p>
-      <p class="astro__line">你：快到晨祷的时辰了。</p>
-      <button class="btn btn--primary" data-act="close">收起星盘</button>`;
-    astro.appendChild(box);
-    box.querySelector('[data-act="close"]').addEventListener('click', () => {
-      closeModal({ silent: true });
-      setTimeout(() => onSolved?.(), 200);
-    });
-    goal.textContent = '';
-    btnRead.hidden = true;
+    ctx.done('q-time');
+    solvedCb?.();
   }
+}
 
-  /* ---------- 指针 ---------- */
-  svg.addEventListener('pointerdown', (e) => {
-    if (u.step !== 1 && u.step !== 2) return;
-    if (u.done) return;
-    svg.focus?.({ preventScroll: true });
-    svg.setPointerCapture?.(e.pointerId);
-    u.drag = { id: e.pointerId, mode: u.step === 1 ? 'angle' : 'star' };
-    if (u.step === 1) {
-      u.angle = angleAt(e);
-      paintAlidade();
-    } else {
-      // 点盘面任意处，星标就挪到那儿（触屏上比抓 5 像素的小星容易）
-      starTo(e);
-      paintStar();
-    }
+/* ---------------- 渲染 ---------------- */
+function paintAlidade() {
+  const g = root?.querySelector('#alidade');
+  if (g) g.setAttribute('transform', `rotate(${-S.alt} ${CX} ${CY})`);
+}
+function paintRete() {
+  const g = root?.querySelector('#rete');
+  if (g) g.setAttribute('transform', `rotate(${S.H - H_START} ${CX} ${CY})`);
+}
+function paintRule() {
+  const g = root?.querySelector('#rule');
+  if (g) g.setAttribute('transform', `rotate(${-S.rule} ${CX} ${CY})`);
+}
+function paintDisc() {
+  if (!root) return;
+  if (S.step === 'sight' || S.step === 'readBack') paintAlidade();
+  else { paintRete(); paintRule(); }
+}
+
+function loop(ts) {
+  if (!root) return;
+  const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
+  lastTs = ts;
+  S.swayT += dt;
+  const target = S.hold ? 0.035 : (S.drag ? 0.42 : 0.15);
+  S.amp += (target - S.amp) * Math.min(1, dt * (S.hold ? 9 : 2.4));
+  S.sway = REDUCED ? 0 : S.amp * Math.sin(S.swayT * 1.85 + 0.5) + S.amp * 0.16 * Math.sin(S.swayT * 4.6);
+  root.querySelector('.astro__disc').style.setProperty('--sway', `${S.sway.toFixed(3)}deg`);
+
+  // 照准仪的延长线：贴着盘沿往外指，对上星的时候最明显
+  const line = root.querySelector('#sightline');
+  const a = (S.alt + S.sway) * D2R;
+  line.setAttribute('x2', (EYE.x + Math.cos(a) * 1200).toFixed(0));
+  line.setAttribute('y2', (EYE.y - Math.sin(a) * 1200).toFixed(0));
+  const near = Math.abs(S.alt - ALT_TARGET);
+  line.style.opacity = (S.step === 'sight' && (S.drag || near < 12)) ? String(clamp(0.5 - near * 0.025, 0.12, 0.5)) : '0';
+
+  updateScope();
+  raf = requestAnimationFrame(loop);
+}
+
+function updateScope() {
+  if (!root) return;
+  const star = root.querySelector('#scope-star');
+  const mode = root.querySelector('.astro__scope').dataset.mode;
+  if (mode === 'sight') {
+    if (!star) return;
+    const err = S.alt - ALT_TARGET;                 // 正 = 抬高了
+    const y = clamp(100 + err * 46, 4, 196);
+    star.setAttribute('cy', y.toFixed(1));
+    star.style.opacity = Math.abs(err) > 2.6 ? '0' : '1';
+    star.classList.toggle('is-locked', Math.abs(err) < 0.12 && S.amp < 0.12);
+  } else if (mode === 'ring') {
+    if (!star) return;
+    const gap = altOf(STAR.dec, S.H) - S.reading;
+    const y = clamp(100 + gap * 60, 6, 194);
+    star.setAttribute('cy', y.toFixed(1));
+    star.style.opacity = Math.abs(gap) > 1.4 ? '0' : '1';
+    star.classList.toggle('is-locked', Math.abs(gap) < 0.18);
+  }
+}
+
+/* ---------------- HUD ---------------- */
+function setStep(step) {
+  S.step = step;
+  root.dataset.step = step;
+  root.querySelector('#astro-goal').textContent = GOAL[step] || '';
+  root.querySelector('#astro-hint').hidden = true;
+  const readout = root.querySelector('#astro-readout');
+  const actions = root.querySelector('#astro-actions');
+
+  readout.hidden = true;
+  actions.innerHTML = '';
+
+  if (step === 'sight') {
+    root.querySelector('.astro__scope').hidden = false;
+    setScope('sight');
+    actions.innerHTML = `
+      <button class="astro__hold" type="button" data-hold="1">稳住</button>
+      <button class="btn btn--primary astro__act" type="button" data-act="clamp">夹紧读数</button>`;
+  } else if (step === 'readBack') {
+    setScope('scale');
+    readout.hidden = false;
+    readout.innerHTML = `<span>高度角</span><b>${fmtDMS(S.reading)}</b>`;
+    actions.innerHTML = `<button class="btn btn--primary astro__act" type="button" data-act="flip">翻到正面</button>`;
+  } else if (step === 'align') {
+    setScope('ring');
+    actions.innerHTML = `
+      <button class="astro__nudge" type="button" data-nudge="-1" aria-label="逆时针微调">‹</button>
+      <button class="btn btn--primary astro__act" type="button" data-act="lock">锁定星网</button>
+      <button class="astro__nudge" type="button" data-nudge="1" aria-label="顺时针微调">›</button>`;
+  } else if (step === 'rule') {
+    setScope('ring');
+    actions.innerHTML = `
+      <button class="astro__nudge" type="button" data-nudge="-1" aria-label="微调规则尺">‹</button>
+      <button class="btn btn--primary astro__act" type="button" data-act="read">读时辰</button>
+      <button class="astro__nudge" type="button" data-nudge="1" aria-label="微调规则尺">›</button>`;
+  } else if (step === 'result') {
+    actions.innerHTML = `<button class="btn astro__act" type="button" data-act="retry">重新照准</button>`;
+  }
+  armHint();
+}
+
+function setScope(mode) {
+  const s = root.querySelector('.astro__scope');
+  s.dataset.mode = mode;
+  s.innerHTML = scopeMarkup(mode);
+}
+
+function say(text, kind = '') {
+  const h = root?.querySelector('#astro-hint');
+  if (!h) return;
+  h.hidden = !text;
+  h.textContent = text || '';
+  h.dataset.kind = kind;
+}
+
+/** 提示阶梯：只在原地不动时冒一句，不打断 */
+function armHint() {
+  clearTimeout(S.hintTimer);
+  const step = S.step;
+  S.hintTimer = setTimeout(() => {
+    if (!root || S.step !== step) return;
+    if (step === 'sight') say('拖盘面转照准仪；按住「稳住」把晃压下去再读数。');
+    else if (step === 'align') say('星网是活的：转它的时候，开阳会跟着走。');
+    else if (step === 'rule') say('规则尺要压住太阳记号，时环上的数才算数。');
+  }, step === 'sight' ? 16000 : 14000);
+}
+
+/* ---------------- 交互 ---------------- */
+function discCenter() {
+  const r = root.querySelector('.astro__disc').getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
+/** 屏幕坐标 → 盘面角度（向上为 0，顺时针为正，和高低角同一套） */
+function upAngle(e) {
+  const c = discCenter();
+  return Math.atan2(-(e.clientY - c.y), e.clientX - c.x) * R2D;
+}
+/** 屏幕坐标 → 盘面方位（SVG 顺时针为正） */
+function turnAngle(e) {
+  const c = discCenter();
+  return Math.atan2(e.clientY - c.y, e.clientX - c.x) * R2D;
+}
+
+function bindEvents() {
+  const disc = root.querySelector('.astro__disc');
+
+  disc.addEventListener('pointerdown', (e) => {
+    if (S.step !== 'sight' && S.step !== 'align' && S.step !== 'rule') return;
+    disc.setPointerCapture?.(e.pointerId);
     e.preventDefault();
+    if (S.step === 'sight') {
+      // 按下不立刻跳角度：手指点一下盘面不该让照准仪飞过去，拖起来才跟着走
+      S.drag = { mode: 'alt', id: e.pointerId };
+    } else if (S.step === 'align') {
+      S.drag = { mode: 'rete', id: e.pointerId, a: turnAngle(e), H: S.H };
+    } else {
+      S.drag = { mode: 'rule', id: e.pointerId, a: turnAngle(e), rule: S.rule };
+      S.ruleOn = false;
+    }
   });
 
-  svg.addEventListener('pointermove', (e) => {
-    if (!u.drag || e.pointerId !== u.drag.id) return;
-    if (u.step === 1) {
-      u.angle = angleAt(e);
+  disc.addEventListener('pointermove', (e) => {
+    if (!S.drag || e.pointerId !== S.drag.id) return;
+    if (S.drag.mode === 'alt') {
+      const before = S.alt;
+      S.alt = clamp(upAngle(e) + S.sway, 0, 90);
       paintAlidade();
-    } else if (u.step === 2) {
-      starTo(e);
-      paintStar();
+      if (Math.abs(S.alt - before) > 0) tickSound();
+    } else if (S.drag.mode === 'rete') {
+      const d = turnAngle(e) - S.drag.a;
+      S.H = clamp(S.drag.H + d, H_MIN, H_MAX);
+      paintRete();
+      snapSound();
+    } else if (S.drag.mode === 'rule') {
+      let a = S.drag.rule - (turnAngle(e) - S.drag.a);
+      S.rule = a;
+      const sunA = 90 - (S.H + SUN_DH);
+      S.ruleOn = Math.abs(((S.rule - sunA + 540) % 360) - 180) < 1.4;
+      if (S.ruleOn) S.rule = sunA;
+      paintRule();
+      snapSound();
     }
   });
 
   const endDrag = (e) => {
-    if (!u.drag) return;
-    if (e && e.pointerId !== u.drag.id) return;
-    u.drag = null;
+    if (!S.drag) return;
+    if (e && e.pointerId !== S.drag.id) return;
+    S.drag = null;
   };
-  svg.addEventListener('pointerup', endDrag);
-  svg.addEventListener('pointercancel', endDrag);
+  disc.addEventListener('pointerup', endDrag);
+  disc.addEventListener('pointercancel', endDrag);
 
-  // 键盘也能微调：方向键 1°，按住 Shift 0.2°
-  svg.addEventListener('keydown', (e) => {
-    const step = e.shiftKey ? 0.2 : 1;
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
-      e.preventDefault();
-      if (u.step === 1) { u.angle = Math.max(0, u.angle - step); paintAlidade(); }
-      else if (u.step === 2) { u.star.r = Math.max(66, u.star.r - step * 2); paintStar(); }
-    } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      if (u.step === 1) { u.angle = Math.min(90, u.angle + step); paintAlidade(); }
-      else if (u.step === 2) { u.star.r = Math.min(146, u.star.r + step * 2); paintStar(); }
-    }
+  root.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    if (btn.dataset.act === 'skip') { close({ solved: true }); return; }
+    if (btn.dataset.act === 'clamp') doClamp();
+    else if (btn.dataset.act === 'flip') doFlip();
+    else if (btn.dataset.act === 'lock') doLock();
+    else if (btn.dataset.act === 'read') doRead();
+    else if (btn.dataset.act === 'close') close({ solved: true });
+    else if (btn.dataset.act === 'retry') doRetry();
+    else if (btn.dataset.nudge) nudge(Number(btn.dataset.nudge));
   });
 
-  btnRead.addEventListener('click', () => {
-    if (u.done) return;
-    if (u.step === 1) readAngle();
-    else confirmRing();
-  });
-  btnHelp.addEventListener('click', showHelp);
-
-  /**
-   * 微调按钮：触屏上用手指对准一度太难，留一对小箭头按度走。
-   * 第一步转照准仪，第二步挪星标的半径（2 单位 = 1°）。
-   */
-  const fine = (dir) => {
-    if (u.done) return;
-    if (u.step === 1) {
-      u.angle = Math.max(0, Math.min(90, u.angle + dir));
-      paintAlidade();
-    } else if (u.step === 2) {
-      u.star.r = Math.max(66, Math.min(146, u.star.r + dir * 2));
-      paintStar();
+  // 按住不放 = 屏息：摆幅压到 0.035°
+  const holdBtn = () => root?.querySelector('[data-hold]');
+  root.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('[data-hold]')) {
+      S.hold = true;
+      e.target.closest('[data-hold]').setPointerCapture?.(e.pointerId);
+      e.target.closest('[data-hold]').classList.add('is-hold');
     }
-    ctx.play('ui-hover', { volume: 0.3 });
-  };
-  panelEl.querySelector('[data-act="fine-left"]').addEventListener('click', () => fine(-1));
-  panelEl.querySelector('[data-act="fine-right"]').addEventListener('click', () => fine(1));
+  });
+  root.addEventListener('pointerup', () => {
+    S.hold = false;
+    holdBtn()?.classList.remove('is-hold');
+  });
+  root.addEventListener('pointercancel', () => {
+    S.hold = false;
+    holdBtn()?.classList.remove('is-hold');
+  });
 
-  mountStep1();
-  modalEl.dataset.open = 'true';
+  window.addEventListener('keydown', onKey);
+}
+
+function onKey(e) {
+  if (!root) return;
+  if (e.key === ' ' || e.key === 'Enter') {
+    if (e.key === ' ') {
+      S.hold = true;
+      e.preventDefault();
+      return;
+    }
+    if (S.step === 'sight') doClamp();
+    else if (S.step === 'readBack') doFlip();
+    else if (S.step === 'align') doLock();
+    else if (S.step === 'rule') doRead();
+    else if (S.step === 'result') doRetry();
+    e.preventDefault();
+    return;
+  }
+  const dir = e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1
+    : e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : 0;
+  if (!dir) return;
+  e.preventDefault();
+  const step = e.shiftKey ? 0.05 : 1;
+  if (S.step === 'sight') {
+    S.alt = clamp(S.alt + dir * step, 0, 90);
+    paintAlidade();
+  } else if (S.step === 'align') {
+    S.H = clamp(S.H + dir * step, H_MIN, H_MAX);
+    paintRete();
+  } else if (S.step === 'rule') {
+    S.rule += dir * step;
+    const sunA = 90 - (S.H + SUN_DH);
+    S.ruleOn = Math.abs(((S.rule - sunA + 540) % 360) - 180) < 1.4;
+    if (S.ruleOn) S.rule = sunA;
+    paintRule();
+  }
+  tickSound();
+}
+
+function onKeyUp(e) {
+  if (e.key === ' ' && S) S.hold = false;
+}
+window.addEventListener('keyup', onKeyUp);
+
+function nudge(dir) {
+  if (S.step === 'align') {
+    S.H = clamp(S.H + dir * 0.25, H_MIN, H_MAX);
+    paintRete();
+  } else if (S.step === 'rule') {
+    S.rule += dir * 0.5;
+    const sunA = 90 - (S.H + SUN_DH);
+    if (Math.abs(((S.rule - sunA + 540) % 360) - 180) < 1.4) {
+      S.rule = sunA;
+      S.ruleOn = true;
+    }
+    paintRule();
+  }
+  tickSound();
+}
+
+let lastTickAt = 0;
+function tickSound() {
+  const now = performance.now();
+  if (now - lastTickAt < 45) return;
+  lastTickAt = now;
+  ctx.play('brass-tick', { volume: 0.16, rate: 0.96 + Math.random() * 0.08 });
+}
+let lastSnapAt = 0;
+function snapSound() {
+  const now = performance.now();
+  if (now - lastSnapAt < 70) return;
+  lastSnapAt = now;
+  ctx.play('brass-tick', { volume: 0.1, rate: 0.82 });
+}
+
+/* ---------------- 流程 ---------------- */
+function doClamp() {
+  if (S.step !== 'sight') return;
+  // 照门里压根没星的时候别让人夹：读出来也够不到盘面上那道圈，会卡死
+  if (Math.abs(S.alt - ALT_TARGET) > 12) {
+    ctx.play('denied', { volume: 0.25 });
+    say('照门里空着。先把开阳对进照门，再夹。', 'warn');
+    return;
+  }
+  S.reading = Math.round(S.alt * 10) / 10;
+  S.hold = false;
+  root.querySelector('[data-hold]')?.classList.remove('is-hold');
+  ctx.play('brass-lock', { volume: 0.6 });
+  setStep('readBack');
+  const err = S.reading - ALT_TARGET;
+  if (Math.abs(err) <= 0.35) {
+    say(`咔。${fmtDMS(S.reading)}——正好压住开阳。`, 'ok');
+  } else if (err < 0) {
+    say(`咔。${fmtDMS(S.reading)}。照准仪压低了，星在照门上面。`, 'warn');
+  } else {
+    say(`咔。${fmtDMS(S.reading)}。抬高了，星在照门下面。`, 'warn');
+  }
+}
+
+function doFlip() {
+  if (S.step !== 'readBack') return;
+  const disc = root.querySelector('.astro__disc');
+  const face = disc.querySelector('.astro__face');
+  ctx.play('page-turn', { volume: 0.45 });
+  face.classList.add('is-out');
+  at(250, () => {
+    if (!root) return;
+    disc.innerHTML = frontSvg(S.reading, S.H);
+    paintRete();
+    paintRule();
+    const f = disc.querySelector('.astro__face');
+    f.classList.add('is-in');
+    S.H = clamp(S.H, H_MIN, H_MAX);
+    root.dataset.face = 'front';
+    setStep('align');
+    ctx.play('brass-ring', { volume: 0.4 });
+  });
+}
+
+function doLock() {
+  if (S.step !== 'align') return;
+  const gap = altOf(STAR.dec, S.H) - S.reading;
+  if (Math.abs(gap) > 0.55) {
+    ctx.play('denied', { volume: 0.25 });
+    say(gap > 0 ? '星还在圈外头，再往里转。' : '星压过头了，往外退一点。', 'warn');
+    return;
+  }
+  S.locked = true;
+  ctx.play('brass-lock', { volume: 0.6 });
+  const sunA = 90 - (S.H + SUN_DH);
+  S.rule = sunA + 52;
+  paintRule();
+  setStep('rule');
+  say('星网咬住了。现在拨规则尺，压到太阳记号上。', 'ok');
+}
+
+function doRead() {
+  if (S.step !== 'rule') return;
+  const sunA = 90 - (S.H + SUN_DH);
+  const onSun = Math.abs(((S.rule - sunA + 540) % 360) - 180) < 1.4;
+  if (!onSun) {
+    ctx.play('denied', { volume: 0.25 });
+    say('规则尺还没压到太阳记号上。', 'warn');
+    return;
+  }
+  S.ruleOn = true;
+  const hour = hourFromPsi(sunA);
+  const diffMin = Math.round((hour - HOUR_TARGET) * 60);
+  ctx.play('brass-lock', { volume: 0.55 });
+  // 仪器读分的本事就到这里：三分钟内算压对了，再细就是刁难人
+  if (Math.abs(diffMin) <= 3) {
+    finish(hour);
+    return;
+  }
+  // 读歪了：剧情纠正，不弹"错误"
+  S.fails += 1;
+  root.dataset.step = 'result';
+  S.step = 'result';
+  const late = diffMin > 0;
+  const readout = root.querySelector('#astro-readout');
+  readout.hidden = false;
+  readout.innerHTML = `<span>高度角 ${fmtDMS(S.reading)}</span><b>${fmtHour(hour)}</b>`;
+  root.querySelector('#astro-goal').textContent =
+    `${late ? '晚了' : '早了'} ${Math.abs(diffMin)} 分钟。`
+    + `${late ? '天都快亮了，你眼睛长哪去了。' : '这个时辰，晨祷还没开始。'}`
+    + '……再照一次。';
+  root.querySelector('#astro-actions').innerHTML =
+    `<button class="btn btn--primary astro__act" type="button" data-act="retry">重新照准</button>`;
+  ctx.play('denied', { volume: 0.3 });
+  say(S.fails >= 2 ? '把照门里那颗星看准，别跟游标上的数较劲。' : '', S.fails >= 2 ? 'warn' : '');
+}
+
+function doRetry() {
+  if (!root) return;
+  const disc = root.querySelector('.astro__disc');
+  const face = disc.querySelector('.astro__face');
+  face.classList.add('is-out');
+  at(240, () => {
+    if (!root) return;
+    disc.innerHTML = backSvg();
+    const f = disc.querySelector('.astro__face');
+    f.classList.add('is-in');
+    root.dataset.face = 'back';
+    S.locked = false;
+    S.ruleOn = false;
+    S.H = H_START;
+    setStep('sight');
+    paintAlidade();
+  });
+}
+
+function finish(hour) {
+  S.done = true;
+  say('');
+  ctx.setFlag('timeRead');
+  ctx.done('q-time');
+  const readout = root.querySelector('#astro-readout');
+  readout.hidden = false;
+  readout.innerHTML = `<span>高度角 ${fmtDMS(S.reading)}</span><b>${fmtHour(hour)}</b>`;
+  root.querySelector('#astro-goal').textContent = '子时三刻。快到晨祷的时辰了。';
+  root.querySelector('#astro-actions').innerHTML =
+    `<button class="btn btn--primary astro__act" type="button" data-act="close">收起星盘</button>`;
+  root.dataset.step = 'done';
+  S.step = 'done';
+  root.querySelector('.astro__scope').hidden = true;
+  ctx.play('brass-ring', { volume: 0.55 });
+  ctx.play('hum', { volume: 0.22 });
+  clearTimers();
 }

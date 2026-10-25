@@ -35,6 +35,9 @@
 | `whiteout.mp3` | 尾声全屏白光过曝 | 上升噪声洪流 + 四路失谐正弦泛音 |
 | `hum.mp3` | 黑石板嗡鸣 | 62Hz/93.5Hz 双音 + 呼吸式调幅 + 极轻噪声 |
 | `wind.mp3` / `wind-2.mp3` / `wind-3.mp3` | 营帐外的风（随机取一阵） | 低频气流 + 双段阵风包络 + 枯草沙沙，三种时长与滤波参数各不同 |
+| `brass-tick.mp3` | 星盘刻度挪动 | 极短高频噪声脉冲 + 三个不正谐分音 |
+| `brass-lock.mp3` | 照准仪夹紧 / 星网咬合 | 两声脆响 + 低频落座 |
+| `brass-ring.mp3` | 举起星盘 / 读数 | 五个不正谐分音的长余振 |
 
 ## 三、编码规格
 
@@ -48,4 +51,5 @@
 powershell -ExecutionPolicy Bypass -File tools/fetch_audio.ps1   # 下载 + 截取 + 转码
 python tools/gen_sfx.py                                          # 重新合成全部合成音效
 python tools/gen_sfx.py wind wind-2 wind-3                       # 只重做风声
+python tools/gen_sfx.py brass-tick brass-lock brass-ring         # 只重做铜件音
 ```

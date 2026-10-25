@@ -32,19 +32,19 @@ src/
   ui/panel.js              道具/线索网格 + 双槽位工作台
   ui/modal.js              羊皮纸阅读器 / 特写图 / 线索详情 / 清点 / 拼豆锁
   ui/tentScene.js          第一幕：杰特进帐、交代圣餐礼
-  ui/astrolabe.js          星盘：测角、对刻度、读出时辰
+  ui/astrolabe.js          星盘：全屏铜盘，照准测高 → 转星网 → 拨规则尺读时
   ui/epilogue.js           尾声覆盖物：白光、黑屏代码、特写、章末卡
   ui/toast.js              轻提示
-  styles/                  tokens / base / scene / panel / modal / responsive
+  styles/                  tokens / base / scene / panel / modal / overlay / astrolabe / responsive
 assets/
   bg/                      五张 1920×1080 场景图（已去水印）
   portrait/                1000×1500 立绘（正式版取 v1；v2a/v2b 为抠图对比，不参与游戏）
   puzzle/                  圣杯旗特写（拼豆密码锁线索）
-  audio/                   24 个 CC0 / 自制音频（含 1 首 BGM、3 条尾声候选圣咏、3 阵随机风）+ CREDITS.md
+  audio/                   28 个 CC0 / 自制音频（含 1 首 BGM、3 条尾声候选圣咏、3 阵随机风、3 个铜件音）+ CREDITS.md
 tools/
   prepare_assets.py        素材管线：裁水印、统一规格、去白底、裁旗帜
   fetch_audio.ps1          下载 CC0 音频并统一转码为 MP3
-  gen_sfx.py               合成点燃 / 白光过曝 / 石板嗡鸣 / 三阵风声
+  gen_sfx.py               合成点燃 / 白光过曝 / 石板嗡鸣 / 三阵风声 / 铜件刻度与卡榫
   smoke_test.py            端到端冒烟测试（Playwright + 系统 Chrome）
   alchemy_e2e.py           炼金台回归（自带服务器，支持 -c main/recipe/skip/close）
   ending_e2e.py            阶段六 / 七 / 尾声回归（-c gate/muster/astro/commune/end）

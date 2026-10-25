@@ -78,16 +78,6 @@
 .muster__done-title { font-size: max(1.5cqw, 17px); }
 .muster__done-body { max-width: 58cqw; font-size: max(1.04cqw, 14px); }
 
-/* 星盘：步骤条、说明、读数与对白 */
-.astro__steps { font-size: max(.86cqw, 12px); }
-.astro__goal { font-size: max(.96cqw, 13px); }
-.astro__tip { font-size: max(.92cqw, 12px); }
-.astro__time { font-size: max(1.4cqw, 17px); }
-.astro__line { font-size: max(1cqw, 13px); }
-.astro__ring-label,
-.astro__hour-label,
-.astro__label { font-size: max(.68cqw, 11px); }
-
 /* 尾声 */
 .epilogue__line { max-width: 82cqw; font-size: max(1.15cqw, 14px); }
 .epilogue__skip { font-size: max(.92cqw, 12px); }
@@ -191,10 +181,6 @@
   /* 拼豆锁：横版 9×7，格子按可用高度顶满 */
   .lock { --cell: min(4cqw, 7.6cqh); }
 
-  /* 星盘：矮屏上盘面别把按钮顶出纸页；盘面越小越难对准，量角器要留够高度 */
-  .astro__svg { max-height: 42cqh; }
-  .astro.is-done .astro__svg { max-height: 22cqh; }
-  .astro__goal { min-height: 0; }
 }
 
 /**
