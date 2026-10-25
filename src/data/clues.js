@@ -1,12 +1,13 @@
 /**
  * 线索定义
- * 线索与道具分栏存放，但同样可以放进工作台槽位参与交互。
+ * 线索与道具分栏存放：线索只读，不能选中、进工作台或点场景；
+ * 能拿起来组合的只有道具（黑话对照表已改成道具）。
  * 约定：黑话关键词的 id 统一为 `kw:词条`，正文与答案在 data/slang.js，
- * 这里只负责"线索长什么样"：没猜对时只记下说法，猜对后才写进对照表。
+ * 这里只负责"线索长什么样"：没猜对时只记下说法，猜对后写进对照表。
  */
 import { SLANG_ORDER, SLANG_COPY, slangEntry, slangSolved, slangSolvedList } from './slang.js';
 
-/** 黑话对照表（不完整 → 完整）的线索 id */
+/** 黑话对照表的 id（现在是道具，不是线索；旧档迁移也认这个 id） */
 export const SLANG_TABLE_ID = 'slang-table';
 
 const svg = (inner) =>
@@ -125,7 +126,7 @@ function slangClue(word, state) {
   };
 }
 
-function slangTableClue(state) {
+export function slangTableClue(state) {
   const list = slangSolvedList(state);
   const total = SLANG_ORDER.length;
   const complete = list.length === total;

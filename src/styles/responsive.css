@@ -67,14 +67,6 @@
 .quiz__tip { font-size: max(.92cqw, 12px); }
 .quiz__open { font-size: max(.92cqw, 12px); }
 
-/* 出营前的清点 */
-.muster__count { font-size: max(.9cqw, 12px); }
-.muster__intro { font-size: max(1cqw, 13px); }
-.muster__hint { font-size: max(.88cqw, 12px); }
-.muster__basis { font-size: max(.92cqw, 13px); }
-.muster__done-title { font-size: max(1.5cqw, 17px); }
-.muster__done-body { max-width: 58cqw; font-size: max(1.04cqw, 14px); }
-
 /* 尾声 */
 .epilogue__line { max-width: 82cqw; font-size: max(1.15cqw, 14px); }
 .epilogue__skip { font-size: max(.92cqw, 12px); }

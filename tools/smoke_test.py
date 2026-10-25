@@ -68,7 +68,7 @@ def main():
         page.click('#dock button[data-open="items"]')
         page.wait_for_timeout(600)
         shot(page, "03-panel.png")
-        # 日记只在线索栏：本体点选（可放进工作台），右上角角标进阅读器
+        # 日记只在线索栏：线索只读，右上角角标（或卡片本体）进阅读器
         page.click('.tab[data-tab="clues"]')
         page.wait_for_timeout(400)
         diary = page.locator(".card", has_text="日记").first

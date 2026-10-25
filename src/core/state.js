@@ -65,12 +65,16 @@ function reducer(state, action) {
       return state.read.includes(action.id) ? state : { ...state, read: [...state.read, action.id] };
 
     case 'SELECT':
+      // 只有道具能被拿起来；线索只读
+      if (!state.items.includes(action.id)) return state;
       return { ...state, selected: state.selected === action.id ? null : action.id };
 
     case 'CLEAR_SELECT':
       return state.selected ? { ...state, selected: null } : state;
 
     case 'SET_SLOT': {
+      // 工作台只收道具；线索哪怕被旧存档带进来也不让坐
+      if (!state.items.includes(action.id)) return state;
       const slots = [...state.slots];
       // 同一件物品不允许占两个槽位
       const other = action.index === 0 ? 1 : 0;

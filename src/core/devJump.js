@@ -22,13 +22,13 @@ const READ = [
 
 /**
  * 线索栏条目，按玩家在剧情里遇到的先后排。
- * 黑话条目（kw:xxx）不在这里：全猜对之后它们已经撤下，只剩对照表。
+ * 黑话条目（kw:xxx）不在这里：全猜对之后它们已经撤下；对照表是道具。
  */
 const CLUES = [
   'kaya-diary', 'note',
   'jet-diary', 'open-letter', 'white-terms', 'punitive-order', 'wanted',
   'iou', 'ledger', 'alchemy-manuscript', 'smith-note',
-  'peace-letter', 'rescue-letter', 'slang-table'
+  'peace-letter', 'rescue-letter'
 ];
 
 /**
@@ -41,7 +41,7 @@ const CLUES = [
 const ITEMS = [
   'cheese', 'tablet',
   'cipher-1', 'cipher-2', 'gold-coin', 'touchstone',
-  'astrolabe', 'alchemy-kit'
+  'astrolabe', 'alchemy-kit', 'slang-table'
 ];
 
 /** 剧情开关：凡是靠探索点亮 / 靠一次性事件置位的，全部置位 */
@@ -100,26 +100,26 @@ function lockReady() {
   };
 }
 
-/** 验金也做完了：只剩门口的清点。用于测阶段六 / 阶段七 */
+/** 验金也做完了：站在外帐门口。 */
 function gateReady() {
   const s = alchemyReady();
   return {
     ...s,
     selected: null,
     items: s.items.filter(i => i !== 'gold-coin'),
-    flags: { ...s.flags, goldVerified: true, musterStep: 0 },
+    flags: { ...s.flags, goldVerified: true },
     quests: [{ id: 'q-out', text: '出去看看？', done: false }],
     ui: { ...s.ui, panelOpen: false }
   };
 }
 
-/** 清点也答完了：第一幕还没演，点外帐出口补演（杰特进帐） */
+/** 第一幕还没演：点外帐出口补演（杰特进帐） */
 function tentReady() {
   const s = gateReady();
   return {
     ...s,
     items: s.items.filter(i => i !== 'touchstone-marked' && i !== 'touchstone'),
-    flags: { ...s.flags, musterStep: 10, musterDone: true, jettEntered: true },
+    flags: { ...s.flags, jettEntered: true },
     quests: [{ id: 'q-time', text: '用星盘看看，现在什么时辰了。', done: false }]
   };
 }
@@ -148,8 +148,8 @@ function endingReady() {
  * 读取 ?dev= 的值并返回要替换的 state；没有参数或值不认识时返回 null。
  *   alchemy / 1  → 只剩验金
  *   lock         → 外帐，保险箱还锁着（单独调拼豆用）
- *   gate         → 验金已完成，站在外帐门口等清点
- *   tent         → 清点已过，点出口补演第一幕
+ *   gate         → 验金已完成，站在外帐门口
+ *   tent         → 第一幕还没演，点出口补演
  *   outside      → 星盘也读完了，落在营门外（过场自动演到尾声）
  *   ending       → 圣餐礼已开始，直接看尾声
  */

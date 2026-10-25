@@ -23,11 +23,6 @@ export const SCENES = {
             ctx.play('denied');
             return;
           }
-          if (!ctx.flag('diaryRead') || !ctx.flag('parcelTaken')) {
-            ctx.toast('先探索一下这个房间吧。', 'warn');
-            ctx.play('denied');
-            return;
-          }
           ctx.done('q-diary');
           ctx.done('q-candle');
           ctx.go('outer');
@@ -129,25 +124,34 @@ export const SCENES = {
     edge: {
       left: { label: '回到内帐', onClick(ctx) { ctx.go('inner'); } },
       right: {
-        label: '走出营帐',
+        // 杰特走后才叫"出去参加圣餐礼"
+        label: (s) => (s.flags.jettLeft ? '出去参加圣餐礼' : '走出营帐'),
         onClick(ctx) {
-          // 任务目标没走完，门口不放人（原文：「前面的区域，以后再来探索吧」）
-          if (!ctx.flag('goldVerified')) {
-            ctx.toast('前面的区域，以后再来探索吧。', 'warn', 3600);
-            ctx.play('denied');
-            return;
-          }
-          // 出门前先整理情报：10 道选择题 + 时间线排序
-          if (!ctx.flag('musterDone')) {
-            ctx.openMuster({ onSolved: () => playTentBriefing(ctx) });
-            return;
-          }
-          // 清点过了、星盘还没读：补演第一幕（例如在第一幕里刷新）
+          // 星盘还没拼出来：放回外帐找零件，拼好后从这里续上
           if (!ctx.flag('timeRead')) {
+            if (ctx.flag('awaitingAstrolabe')) {
+              if (ctx.has('astrolabe')) playTentBriefing(ctx, { from: 'final' });
+              else ctx.toast('星盘还没拼出来。零件在布热涅克的包裹里。', 'warn', 3400);
+              return;
+            }
             playTentBriefing(ctx);
             return;
           }
-          ctx.go('outside');
+
+          // 杰特还在帐里（对白没完）时出口不可用
+          if (!ctx.flag('jettLeft')) return;
+
+          const missing = [];
+          if (!ctx.state.clues.includes('peace-letter')) missing.push('和谈信');
+          if (!ctx.state.clues.includes('rescue-letter')) missing.push('求援信');
+          if (!ctx.flag('goldVerified')) missing.push('验金');
+
+          const leave = () => ctx.blackout('你掀开帘子，走进营门外的夜色……', {
+            after: () => ctx.go('outside')
+          });
+
+          if (!missing.length) { leave(); return; }
+          ctx.confirm('还没有完成对该区域的探索，是否外出？', { onYes: leave });
         }
       }
     },
@@ -256,10 +260,10 @@ export const SCENES = {
                 /* 连枷 / 木念珠只做查看：包里的旧物，看完留在原处（文案直接铺在框里，不弹 toast） */
                 case 'flail':
                   ctx.play('paper-crush', { volume: 0.5 });
-                  return '木柄从中间折断，铁链和短棍还拴在头上。断口很新，像是被人一脚踩断的。';
+                  return '木柄劈裂，铁刺和断链上结满了黑褐色的干血痂，一股血腥与生铁锈味。';
                 case 'beads':
                   ctx.play('paper-crush', { volume: 0.5 });
-                  return '一串磨得发亮的木珠，缺了两颗。绳结打得很外行，不像是常年念经的人串的。';
+                  return '原本的木色已被黑红的干血彻底覆盖，珠子表面结着粗糙的血壳。';
                 case 'iou':
                   ctx.addClues(['iou']);
                   ctx.pulseDock('clues');
@@ -300,15 +304,13 @@ export const SCENES = {
         id: 'safe', x: 86.1, y: 53.4, label: '包铁皮的橡木箱',
         when: (s) => !!s.flags.outerLit,
         onClick(ctx) {
-          if (ctx.flag('safeOpen')) {
-            ctx.toast('箱盖敞着，里面已经空了。');
-            return;
-          }
+          // 开过也能再玩：只是不再重复发东西
           ctx.play('page-turn');
           ctx.openLock({
             tries: ctx.state.flags.safeTries || 0,
             onFail(tries) { ctx.setFlag('safeTries', tries); },
             onSolved() {
+              if (ctx.flag('safeOpen')) return;
               ctx.setFlag('safeOpen');
               ctx.giveItems(['cipher-1', 'cipher-2', 'gold-coin']);
               ctx.quest('q-decrypt', '解密密信一和密信二，并验证这袋金币的真假。');

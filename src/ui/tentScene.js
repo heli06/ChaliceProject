@@ -1,16 +1,20 @@
 /**
- * 阶段七 · 第一幕：外帐的指令（raw/story/解谜路径 191-199 行）
+ * 阶段七 · 第一幕：外帐的指令
  *
- *   清点答完 → 杰特掀帘走入（BGM 在这里淡出，之后只剩风声）→ 问身体
- *   → 布热涅克、金币、下一步行动三问三答（带分支）
- *   → 让你用星盘看时辰 → 星盘 → 「大概是夜课的时候」
- *   → 交代圣餐礼、让你在帐里等 → 掀帘出去 → 第二幕（营门外）
+ *   出帐 → 杰特掀帘进来（BGM 淡出，只剩风）→ 问身体
+ *   → 布热涅克、金币、下一步行动三问（按玩家探索到的内容分支）
+ *   → 看星盘（没有星盘就回外帐找零件拼）
+ *   → 夜课 → 杰特离开 → 留在外帐自由探索 → 自己出去参加圣餐礼
  *
- * 第三问选「向惩戒军投诚」会进坏结局「附身的异端」，
- * 「回到过去」回到第三问，不重看前两轮。
+ * 第三问选「向惩戒军投诚」进坏结局「附身的异端」，「回到过去」回第三问。
  *
- * 全程用 parley：底部对话框 + 立绘 + 逐字 + 点击推进；选项浮在框上方。
+ * 对白用 parley；选项浮在框上方，鼠标点或键盘 1-3。
  */
+
+const BOTH_LETTERS = (ctx) => {
+  const clues = ctx.state.clues;
+  return clues.includes('peace-letter') && clues.includes('rescue-letter');
+};
 
 const NODES = {
   /* 进帐 → 第一问 */
@@ -20,7 +24,10 @@ const NODES = {
       { who: '杰特', text: '醒了？身体还好吗？' },
       { who: '你', text: '还好。' },
       { text: '杰特扫视了一圈营帐。' },
-      { who: '杰特', text: '看来我们的小机灵鬼卡娅精力充沛，醒来就闲不住，把我的营帐给翻了个底朝天。' },
+      {
+        who: '杰特',
+        text: '看来我们的小机灵鬼卡娅精力充沛，醒来就闲不住，把我的营帐给翻了个底朝天。'
+      },
       { who: '杰特', text: '那么，有什么想和我说的？' },
       { who: '卡娅', text: '布热涅克大叔……' }
     ],
@@ -53,17 +60,32 @@ const NODES = {
     next: 'coin'
   },
 
-  /* 遗产与金币 → 第二问 */
+  /* 遗产与金币 → 第二问（没开箱子 / 没验金 / 验过金，三种走法） */
   coin: {
-    lines: [
-      { who: '杰特', text: '他的东西等会儿你帮忙收拾下。有用的就留下来吧。' },
-      { who: '杰特', text: '连我的保险箱都开了。那袋金币呢？' },
-      { who: '卡娅', text: '那袋金币是……' }
-    ],
-    choices: [
-      { text: '真的。', next: 'q2a' },
-      { text: '假的。', next: 'q2b' }
-    ]
+    lines: (ctx) => {
+      if (!ctx.flag('safeOpen')) {
+        return [
+          { who: '杰特', text: '他的东西等会儿你帮忙收拾下。有用的就留下来吧。' },
+          { who: '杰特', text: '看来你没开我的箱子……但其实也没什么不能给你看的。自己开锁看看吧，对了解当前形势有好处。' }
+        ];
+      }
+      return [
+        { who: '杰特', text: '他的东西等会儿你帮忙收拾下。有用的就留下来吧。' },
+        { who: '杰特', text: '连我的保险箱都开了。那袋金币呢？' },
+        { who: '卡娅', text: '那袋金币是……' }
+      ];
+    },
+    choices: (ctx) => {
+      if (!ctx.flag('safeOpen')) return null;
+      if (!ctx.flag('goldVerified')) {
+        return [{ text: '不知道是真的假的。', next: 'q2unknown' }];
+      }
+      return [
+        { text: '真的。', next: 'q2a' },
+        { text: '假的。', next: 'q2b' }
+      ];
+    },
+    next: 'plan'
   },
 
   q2a: {
@@ -82,17 +104,28 @@ const NODES = {
     ],
     next: 'plan'
   },
+  q2unknown: {
+    lines: [
+      { who: '杰特', text: '不知道就去验一下。布热涅克的炼金道具也归你了，去研究研究。' }
+    ],
+    next: 'plan'
+  },
 
-  /* 下一步行动 → 第三问 */
+  /* 下一步行动 → 第三问（两封信都在才放开 A/B） */
   plan: {
     lines: [
       { who: '卡娅', text: '关于接下来的行动……' }
     ],
-    choices: [
-      { text: '圣杯派的老爷们已控制全城，进城太危险了。', next: 'q3a' },
-      { text: '得赶紧进城控制局势，不给圣杯派投降的机会。', next: 'q3b' },
-      { text: '不如向惩戒军投诚吧，真理之主会宽恕我们的。', next: 'q3c' }
-    ]
+    choices: (ctx) => {
+      if (!BOTH_LETTERS(ctx)) {
+        return [{ text: '我还不知道下一步行动是什么。', next: 'q3unknown' }];
+      }
+      return [
+        { text: '圣杯派的老爷们已控制全城，进城太危险了。', next: 'q3a' },
+        { text: '得赶紧进城控制局势，不给圣杯派投降的机会。', next: 'q3b' },
+        { text: '不如向惩戒军投诚吧，真理之主会宽恕我们的。', next: 'q3c' }
+      ];
+    }
   },
 
   q3a: {
@@ -106,6 +139,12 @@ const NODES = {
     lines: [
       { who: '杰特', text: '看来小丫头也能看得懂当前局势了。' },
       { who: '杰特', text: '不错，我们要尽快进城。军队需要补给和修整，我们也需要坚墙来面对皇帝的惩戒军。' }
+    ],
+    next: 'final'
+  },
+  q3unknown: {
+    lines: [
+      { who: '杰特', text: '我还以为你翻完了文件就什么都知道了。果然还只是个小兔崽子。' }
     ],
     next: 'final'
   },
@@ -131,15 +170,29 @@ const NODES = {
     }
   },
 
-  /* 收束：看星盘 */
+  /* 收束：看星盘；没有星盘就回外帐 */
   final: {
     lines: [
       { text: '杰特抬头看了一眼夜空。' },
       { who: '杰特', text: '现在差不多要开始行动了。' },
-      { who: '杰特', text: '我得知道确切的时间。我这只独眼是越来越不中用了。丫头，帮我个忙，看看星盘，确认现在的时辰。我记得布热涅克的包裹里有一个。' }
+      {
+        who: '杰特',
+        text: '我得知道确切的时间。我这只独眼是越来越不中用了。丫头，帮我个忙，看看星盘，确认现在的时辰。我记得布热涅克的包裹里有一个。'
+      }
     ],
     done(ctx) {
-      ctx.portrait(null);           // 星盘整屏，立绘先收
+      ctx.setFlag('astrolabeAsked');
+      ctx.portrait(null);
+
+      if (!ctx.has('astrolabe')) {
+        // 不补台词：上一句已经点明包裹里有；回外帐自己找零件拼
+        ctx.setFlag('awaitingAstrolabe');
+        ctx.endCutscene();
+        ctx.quest('q-parts', '星盘的零件在布热涅克的包裹里：找齐两件，在工作台拼起来。');
+        return;
+      }
+
+      ctx.setFlag('awaitingAstrolabe', false);
       ctx.openAstrolabe({ onSolved: () => backToJett(ctx) });
     }
   }
@@ -148,15 +201,17 @@ const NODES = {
 export function playTentBriefing(ctx, { from = 'intro' } = {}) {
   if (ctx.flag('timeRead')) return;
 
+  ctx.startWind();
   if (from === 'intro') {
     ctx.clearSay();
     ctx.beginCutscene();
-    ctx.startWind();
     ctx.setFlag('jettEntered');        // audioLoop 看到它就把 BGM 淡掉
     ctx.quest('q-time', '用星盘看看，现在什么时辰了。');
+    ctx.done('q-out');
     ctx.portrait('jet');
   } else {
-    // 从坏结局回来：立绘被黑场收过，重新挂上
+    // 从「缺星盘」或坏结局回来：立绘被收过，重新挂上
+    ctx.beginCutscene();
     ctx.portrait('jet');
   }
   playNode(ctx, from);
@@ -166,11 +221,20 @@ function playNode(ctx, id) {
   const node = NODES[id];
   if (!node) return;
 
-  ctx.parley(node.lines, {
-    choices: node.choices,
+  const rawLines = typeof node.lines === 'function' ? node.lines(ctx) : node.lines;
+  // 玩家名字从「你」变成「卡娅」的那一句起，顺手把日记标题也解锁
+  const lines = rawLines.map((line) => (
+    line.who === '卡娅' && !line.onShow
+      ? { ...line, onShow: () => ctx.setFlag('kayaNameRevealed') }
+      : line
+  ));
+  const choices = typeof node.choices === 'function' ? node.choices(ctx) : node.choices;
+
+  ctx.parley(lines, {
+    choices,
     onDone(picked) {
-      if (node.choices) {
-        const opt = node.choices[picked];
+      if (choices) {
+        const opt = choices[picked];
         if (opt && opt.next) playNode(ctx, opt.next);
         return;
       }
@@ -180,24 +244,23 @@ function playNode(ctx, id) {
   });
 }
 
-/** 星盘收起之后：杰特交代圣餐礼，出门 */
+/** 星盘收起之后：杰特交代圣餐礼，离开；玩家留在外帐自由探索 */
 function backToJett(ctx) {
-  ctx.quest('q-communion', '到营门外去：圣餐礼要开始了。');
+  ctx.quest('q-communion', '还有些时间：可以自由探索，或者出去参加圣餐礼。');
   ctx.portrait('jet');
 
   ctx.parley([
     { who: '杰特', text: '夜课。呵，白石城的老爷们现在大概正做着美梦。我们要抓紧进城。' },
-    { text: '他随手收拢了散乱的文件，转头看你。' },
+    { text: '他抓起桌上的图纸，转头看你。' },
     { who: '杰特', text: '真理之主多给我们留了些时间。出发前还来得及办一场圣餐礼。你身体还没好透，先在这里歇着。等准备好了，我让人来喊你。' }
   ], {
     onDone() {
       ctx.setFlag('jettLeft');
       ctx.portrait(null);
       ctx.play('page-turn');
-      // 第二幕：先黑场睡过去，再淡到营门外（换场藏在全黑的那一段里）
-      ctx.blackout('你听杰特的话选择休息。过了一段时间……', {
-        after: () => ctx.go('outside')
-      });
+      ctx.endCutscene();
+      ctx.quest('q-communion', '还有些时间：可以自由探索，或者出去参加圣餐礼。');
+      ctx.toast('还有些时间：可以自由探索，或者出去参加圣餐礼。', 'info', 4600);
     }
   });
 }

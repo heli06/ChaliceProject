@@ -1,7 +1,6 @@
 /** 主场景视图：底图切换、光点渲染、边缘切换按钮 */
 import { sceneOf } from '../data/scenes.js';
 import { itemOf, iconOf } from '../data/items.js';
-import { clueView, clueIcon } from '../data/clues.js';
 
 let bg, hotspotsEl, sceneEl, edgeL, edgeR, held, heldIcon, heldName, ctx;
 let curScene = null;
@@ -84,7 +83,7 @@ function renderEdges(state, scene) {
     if (!cfg || (cfg.when && !cfg.when(state))) { btn.hidden = true; return; }
     btn.hidden = false;
     btn.dataset.side = side;
-    btn.querySelector('span').textContent = cfg.label;
+    btn.querySelector('span').textContent = typeof cfg.label === 'function' ? cfg.label(state) : cfg.label;
     btn.onclick = () => cfg.onClick(ctx);
   };
   bind(edgeL, scene.edge && scene.edge.left, 'left');
@@ -92,18 +91,12 @@ function renderEdges(state, scene) {
 }
 
 function renderHeld(state) {
-  if (!state.selected) { held.hidden = true; return; }
+  // 只有道具会被"拿在手里"；线索只读
+  if (!state.selected || !state.items.includes(state.selected)) { held.hidden = true; return; }
+  const it = itemOf(state.selected);
   held.hidden = false;
-  // 选中的可能是道具，也可能是能放进槽位的线索
-  if (state.items.includes(state.selected)) {
-    const it = itemOf(state.selected);
-    heldIcon.innerHTML = iconOf(it.icon);
-    heldName.textContent = it.name;
-  } else {
-    const clue = clueView(state.selected, state);
-    heldIcon.innerHTML = clueIcon(clue.icon);
-    heldName.textContent = clue.name;
-  }
+  heldIcon.innerHTML = iconOf(it.icon);
+  heldName.textContent = it.name;
 }
 
 /** 观察四周：让所有未触发光点爆闪 */

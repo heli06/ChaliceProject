@@ -1,6 +1,6 @@
 /** 底部抽屉：道具 / 线索网格 + 两槽位工作台 */
-import { itemOf, iconOf, itemName } from '../data/items.js';
-import { clueOf, clueView, clueIcon } from '../data/clues.js';
+import { itemOf, itemDesc, iconOf, itemName } from '../data/items.js';
+import { clueView, clueIcon } from '../data/clues.js';
 
 let refs, ctx;
 
@@ -25,6 +25,10 @@ export function initPanel(r, context) {
       }
       const sel = ctx.state.selected;
       if (!sel) { ctx.hint('先在左边点一件东西，再点槽位放进去。', 'warn'); return; }
+      if (!ctx.state.items.includes(sel)) {
+        ctx.hint('线索不能放进工作台，只有道具能参与组合。', 'warn');
+        return;
+      }
       ctx.dispatch({ type: 'SET_SLOT', index: i, id: sel });
       ctx.play('lock-rod', { volume: 0.5 });
     });
@@ -37,7 +41,9 @@ export function initPanel(r, context) {
     const clueBtn = e.target.closest('[data-clue]');
     if (clueBtn) { ctx.openClue(clueBtn.dataset.clue); return; }
     const useBtn = e.target.closest('[data-use]');
-    if (useBtn) ctx.openAlchemy();
+    if (useBtn) ctx.useItem(useBtn.dataset.use);
+    const tableBtn = e.target.closest('[data-table]');
+    if (tableBtn) ctx.openTable();
   });
 
   refs.btnClear.addEventListener('click', () => {
@@ -87,7 +93,8 @@ export function renderPanel(state) {
       if (unread) card.classList.add('is-unread');
     }
     card.innerHTML = `${tab === 'items' ? iconOf(meta.icon) : clueIcon(meta.icon)}<span class="card__name">${label}</span>`;
-    card.title = String(meta.desc || label).replace(/<[^>]+>/g, ' ');
+    const cardDesc = tab === 'items' ? itemDesc(id, state) : meta.desc;
+    card.title = String(cardDesc || label).replace(/<[^>]+>/g, ' ');
 
     // 右上角常驻角标：道具是"翻阅"，线索是"查看"。卡片本体只负责"选中"，两种操作互不干扰
     const canOpen = tab === 'items' ? !!meta.doc : !meta.slang;
@@ -114,12 +121,14 @@ export function renderPanel(state) {
     }
 
     card.addEventListener('click', () => {
-      if (meta.slang && !meta.solved) {
-        // 没解开的黑话：点开先猜，猜对了才写进对照表
-        ctx.openSlangQuiz(meta.word);
+      if (tab === 'clues') {
+        // 线索只读：点开就是查看，不参与选中 / 槽位 / 场景交互
+        if (meta.slang && !meta.solved) ctx.openSlangQuiz(meta.word);
+        else ctx.openClue(id);
+        ctx.play('ui-hover', { volume: 0.5 });
         return;
       }
-      // 道具与线索都能选中；选中后点槽位即可放进工作台
+      // 只有道具能选中、放进工作台或拿去点场景
       ctx.dispatch({ type: 'SELECT', id });
       ctx.play('ui-hover', { volume: 0.5 });
     });
@@ -134,18 +143,12 @@ export function renderPanel(state) {
   if (selId && selIsItem) {
     const meta = itemOf(selId);
     const readBtn = meta.doc ? `<button class="item-info__read" data-doc="${meta.doc}">翻阅</button>` : '';
+    const tableBtn = meta.table ? '<button class="item-info__read" data-table="1">查看</button>' : '';
     const useBtn = meta.use ? `<button class="item-info__read" data-use="${meta.use}">使用</button>` : '';
     refs.info.hidden = false;
     refs.info.innerHTML = `
-      <b>${itemName(selId, state)}${readBtn}${useBtn}</b>
-      <p>${meta.desc || '（没有更多记录）'}</p>
-    `;
-  } else if (selId) {
-    const meta = clueView(selId, state);
-    refs.info.hidden = false;
-    refs.info.innerHTML = `
-      <b>${meta.name}<button class="item-info__read" data-clue="${selId}">翻阅</button></b>
-      <p>${meta.desc || '（尚未写下更多内容）'}</p>
+      <b>${itemName(selId, state)}${readBtn}${tableBtn}${useBtn}</b>
+      <p>${itemDesc(selId, state) || '（没有更多记录）'}</p>
     `;
   } else {
     refs.info.hidden = true;
@@ -160,11 +163,10 @@ export function renderPanel(state) {
       slot.innerHTML = `<span>槽位 ${i === 0 ? 'A' : 'B'}</span>`;
       return;
     }
-    const isItem = state.items.includes(id);
-    const meta = isItem ? itemOf(id) : clueOf(id);
+    const meta = itemOf(id);
     slot.className = 'slot is-filled';
-    slot.innerHTML = `${isItem ? iconOf(meta.icon) : clueIcon(meta.icon)}`;
-    slot.title = isItem ? itemName(id, state) : meta.name;
+    slot.innerHTML = iconOf(meta.icon);
+    slot.title = itemName(id, state);
   });
 
   // ---- 按钮与提示 ----
@@ -187,16 +189,13 @@ export function renderPanel(state) {
     if (filled === 2) {
       refs.hint.textContent = '两样东西都放好了，试试能不能凑到一起。';
     } else if (selId) {
-      const selName = selIsItem ? itemName(selId, state) : clueView(selId, state).name;
-      refs.hint.textContent = selIsItem
-        ? `已选中「${selName}」。可放入槽位，或关闭面板对场景使用。`
-        : `已选中线索「${selName}」。点槽位放进工作台，或点右上角角标查看。`;
+      refs.hint.textContent = `已选中「${itemName(selId, state)}」。可放入槽位，或关闭面板对场景使用。`;
     } else if (hasUnreadDoc) {
       refs.hint.textContent = '右上角带书签的道具可以翻阅；点选道具也能查看说明。';
     } else if (unreadClues) {
-      refs.hint.textContent = `还有 ${unreadClues} 条线索没看过（左上角亮着小点）。黑话点开是三选一。`;
+      refs.hint.textContent = `还有 ${unreadClues} 条线索没看过（左上角亮着小点）。线索只读，不能放进工作台。`;
     } else {
-      refs.hint.textContent = '点选物品或线索即可放入槽位；右上角角标负责翻阅 / 查看。';
+      refs.hint.textContent = '点选道具放入槽位；线索点开阅读，不参与组合。';
     }
     refs.hint.dataset.kind = '';
   }

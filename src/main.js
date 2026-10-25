@@ -9,7 +9,7 @@ import { applyDevJump } from './core/devJump.js';
 import * as audio from './core/audio.js';
 import { initScene, renderScene, flashHotspots } from './ui/sceneView.js';
 import { initPanel, renderPanel } from './ui/panel.js';
-import { initModal, openDoc, openShot, openClue, openInspect, openSlangQuiz, openLock, openAlchemy, openMuster, closeModal, isModalOpen } from './ui/modal.js';
+import { initModal, openDoc, openShot, openClue, openInspect, openSlangQuiz, openLock, openAlchemy, openTable, closeModal, isModalOpen } from './ui/modal.js';
 import { initAstrolabe, openAstrolabe } from './ui/astrolabe.js';
 import { initToast, toast } from './ui/toast.js';
 import { initPrologue } from './ui/prologue.js';
@@ -19,7 +19,7 @@ import {
   showPortrait, hidePortrait, isParleyActive
 } from './ui/parley.js';
 import { clueView } from './data/clues.js';
-import { SLANG_COPY } from './data/slang.js';
+import { SLANG_ORDER, SLANG_COPY, slangSolvedList } from './data/slang.js';
 import { docOf } from './data/docs.js';
 import { PROLOGUE_LINES } from './data/prologue.js';
 
@@ -117,17 +117,46 @@ const ctx = {
   openInspect: (config) => openInspect(config),
   openLock: (config) => openLock(config),
   openAlchemy: (config) => openAlchemy(config),
-  openMuster: (config) => openMuster(config),
+  openTable: () => openTable(),
   openAstrolabe: (config) => openAstrolabe(config),
 
-  /** 把一件东西直接放进工作台的空槽位（线索详情里的「放入工作台」） */
-  toSlot(id) {
-    const s = store.get();
-    const index = s.slots[0] ? (s.slots[1] ? 0 : 1) : 0;
-    store.dispatch({ type: 'SET_SLOT', index, id });
-    store.dispatch({ type: 'UI_PANEL', open: true });
-    audio.play('lock-rod', { volume: 0.5 });
-    toast(`已放进工作台槽位 ${index === 0 ? 'A' : 'B'}。`, 'info', 2600);
+  /** 道具上的「使用」：炼金台开炉 / 星盘重玩 */
+  useItem(kind) {
+    if (kind === 'alchemy') { openAlchemy(); return; }
+    if (kind === 'astrolabe') {
+      if (!store.get().flags.timeRead) {
+        toast('现在还用不上。', 'warn', 2400);
+        audio.play('denied', { volume: 0.5 });
+        return;
+      }
+      openAstrolabe({ replay: true });
+    }
+  },
+
+  /** 二选一确认（离开营帐前检查未探索内容） */
+  confirm(text, { title = '离开营帐？', yes = '出去', no = '再等等', onYes } = {}) {
+    audio.play('doc-open', { volume: 0.45 });
+    refs.modalPanel.dataset.kind = 'confirm';
+    refs.modalPanel.innerHTML = `
+      <div class="sheet" data-single="true">
+        <button class="sheet__close" aria-label="关闭">×</button>
+        <h2 class="sheet__title">${title}</h2>
+        <div class="sheet__rule"></div>
+        <div class="sheet__body">
+          <p class="confirm__text">${text}</p>
+          <div class="confirm__actions">
+            <button class="btn" type="button" data-act="no">${no}</button>
+            <button class="btn btn--primary" type="button" data-act="yes">${yes}</button>
+          </div>
+        </div>
+      </div>`;
+    refs.modalPanel.querySelector('.sheet__close').addEventListener('click', () => closeModal());
+    refs.modalPanel.querySelector('[data-act="no"]').addEventListener('click', () => closeModal());
+    refs.modalPanel.querySelector('[data-act="yes"]').addEventListener('click', () => {
+      closeModal({ silent: true });
+      onYes?.();
+    });
+    refs.modal.dataset.open = 'true';
   },
 
   quest(id, text) {
@@ -214,6 +243,7 @@ const ctx = {
   badEnd({ text, title, onReturn } = {}) {
     hideParley();
     hidePortrait(true);
+    this.stopWind();              // 黑场里不该还有风声
     refs.badendLine.textContent = text || '';
     refs.badendTitle.textContent = title || '';
     badEndReturn = onReturn || null;
@@ -349,11 +379,11 @@ const RECIPES = [
     done: 'q-parts',
     msg: '两个零件咔嗒一声咬合，拼成了一台星盘。'
   },
-  /* 阶段四：密信二 + 黑话对照表 → 求援信（线索也能放进槽位） */
+  /* 阶段四：密信二 + 黑话对照表 → 求援信（对照表现在是道具） */
   {
     a: 'cipher-2', b: 'slang-table',
     clues: ['rescue-letter'],
-    msg: '照着黑话对照表逐词换过去，这封信露出了真面目。'
+    msg: '照着黑话对照表逐词换过去，这封信露出了真面目。你的线索多了一封求援信。'
   },
   /* 阶段五：缺的那只"能加热的容器"就是陶碗 */
   {
@@ -380,6 +410,14 @@ const RECIPES = [
   }
 ];
 function tryRecipe(a, b) {
+  // 对照表不完整时不能硬译：先提示，不消耗任何东西
+  const tablePair = (a === 'cipher-2' && b === 'slang-table')
+    || (a === 'slang-table' && b === 'cipher-2');
+  if (tablePair && slangSolvedList(store.get()).length < SLANG_ORDER.length) {
+    toast('当前的黑话对照表还不完整……', 'warn', 3800);
+    audio.play('denied', { volume: 0.6 });
+    return true;
+  }
   const hit = RECIPES.find(r => (r.a === a && r.b === b) || (r.a === b && r.b === a));
   if (!hit) return false;
   (hit.consume || []).forEach(id => ctx.removeItem(id));
@@ -629,9 +667,9 @@ if (jumped) {
   const mode = String(params.get('dev') || '').toLowerCase();
   const tips = {
     lock: '跳关：外帐已点灯，保险箱还锁着。点右边那口箱子直接进去。',
-    gate: '跳关：验金已过，站在外帐门口。点右侧「走出营帐」开始清点（10 题 + 时间线）。',
-    tent: '跳关：清点已过，站在外帐门口。点右侧「走出营帐」补演第一幕（杰特进帐）。',
-    outside: '跳关：清点与星盘都已完成，落在营门外。过场会自动演到圣餐礼。',
+    gate: '跳关：验金已过，站在外帐门口。点右侧「走出营帐」直接进第一幕。',
+    tent: '跳关：站在外帐门口。点右侧「走出营帐」补演第一幕（杰特进帐）。',
+    outside: '跳关：星盘已完成，落在营门外。过场会自动演到圣餐礼。',
     ending: '跳关：圣餐礼已开始，直接看尾声。'
   };
   toast(tips[mode] || '跳关：前置都已完成，只剩验金币。道具栏里备好了完整的炼金套装，点「使用」开炉。', 'info', 6400);

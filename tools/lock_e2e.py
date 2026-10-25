@@ -143,6 +143,13 @@ def main():
         for it in ("cipher-1", "cipher-2", "gold-coin"):
             assert it in saved.get("items", []), f"{it} 没进背包"
 
+        # 开过的箱子还能再玩；重开不重复发东西
+        page.click('.hotspot[data-id="safe"]')
+        page.wait_for_selector(".lock", timeout=3000)
+        assert page.locator(".lock").count() == 1, "开过的箱子不能重玩"
+        page.click(".sheet__close")
+        page.wait_for_timeout(300)
+
         print("[5] 小屏")
         pg2 = b.new_page(viewport={"width": 844, "height": 390})
         pg2.goto(f"{url}?dev=lock&reset=1", wait_until="load")

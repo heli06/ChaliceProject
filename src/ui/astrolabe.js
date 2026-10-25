@@ -17,6 +17,7 @@
 let ctx = null;
 let root = null;
 let solvedCb = null;
+let replayMode = false;
 let raf = 0;
 let timers = [];
 
@@ -558,9 +559,10 @@ export function initAstrolabe(context) {
   ctx = context;
 }
 
-export function openAstrolabe({ onSolved } = {}) {
+export function openAstrolabe({ onSolved, replay = false } = {}) {
   if (root) return;
   solvedCb = onSolved;
+  replayMode = replay;
   S = freshState();
 
   const stage = document.getElementById('stage');
@@ -579,7 +581,7 @@ export function openAstrolabe({ onSolved } = {}) {
     </div>
     <div class="astro__scope" data-mode="sight" aria-hidden="true">${scopeMarkup('sight')}</div>
     <p class="astro__kicker">外帐 · 夜课</p>
-    <button class="astro__skip" type="button" data-act="skip">跳过 ›</button>
+    <button class="astro__skip" type="button" data-act="skip">${replayMode ? '收起' : '跳过'} ›</button>
     <div class="astro__hud">
       <p class="astro__goal" id="astro-goal"></p>
       <p class="astro__readout" id="astro-readout" aria-live="polite" hidden></p>
@@ -608,10 +610,13 @@ function close({ solved = false } = {}) {
   el.classList.add('is-out');
   setTimeout(() => el.remove(), 480);
   if (solved) {
-    ctx.setFlag('timeRead');
-    ctx.done('q-time');
+    if (!replayMode) {
+      ctx.setFlag('timeRead');
+      ctx.done('q-time');
+    }
     solvedCb?.();
   }
+  replayMode = false;
 }
 
 /* ---------------- 渲染 ---------------- */
@@ -996,8 +1001,10 @@ function doRetry() {
 function finish(hour) {
   S.done = true;
   say('');
-  ctx.setFlag('timeRead');
-  ctx.done('q-time');
+  if (!replayMode) {
+    ctx.setFlag('timeRead');
+    ctx.done('q-time');
+  }
   const readout = root.querySelector('#astro-readout');
   readout.hidden = false;
   readout.innerHTML = `<span>高度角 ${fmtDMS(S.reading)}</span><b>${fmtHour(hour)}</b>`;

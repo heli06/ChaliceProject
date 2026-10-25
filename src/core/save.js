@@ -46,6 +46,15 @@ export function loadState() {
       state.read = (state.read || []).filter(id => id !== 'surrender');
     }
 
+    // 黑话对照表：线索 → 道具（旧档迁移）
+    if ((state.clues || []).includes('slang-table')) {
+      state.clues = state.clues.filter(id => id !== 'slang-table');
+      if (!state.items.includes('slang-table')) state.items = [...state.items, 'slang-table'];
+    }
+    // 线索不再能选中 / 进槽位：清掉旧档里不合法的状态
+    if (state.selected && !state.items.includes(state.selected)) state.selected = null;
+    state.slots = (state.slots || []).map(id => (id && state.items.includes(id) ? id : null));
+
     // 黑话改名：关键词、线索 id、解密记录三处一起换，顺带去重
     const renamed = (v) => {
       const key = String(v);

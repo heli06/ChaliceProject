@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 """
-阶段六 / 阶段七 / 尾声 端到端回归。自带静态服务器。
+阶段七 / 尾声 端到端回归。自带静态服务器。
 
 用法：
     python tools/ending_e2e.py             # 全部（约 90 秒）
-    python tools/ending_e2e.py -c muster   # 清点：答错停原题 → 10 题 → 时间线 → 第一幕开演
-    python tools/ending_e2e.py -c astro    # 第一幕 → 星盘 → 23:00 → 自动切第二幕
+    python tools/ending_e2e.py -c gate     # 验金 → 出口前置
+    python tools/ending_e2e.py -c astro    # 第一幕 → 星盘 → 03:00 → 自由探索 → 第二幕
+    python tools/ending_e2e.py -c badend   # 第三问投诚 → 坏结局 → 回到过去
     python tools/ending_e2e.py -c commune  # 营门外过场 → 自动起尾声
     python tools/ending_e2e.py -c end      # 尾声：白光 → 章末卡 → 重看 / 刷新续播
     python tools/ending_e2e.py --shots     # 顺带存图到 tools/_qc/
@@ -13,10 +14,7 @@
 观测点：
     #modal[data-open]                 面板开合
     .sheet__title                     当前面板
-    .muster__count                    第 N / 10 题
-    .quiz__opt / .quiz__tip           清点选项与提示
-    .order__card                      时间线卡片
-    .muster__done                     已答完（面板应收起）
+    .parley__choice                   对白选项
     .astro[data-step]                 星盘阶段：sight / align / rule / done
     #astro-readout                     读数（高度角 → 时辰）
     .epilogue[data-phase]             尾声阶段
@@ -36,23 +34,6 @@ os.makedirs(QC, exist_ok=True)
 shots_on = False
 ERRORS = []
 base_url = ""
-
-# 10 道选择题的正确答案下标（照 raw/story/解谜路径）
-RIGHT = [1, 1, 2, 0, 3, 1, 0, 2, 1, 1]
-
-# 事件时间线的正确顺序
-TIMELINE = [
-    "卡娅的村镇遭遇屠戮",
-    "杰特收养卡娅",
-    "布热涅克收了圣杯派的劣质金币",
-    "卡娅改进了炮架",
-    "布热涅克的炼金套装到货了",
-    "卡娅为杰特打造保险箱",
-    "车队撤离比尔森",
-    "苏多梅日战役打响",
-    "你穿越了",
-]
-
 
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, format, *args):
@@ -139,80 +120,6 @@ def run_gate(page):
     print("    验金通过，出口前置就位")
 
 
-def run_muster(page):
-    print("[1] 出口 → 清点（10 题 + 时间线）")
-    boot(page, "gate")
-    assert scene(page) == "outer", scene(page)
-    page.click("#edge-right")
-    page.wait_for_timeout(500)
-    assert page.locator(".sheet__title").inner_text() == "整理情报", "清点面板没打开"
-    shot(page, "01-muster")
-
-    # 第一题答错：只提示错误，停在原题
-    page.locator(".quiz__opt").nth(0).click()
-    page.wait_for_timeout(300)
-    assert "不对" in page.locator(".quiz__tip").inner_text(), "答错没提示"
-    assert "第 1 / 10 题" in page.locator(".muster__count").inner_text(), "答错不该换题"
-    assert not flag(page, "musterStep"), "答错不该推进"
-    shot(page, "02-muster-wrong")
-
-    # 10 题依次答对
-    for i, ans in enumerate(RIGHT):
-        page.locator(".quiz__opt").nth(ans).click()
-        page.wait_for_timeout(700)
-        if i == 0:
-            assert "第 2 / 10 题" in page.locator(".muster__count").inner_text(), "答对没进下一题"
-    page.wait_for_timeout(400)
-    assert page.locator(".order__list").is_visible(), "10 题答完没进排序题"
-    assert flag(page, "musterStep") == 10, "musterStep 没记住"
-    shot(page, "03-order")
-
-    texts = page.eval_on_selector_all(".order__card span", "els => els.map(e => e.textContent)")
-    assert sorted(texts) == sorted(TIMELINE), "排序题的卡片不对"
-
-    # 先故意排错：挑一对交换后不等于正确答案的
-    wrong_pair = None
-    for i, j in [(0, 1), (0, 2), (0, 8), (3, 7)]:
-        trial = texts[:]
-        trial[i], trial[j] = trial[j], trial[i]
-        if trial != TIMELINE:
-            wrong_pair = (i, j)
-            break
-    assert wrong_pair is not None, "找不到可用的错误排列"
-    i, j = wrong_pair
-    page.locator(".order__card").nth(i).click()
-    page.locator(".order__card").nth(j).click()
-    page.click(".muster__check")
-    page.wait_for_timeout(300)
-    assert "顺序不对" in page.locator(".order__foot .quiz__tip").inner_text(), "排错没提示"
-    assert not flag(page, "musterDone"), "排错不该完成"
-
-    # 逐位归位：把目标卡片换到第 i 位
-    for i in range(len(TIMELINE)):
-        texts = page.eval_on_selector_all(".order__card span", "els => els.map(e => e.textContent)")
-        if texts[i] == TIMELINE[i]:
-            continue
-        j = texts.index(TIMELINE[i])
-        page.locator(".order__card").nth(i).click()
-        page.locator(".order__card").nth(j).click()
-        page.wait_for_timeout(120)
-    shot(page, "04-order-done")
-    page.click(".muster__check")
-    page.wait_for_timeout(1600)
-    assert flag(page, "musterDone"), "排序对了没置 musterDone"
-    assert page.locator("#modal").get_attribute("data-open") == "false", "答完面板没收起"
-
-    # 第一幕：杰特掀帘进来（现在走 parley，不再是字幕）
-    page.wait_for_function(
-        "(() => { const t = document.querySelector('.parley__text');"
-        " return t && t.textContent.includes('帘子'); })()",
-        timeout=8000,
-    )
-    shot(page, "05-tent-briefing")
-    assert not flag(page, "timeRead"), "第一幕不该已经读完星盘"
-    print("    清点通过：10 题 + 时间线 → 第一幕开演")
-
-
 def run_astro(page):
     print("[2] 第一幕 → 星盘")
     boot(page, "tent")
@@ -263,10 +170,15 @@ def run_astro(page):
     page.wait_for_timeout(700)
     assert page.locator(".parley__text").is_visible(), "收起星盘后没接上杰特的对白"
     assert "夜课" in page.locator(".parley__text").inner_text(), page.locator(".parley__text").inner_text()
-    # 杰特交代完圣餐礼就出帐，场景自动切到营门外（第二幕）
-    for _ in range(10):
-        page.mouse.click(800, 430)
-        page.wait_for_timeout(300)
+    # 杰特离开后停在外帐自由探索：点右出口出去
+    # 本状态已验金、两封信都在，不会弹「未探索」确认
+    for _ in range(16):
+        if page.locator(".parley").is_hidden():
+            break
+        page.mouse.click(800, 200)
+        page.wait_for_timeout(240)
+    assert page.locator(".parley").is_hidden(), "「夜课」那段没播完"
+    page.click("#edge-right")
     page.wait_for_function("document.querySelector('#scene').dataset.scene === 'outside'", timeout=30000)
     shot(page, "07-outside")
     print("    星盘通过：读数 03:00（夜课）→ 第二幕")
@@ -393,7 +305,6 @@ def run_badend(page):
 
 CASES = {
     "gate": run_gate,
-    "muster": run_muster,
     "astro": run_astro,
     "badend": run_badend,
     "commune": run_commune,

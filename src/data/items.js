@@ -2,6 +2,7 @@
  * 道具定义
  * icon 全部为内联 SVG（24×24，stroke=currentColor），零图片资源。
  */
+import { SLANG_ORDER, slangSolvedList } from './slang.js';
 
 const svg = (inner) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
@@ -14,6 +15,7 @@ export const ICONS = {
   tablet: svg('<rect x="7" y="3" width="10" height="18" rx="1.6"/><path d="M9.4 7.2h5.2M9.4 10.6h5.2M9.4 14h3.4" opacity=".55"/><path d="M4 8.5 2.6 7M4 15.5 2.4 17M20 8.5 21.4 7M20 15.5l1.6 1.5"/>'),
   parts: svg('<circle cx="12" cy="12" r="3.2"/><path d="M12 3.6v2.2M12 18.2v2.2M20.4 12h-2.2M5.8 12H3.6M18 6l-1.6 1.6M7.6 16.4 6 18M18 18l-1.6-1.6M7.6 7.6 6 6"/>'),
   note: svg('<path d="M6 4h9l3 3v13H6Z"/><path d="M14.5 4v3.5H18"/><path d="M8.5 11h7M8.5 14h7M8.5 17h4"/>'),
+  word: svg('<path d="M4 6.5h7v11H4z"/><path d="M13 6.5h7v11h-7z"/><path d="M6.2 10h2.6M6.2 13h2.6M15.2 10h2.6M15.2 13h2.6"/>'),
   astrolabe: svg('<circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.6"/><path d="M12 3.6v16.8M3.6 12h16.8"/><path d="M6.4 6.4 17.6 17.6M17.6 6.4 6.4 17.6" opacity=".45"/>'),
   kit: svg('<path d="M9 4h6v3H9z"/><path d="M6 7h12l1 13H5L6 7Z"/><path d="M9.5 12h5"/><path d="M12 12v5.5"/>'),
   touchstone: svg('<path d="M3.5 16.5 5 9l7-2 6 2.5 2 7Z"/><path d="M9 12.5l7-1.6" stroke-width="2" opacity=".8"/>'),
@@ -36,9 +38,19 @@ export const ITEMS = {
   /* 保险箱里的两封信：纸面平淡，得靠蜡烛或黑话对照表才读得出第二层 */
   'cipher-1': { name: '密信一', desc: '写给韦尔登男爵的信，通篇在谈羊毛、葡萄酒和雨季。信纸边缘有些焦痕，还有些奇怪味道。', icon: 'note', doc: 'cipher-1' },
   'cipher-2': { name: '密信二', desc: '保险箱里翻出来的信，通篇是营里的黑话。', icon: 'note', doc: 'cipher-2' },
+  /* 黑话对照表：从前是线索，现在当道具用——它能和密信二拼在一起 */
+  'slang-table': {
+    name: '黑话对照表',
+    desc: (state) => {
+      const done = slangSolvedList(state).length;
+      return `${done} / ${SLANG_ORDER.length} 条已对上。点「查看」翻整张表。`;
+    },
+    icon: 'word',
+    table: true
+  },
   'part-1':    { name: '奇怪的零件一', desc: '带刻度的黄铜环，边缘有几处卡口。', icon: 'parts' },
   'part-2':    { name: '奇怪的零件二', desc: '带指针的黄铜盘，似乎能和什么卡在一起。', icon: 'astrolabe' },
-  astrolabe:   { name: '星盘', desc: '两件零件拼合而成。背面的照准仪还能转动。', icon: 'astrolabe' },
+  astrolabe:   { name: '星盘', desc: '两件零件拼合而成。背面的照准仪还能转动。', icon: 'astrolabe', use: 'astrolabe' },
   'alchemy-kit': { name: '完整的炼金套装', desc: '陶碗、石杵、火盆与收集瓶，像模像样。照着那叠手稿能配出东西来。', icon: 'kit', use: 'alchemy' },
   touchstone:  { name: '试金石', desc: '黑色的细密石条，用来验金。', icon: 'touchstone' },
   'touchstone-marked': { name: '带划痕的试金石', desc: '石面上一道暗金色的条痕，颜色有点发灰。', icon: 'touchstone' },
@@ -53,6 +65,12 @@ export const ITEMS = {
 
 export const itemOf = (id) => ITEMS[id] || { name: id, desc: '', icon: 'parts' };
 export const iconOf = (key) => ICONS[key] || ICONS.parts;
+
+/** 道具说明也允许随存档变化（黑话对照表的进度） */
+export function itemDesc(id, state) {
+  const meta = itemOf(id);
+  return typeof meta.desc === 'function' ? meta.desc(state) : (meta.desc || '');
+}
 
 /**
  * 显示名：留给以后需要随剧情改口的道具。

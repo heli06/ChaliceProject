@@ -1294,86 +1294,7 @@
 }
 .quiz__open:hover { color: #f6e8d2; background: #8c2a1e; }
 
-/* ---------- 出营前的清点（阶段六） ---------- */
-/* 三题 + 依据在小屏上会顶出纸边：正文自己滚，纸页不跟着长 */
-.modal__panel[data-kind="muster"] .sheet__body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.muster__intro {
-  margin: 0 0 1.6em;
-  padding-bottom: 1.1em;
-  border-bottom: 1px dashed rgba(80, 58, 30, .28);
-  font-size: 1cqw;
-  line-height: 1.85;
-  color: #574327;
-}
-.muster__count { letter-spacing: .2em; }
-.muster__hint {
-  margin: 1.4em 0 0;
-  font-size: .88cqw;
-  letter-spacing: .04em;
-  color: #7a6238;
-  opacity: .85;
-}
 .quiz__tip.is-right { color: #3d5226; }
-
-/* ---------- 时间线排序（阶段六 · 最后一题） ---------- */
-.order__list {
-  display: flex;
-  flex-direction: column;
-  gap: .3cqh;
-  margin: 1em 0 0;
-  padding: 0 .3cqw 0 0;
-  list-style: none;
-}
-.order__card {
-  display: flex;
-  align-items: center;
-  gap: .8cqw;
-  padding: .35cqh 1cqw;
-  font-size: max(.94cqw, 13px);
-  line-height: 1.45;
-  color: #4a3620;
-  background: rgba(255, 250, 235, .42);
-  border: 1px solid rgba(80, 58, 30, .32);
-  cursor: pointer;
-  transition: color var(--dur-fast), border-color var(--dur-fast), background var(--dur-fast), transform var(--dur-fast);
-}
-.order__card b {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: max(1.7cqw, 20px);
-  height: max(1.7cqw, 20px);
-  font-size: .8cqw;
-  font-weight: 600;
-  color: #6b5231;
-  border: 1px solid rgba(80, 58, 30, .4);
-  border-radius: 2px;
-}
-.order__card:hover { border-color: rgba(140, 42, 30, .55); background: rgba(255, 250, 235, .8); }
-.order__card.is-picked {
-  color: #8c2a1e;
-  border-color: rgba(140, 42, 30, .8);
-  background: rgba(140, 42, 30, .1);
-  transform: translateX(.35cqw);
-}
-.order__card.is-picked b { color: #8c2a1e; border-color: rgba(140, 42, 30, .7); }
-.order__list.is-shake { animation: quiz-shake .32s var(--ease-out); }
-.order__foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1.4cqw;
-  margin-top: 1.2em;
-  padding-bottom: .4cqh;
-}
-.order__foot .btn { min-width: 12cqw; padding: .7cqh 1.6cqw; }
-.order__foot .quiz__tip { margin: 0; }
-
 
 /* 关键词飞入线索栏的弧线提示（阶段 3 会接真正的飞行轨迹） */
 .kw-fly {
@@ -1386,3 +1307,18 @@
   text-shadow: 0 0 12px rgba(196, 68, 47, .8);
   transition: left .55s var(--ease-in-out), top .55s var(--ease-in-out), opacity .55s, transform .55s;
 }
+
+/* ---------- 离开营帐前的确认 ---------- */
+.confirm__text {
+  margin: 0;
+  font-size: 1.04cqw;
+  line-height: 2;
+  color: #4a3418;
+}
+.confirm__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1.2em;
+  margin-top: 2.4em;
+}
+.confirm__actions .btn { min-width: 8cqw; }
