@@ -358,7 +358,7 @@
 /* ---------- 炼金（完整的炼金套装） ---------- */
 /* 台面比阅读用的纸页窄一截，器物才不至于缩在中间一小片 */
 .sheet[data-kind="alchemy"] {
-  width: min(64cqw, 50cqw);
+  width: min(60cqw, 47cqw);
   margin: 0 auto;
 }
 .alchemy {
@@ -376,15 +376,15 @@
 .alchemy__skip {
   position: absolute;
   right: 0;
-  top: -.7cqh;
-  padding: .25cqh .7cqw;
+  top: -.9cqh;
+  padding: .38cqh .9cqw;
   font: inherit;
-  font-size: max(.76cqw, 11px);
-  letter-spacing: .12em;
-  color: #8a7351;
-  border: 1px solid rgba(150, 126, 88, .42);
+  font-size: max(.84cqw, 12px);
+  letter-spacing: .14em;
+  color: #6b5535;
+  border: 1px solid rgba(150, 126, 88, .55);
   border-radius: 2px;
-  background: rgba(255, 252, 244, .55);
+  background: rgba(255, 252, 244, .7);
   cursor: pointer;
   transition: color .2s, border-color .2s, background .2s;
 }
@@ -418,15 +418,27 @@
   color: rgba(70, 52, 28, .72);
 }
 
-/* 台面：所有器物浮在这一层上，软管与白雾按 z 序叠放 */
+/* 台面：一块嵌在纸页里的木工台，器物真的"放在上面" */
 .alchemy__stage {
   position: relative;
   flex: 1;
-  min-height: 34cqh;
+  min-height: 37cqh;
+  margin-top: .4cqh;
+  padding: 2cqh 1.6cqw 1.2cqh;
   overflow: hidden;
+  border-radius: .45cqw;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
+  background:
+    radial-gradient(120% 90% at 50% -12%, rgba(255, 220, 165, .28), rgba(0, 0, 0, 0) 56%),
+    repeating-linear-gradient(92deg,
+      #5b3f28 0 2px, #4a3220 2px 5px, #553a24 5px 9px, #452e1c 9px 13px),
+    #4a3220;
+  box-shadow:
+    inset 0 .55cqh 1.8cqh rgba(0, 0, 0, .55),
+    inset 0 0 0 2px rgba(0, 0, 0, .42),
+    0 .35cqh .9cqh rgba(0, 0, 0, .26);
 }
 /* 台面：器物底下的一层暖影，让东西看着是放在桌上而不是浮着 */
 .alchemy__stage::after {
@@ -454,20 +466,20 @@
 .hose__outer {
   fill: none;
   stroke: #6d5a44;
-  stroke-width: 7;
+  stroke-width: 9.5;
   stroke-linecap: round;
 }
 .hose__inner {
   fill: none;
   stroke: #a8916f;
-  stroke-width: 4;
+  stroke-width: 5.4;
   stroke-linecap: round;
   opacity: .9;
 }
 .hose__drop {
   fill: #a8d6bd;
   opacity: 0;
-  filter: drop-shadow(0 0 4px rgba(150, 220, 190, .95));
+  filter: drop-shadow(0 0 6px rgba(150, 220, 190, .95));
   transition: opacity .16s;
 }
 .hose__drop[data-on="1"] { opacity: 1; }
@@ -475,19 +487,58 @@
 /* ---- 台面三列 ---- */
 .alchemy__bench {
   position: absolute;
-  inset: 0;
+  inset: 2cqh 1.6cqw 1.2cqh;
   z-index: 2;
   display: grid;
-  grid-template-columns: 1fr 1.15fr 1fr;
-  gap: 1cqw;
+  grid-template-columns: .92fr 1.2fr 1fr;
+  gap: .8cqw;
 }
 .alchemy__col {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 1cqh 0 1.4cqh;
+  padding: .6cqh 0 .8cqh;
 }
 .alchemy__col--mats { justify-content: center; gap: 1.4cqh; }
+
+/* 钉在台角的配方卡：和手稿一致，只写比例，不写步骤 */
+.alchemy__recipe {
+  position: absolute;
+  left: 2.2%;
+  top: 4%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: .15cqh;
+  padding: .7cqh 1cqw;
+  transform: rotate(-2.4deg);
+  background: linear-gradient(160deg, #f2e6c8, #dcc8a0 72%, #cbb185);
+  box-shadow: 0 .25cqh .5cqh rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(120, 96, 60, .25);
+  pointer-events: none;
+  font-size: .8cqw;
+  line-height: 1.55;
+  letter-spacing: .06em;
+  color: #4a3318;
+}
+.alchemy__recipe b {
+  font-weight: 400;
+  font-size: .66cqw;
+  letter-spacing: .14em;
+  color: #8a6a3a;
+}
+/* 大头针 */
+.alchemy__recipe::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -.32cqh;
+  width: .5cqw;
+  height: .5cqw;
+  margin-left: -.25cqw;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe9a8, #a8823c 70%);
+  box-shadow: 0 .1cqh .2cqh rgba(0, 0, 0, .5);
+}
 .alchemy__col--center {
   /* 碗与火盆都沉到台面底部，上方整片留给白雾 */
   justify-content: flex-end;
@@ -523,7 +574,7 @@
 }
 .alchemy__jar svg {
   grid-row: 1 / 3;
-  width: 4.2cqw;
+  width: 4.6cqw;
   height: auto;
   display: block;
   transform-origin: 72% 24%;
@@ -535,11 +586,13 @@
   font-size: .82cqw;
   font-weight: 400;
   letter-spacing: .08em;
-  color: #3b2a16;
+  color: #f0e0bc;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .65);
 }
 .alchemy__jar-count {
   font-size: .72cqw;
-  color: #6b5231;
+  color: #cdb488;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .65);
 }
 .alchemy__jar[data-picked="1"] svg { transform: translateY(-.5cqh) rotate(-4deg); }
 .alchemy__jar[data-picked="1"] .alchemy__jar-name { color: #8c2a1e; }
@@ -576,7 +629,7 @@
 }
 .alchemy__bowl {
   position: relative;
-  width: 8.4cqw;
+  width: 9cqw;
   padding: 0;
   border: none;
   background: none;
@@ -595,7 +648,7 @@
 .alchemy__bowl[data-empty="1"] svg { filter: drop-shadow(0 .5cqh .45cqh rgba(0, 0, 0, .26)) saturate(.7); }
 .alchemy__bowl[data-picked="1"] { transform: translateY(-.8cqh); }
 .alchemy__bowl[data-on-fire="1"] {
-  transform: translateY(2.4cqh) scale(.94);
+  transform: translateY(4cqh) scale(.94);
   cursor: default;
 }
 .alchemy__bowl.is-hot svg {
@@ -624,6 +677,34 @@
   border-radius: 1px;
   transform: rotate(var(--r, 0deg)) scale(calc(1 - var(--grind, 0) * .42));
   transition: transform .2s var(--ease-out);
+}
+/* 反应区：碗口发琥珀光；超温发红。温度状态由 paintHeat 写到 data-heat */
+.alchemy__bowl::after {
+  content: "";
+  position: absolute;
+  left: 15%;
+  right: 15%;
+  top: 20%;
+  height: 17%;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  filter: blur(.15cqh);
+  transition: opacity .3s var(--ease-out);
+  background: radial-gradient(ellipse at 50% 50%, rgba(255, 186, 92, .8), rgba(255, 150, 60, 0) 72%);
+}
+.alchemy__bowl[data-heat="good"]::after { opacity: 1; }
+.alchemy__bowl[data-heat="over"]::after {
+  opacity: 1;
+  background: radial-gradient(ellipse at 50% 50%, rgba(214, 70, 44, .85), rgba(180, 40, 30, 0) 72%);
+}
+
+/* 拖拽时高亮该放的地方：拖料罐亮碗，拖碗亮火盆 */
+.alchemy__stage[data-drag="jar"] .alchemy__bowl svg {
+  filter: drop-shadow(0 .5cqh .45cqh rgba(0, 0, 0, .26)) drop-shadow(0 0 1.4cqw rgba(240, 178, 74, .75));
+}
+.alchemy__stage[data-drag="bowl"] .alchemy__fire svg {
+  filter: drop-shadow(0 0 1.6cqw rgba(240, 178, 74, .7));
 }
 
 /* ---- 石杵 ---- */
@@ -681,7 +762,7 @@
   right: calc(100% - .2cqw);
   bottom: 2.2cqh;
   z-index: 1;
-  width: max(7.2cqw, 64px);
+  width: max(7.6cqw, 68px);
   padding: 0;
   border: none;
   background: none;
@@ -717,7 +798,8 @@
   transform: translateX(-50%);
   font-size: .76cqw;
   letter-spacing: .12em;
-  color: #8c2a1e;
+  color: #f0a05c;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .7);
   white-space: nowrap;
   opacity: 0;
   pointer-events: none;
@@ -730,7 +812,7 @@
 .alchemy__fire {
   --fan: 0;
   position: relative;
-  width: 8.6cqw;
+  width: 9.2cqw;
   padding: 0;
   border: none;
   background: none;
@@ -767,87 +849,114 @@
   50% { transform: scale(calc(.7 + var(--fan) * .58)) translateY(-1px); }
 }
 
-/* ---- 温度计与持温进度 ---- */
+/* ---- 温度盘：黄铜表 + 持温条 ---- */
 .alchemy__gauges {
   display: flex;
-  align-items: flex-end;
-  gap: .9cqw;
-  height: 8.8cqh;
+  flex-direction: column;
+  align-items: center;
+  gap: .7cqh;
 }
 .alchemy__thermo {
   --heat: 14;
   position: relative;
-  width: 1.5cqw;
-  height: 8.2cqh;
-  border: 1px solid rgba(120, 140, 132, .65);
-  border-radius: 99px;
-  background: linear-gradient(rgba(255, 255, 255, .5), rgba(206, 222, 214, .3));
-  box-shadow: inset -1px 0 2px rgba(60, 80, 72, .18);
+  width: 5.8cqw;
+  height: 5.8cqw;
+  border-radius: 50%;
+  background: conic-gradient(from 225deg,
+    #6f5024 0 102.6deg,
+    #f0b24a 102.6deg 243deg,
+    #c2402e 243deg 270deg,
+    rgba(0, 0, 0, 0) 270deg 360deg);
+  box-shadow:
+    0 .35cqh .7cqh rgba(0, 0, 0, .4),
+    inset 0 0 0 1px rgba(30, 20, 10, .55);
 }
+/* 表盘面：盖住中央，只留一圈色带 */
+.alchemy__thermo-bulb {
+  position: absolute;
+  inset: 15%;
+  z-index: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #d9c08a, #a5823f 55%, #6b4a1a);
+  border: 1px solid rgba(60, 42, 20, .55);
+  box-shadow:
+    inset 0 .2cqh .4cqh rgba(255, 255, 255, .22),
+    inset 0 -.3cqh .6cqh rgba(0, 0, 0, .35);
+}
+/* 外圈刻度 */
 .alchemy__thermo-good {
   position: absolute;
-  left: -2px;
-  right: -2px;
-  bottom: 38%;
-  height: 52%;
-  background: rgba(240, 178, 74, .38);
-  border-top: 1px dashed rgba(176, 102, 28, .85);
-  border-bottom: 1px dashed rgba(176, 102, 28, .55);
+  inset: 0;
+  z-index: 3;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 225deg,
+    rgba(40, 26, 10, .6) 0 .7deg, rgba(0, 0, 0, 0) .7deg 9deg);
+  -webkit-mask: radial-gradient(circle, rgba(0, 0, 0, 0) 86%, #000 87% 96%, rgba(0, 0, 0, 0) 97%);
+  mask: radial-gradient(circle, rgba(0, 0, 0, 0) 86%, #000 87% 96%, rgba(0, 0, 0, 0) 97%);
+  opacity: .85;
 }
-/* 玻璃管右侧的刻度 */
+/* 指针 */
+.alchemy__thermo-mercury {
+  position: absolute;
+  left: 50%;
+  bottom: 50%;
+  z-index: 2;
+  width: .14cqw;
+  height: 41%;
+  margin-left: -.07cqw;
+  border-radius: 99px;
+  background: linear-gradient(#2f1d0d, #7a3a1c);
+  transform-origin: 50% 100%;
+  transform: rotate(calc(-135deg + var(--heat) * 2.7deg));
+  transition: transform .1s linear;
+  box-shadow: 0 0 .4cqw rgba(0, 0, 0, .4);
+}
+/* 表心的黄铜轴 */
 .alchemy__thermo::after {
   content: "";
   position: absolute;
-  right: -5px;
-  top: 8%;
-  bottom: 8%;
-  width: 4px;
-  background: repeating-linear-gradient(
-    to top,
-    rgba(78, 100, 90, .55) 0 1px,
-    transparent 1px 9%
-  );
-}
-.alchemy__thermo-mercury {
-  position: absolute;
-  left: 2px;
-  right: 2px;
-  bottom: 2px;
-  height: max(2px, calc(var(--heat) * .082cqh - 3px));
-  border-radius: 99px;
-  background: linear-gradient(#b8342a, #e8803c);
-  box-shadow: 0 0 .6cqw rgba(220, 90, 50, .5);
-  transition: height 90ms linear;
-}
-.alchemy__thermo-bulb {
-  position: absolute;
   left: 50%;
-  bottom: -0.7cqh;
-  width: 1.5cqw;
-  height: 1.5cqw;
-  transform: translateX(-50%);
+  top: 50%;
+  z-index: 4;
+  width: .9cqw;
+  height: .9cqw;
+  margin: -.45cqw 0 0 -.45cqw;
   border-radius: 50%;
-  background: radial-gradient(circle at 40% 35%, #e8803c, #a82f24);
-  border: 1px solid rgba(120, 60, 40, .5);
+  background: radial-gradient(circle at 38% 32%, #f0dcb0, #8a6528 72%);
+  border: 1px solid rgba(40, 26, 10, .6);
 }
 .alchemy__hold {
   --hold: 0;
   position: relative;
-  width: .62cqw;
-  height: 8.2cqh;
-  border: 1px solid rgba(120, 96, 60, .45);
+  width: 5.6cqw;
+  height: .62cqh;
+  border: 1px solid rgba(120, 96, 60, .5);
   border-radius: 99px;
-  background: rgba(80, 58, 30, .08);
+  background: rgba(16, 10, 6, .45);
   overflow: hidden;
+}
+/* 持温条的小标签：贴在条子下面，别让人不知道它在量什么 */
+.alchemy__hold::after {
+  content: "持温";
+  position: absolute;
+  left: 50%;
+  top: 115%;
+  transform: translateX(-50%);
+  font-size: .56cqw;
+  letter-spacing: .22em;
+  color: #cdb488;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .6);
 }
 .alchemy__hold i {
   position: absolute;
   left: 0;
-  right: 0;
+  top: 0;
   bottom: 0;
-  height: calc(var(--hold) * 1%);
-  background: linear-gradient(#c8a35a, #8c2a1e);
-  transition: height 120ms linear;
+  width: calc(var(--hold) * 1%);
+  border-radius: 99px;
+  background: linear-gradient(90deg, #c8a35a, #f0b24a);
+  transition: width 120ms linear;
 }
 
 /* ---- 收集瓶：磨口、玻璃身、三格刻度、液面 ---- */
@@ -857,7 +966,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 5.4cqw;
+  width: 6cqw;
   cursor: default;
 }
 .alchemy__bottle-mouth {
@@ -873,8 +982,8 @@
 }
 .alchemy__bottle-body {
   position: relative;
-  width: 4.2cqw;
-  height: 8.4cqh;
+  width: 4.7cqw;
+  height: 9.2cqh;
   border: 1px solid rgba(140, 168, 158, .8);
   border-radius: 44% 44% 48% 48% / 16% 16% 56% 56%;
   background:
@@ -905,7 +1014,8 @@
   font-size: .72cqw;
   font-weight: 400;
   letter-spacing: .14em;
-  color: #6b5231;
+  color: #d8c39c;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .65);
 }
 /* 瓶肩上的铜钩：罩子平时挂这儿 */
 .alchemy__hook {
@@ -947,7 +1057,7 @@
   left: 0;
   top: 0;
   z-index: 4;
-  width: 7cqw;
+  width: 7.6cqw;
   padding: 0;
   border: none;
   background: none;
@@ -995,8 +1105,8 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 3.6cqw;
-  height: 3.6cqw;
+  width: 4.4cqw;
+  height: 4.4cqw;
   padding: 0;
   font: inherit;
   color: transparent;
@@ -1020,6 +1130,27 @@
   0%, 100% { transform: translateX(0) rotate(0); }
   25% { transform: translateX(-.3cqw) rotate(-1.4deg); }
   75% { transform: translateX(.3cqw) rotate(1.4deg); }
+}
+
+/* 矮屏（横向手机）：台面按高度收，器物按比例缩小，别顶到纸页外 */
+@media (max-height: 640px) {
+  /* 矮屏：纸页撑满可用高度，把高度都让给台面 */
+  .sheet[data-kind="alchemy"] { width: 66cqw; height: 84cqh; }
+  .alchemy__stage { min-height: 30cqh; padding: 1.4cqh 1.2cqw 1cqh; }
+  .alchemy__bench { inset: 1.4cqh 1.2cqw 1cqh; }
+  .alchemy__recipe { display: none; }   /* 目标文案已经写了比例，小屏不占台面 */
+  .alchemy__jar svg { width: 4.2cqw; }
+  .alchemy__bowl { width: 7.4cqw; }
+  .alchemy__fire { width: 7.6cqw; }
+  .alchemy__bellows { width: max(6.2cqw, 52px); }
+  .alchemy__bellows-hint { font-size: max(.68cqw, 10px); }
+  .alchemy__bottle { width: 5cqw; }
+  .alchemy__bottle-body { width: 4cqw; height: 7.4cqh; }
+  .alchemy__bottle-name { font-size: max(.7cqw, 10px); }
+  .alchemy__hood { width: 6.2cqw; }
+  .alchemy__thermo { width: 5.2cqw; height: 5.2cqw; }
+  .alchemy__hold { width: 4.8cqw; height: .8cqh; }
+  .alchemy__hold::after { font-size: max(.56cqw, 9px); }
 }
 
 

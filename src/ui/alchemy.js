@@ -88,7 +88,7 @@ const BLOW_UP = 0.0058;        // 捏下时风量逼近 1 的速度
 const BLOW_DOWN = 0.0034;      // 松手后风量回落的速度
 
 const GOALS = {
-  1: '手稿只写了"硝石与绿矾"。份量得自己试：把料倒进陶碗，再用石杵捣细。',
+  1: '手稿说：硝石三份、绿矾一份。倒进陶碗，再用石杵捣细。',
   2: '碗架到火盆上，按住皮风箱鼓风：先把火吹亮，再把温度顶进黄橙色区间。',
   3: '白烟起来了。拖起收集罩，罩住飘出来的白雾。'
 };
@@ -113,7 +113,7 @@ function shell() {
           <svg class="alchemy__hose" aria-hidden="true">
             <path class="hose__outer"></path>
             <path class="hose__inner"></path>
-            <circle class="hose__drop" r="4.2"></circle>
+            <circle class="hose__drop" r="6"></circle>
           </svg>
 
           <div class="alchemy__bench">
@@ -172,6 +172,11 @@ function shell() {
                 <b class="alchemy__bottle-name">收集瓶</b>
               </div>
             </div>
+          </div>
+
+          <div class="alchemy__recipe" aria-hidden="true">
+            <b>手稿 · 第九页</b>
+            <span>硝石三份 · 绿矾一份</span>
           </div>
 
           <canvas class="alchemy__fx" aria-hidden="true"></canvas>
@@ -403,6 +408,11 @@ function paintDots(u) {
 function paintHeat(u) {
   u.el.thermo.style.setProperty('--heat', u.heat.toFixed(1));
   u.el.hold.style.setProperty('--hold', Math.min(100, (u.holdMs / HOLD_TARGET) * 100).toFixed(1));
+  // 碗口跟着温度变色：进反应区发琥珀光，超温发红
+  const hot = u.onFire && u.lit;
+  const good = hot && !u.cooling && u.heat >= HEAT_GOOD[0] && u.heat <= HEAT_GOOD[1];
+  const state = u.cooling ? 'over' : good ? 'good' : hot ? 'low' : '';
+  if (u.el.bowl.dataset.heat !== state) u.el.bowl.dataset.heat = state;
 }
 
 /** 皮囊的挤压程度、火焰强度都跟着当前风量走 */
@@ -478,6 +488,7 @@ function toSteam(u) {
   u.lit = false;
   u.heat = 60;
   u.el.bowl.dataset.onFire = '0';
+  delete u.el.bowl.dataset.heat;
   u.el.bowl.classList.remove('is-hot');
   u.el.fire.classList.remove('is-lit');
   paintBlow(u);
@@ -488,7 +499,7 @@ function toSteam(u) {
 }
 
 function spawnMist(u) {
-  if (u.step !== 3 || u.mists.length >= 3) return;
+  if (u.step !== 3 || u.mists.length >= 4) return;
   const el = document.createElement('button');
   el.type = 'button';
   el.className = 'alchemy__puff';
@@ -512,7 +523,7 @@ function spawnMist(u) {
 function startMist(u) {
   clearInterval(mistTimer);
   spawnMist(u);
-  mistTimer = setInterval(() => spawnMist(u), 620);
+  mistTimer = setInterval(() => spawnMist(u), 500);
 }
 
 function updateMists(u, dt) {
@@ -618,27 +629,29 @@ function loop(u, ts) {
   // 余烬被吹亮才算点着火
   if (u.onFire && !u.lit && u.blow > BLOW_LIGHT) lightFire(u);
 
-  if (u.step === 2 && u.onFire && u.lit && !u.cooling) {
-    // 风送热、盆散热：温度越高散得越快，捏太狠就会冲过头
-    u.heat += (u.blow * 0.055 - (0.016 + u.heat * 0.00022)) * dt;
-    u.heat = Math.max(0, Math.min(100, u.heat));
+  if (u.step === 2) {
+    if (u.onFire && u.lit && !u.cooling) {
+      // 风送热、盆散热：温度越高散得越快，捏太狠就会冲过头
+      u.heat += (u.blow * 0.055 - (0.016 + u.heat * 0.00022)) * dt;
+      u.heat = Math.max(0, Math.min(100, u.heat));
 
-    if (u.heat >= HEAT_OVER) {
-      u.cooling = true;
-      u.holdMs *= 0.8;
-      u.heat = 55;
-      u.el.bowl.classList.remove('is-hot');
-      ctx.play('steam', { volume: 0.55, channel: CH });
-      say(u, '糟了，温度太高，冒出了刺鼻的毒烟！进度退了一截。');
-      clearTimeout(coolTimer);
-      coolTimer = setTimeout(() => { u.cooling = false; }, 1100);
-    } else if (u.heat >= HEAT_GOOD[0] && u.heat <= HEAT_GOOD[1]) {
-      u.holdMs = Math.min(HOLD_TARGET, u.holdMs + dt);
-      u.lowWarned = false;
-      if (u.holdMs >= HOLD_TARGET) toSteam(u);
-    } else if (u.heat < HEAT_GOOD[0] && !u.lowWarned) {
-      u.lowWarned = true;
-      say(u, '反应慢下来了。再捏两下风箱。');
+      if (u.heat >= HEAT_OVER) {
+        u.cooling = true;
+        u.holdMs *= 0.8;
+        u.heat = 55;
+        u.el.bowl.classList.remove('is-hot');
+        ctx.play('steam', { volume: 0.55, channel: CH });
+        say(u, '糟了，温度太高，冒出了刺鼻的毒烟！进度退了一截。');
+        clearTimeout(coolTimer);
+        coolTimer = setTimeout(() => { u.cooling = false; }, 1100);
+      } else if (u.heat >= HEAT_GOOD[0] && u.heat <= HEAT_GOOD[1]) {
+        u.holdMs = Math.min(HOLD_TARGET, u.holdMs + dt);
+        u.lowWarned = false;
+        if (u.holdMs >= HOLD_TARGET) toSteam(u);
+      } else if (u.heat < HEAT_GOOD[0] && !u.lowWarned) {
+        u.lowWarned = true;
+        say(u, '反应慢下来了。再捏两下风箱。');
+      }
     }
     paintHeat(u);
   }
@@ -876,6 +889,7 @@ function bindLive(u) {
     if (!d) return;
     if (e && e.pointerId !== d.pid) return;
     u.drag = null;
+    delete u.el.stage.dataset.drag;
     d.el.classList.remove('is-dragging');
 
     if (!d.moved) {
@@ -1031,6 +1045,8 @@ function bindLive(u) {
 
 function startDrag(u, e, kind, el) {
   u.tween = null;               // 抓住就打断回弹
+  // 拖起来时高亮该放的地方（CSS 只认 jar / bowl 两种）
+  u.el.stage.dataset.drag = kind;
   u.drag = {
     kind,
     el,

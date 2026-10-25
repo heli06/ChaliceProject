@@ -187,3 +187,14 @@ python tools/alchemy_e2e.py --shots      # 顺带存图到 tools/_qc/alchemy-*.p
 | `HOOD_SNAP` | 顶部 | 罩口吸附半径 |
 | `FLOW_MS` | 顶部 | 一滴液体走完软管的时间 |
 | `--fan` / `--squeeze` | `modal.css` | 火焰高度 / 风箱压扁程度 |
+
+## 10. 工作台改版（木台 + 铜盘表）
+
+- **木台**：`.alchemy__stage` 自己就是一块深色木纹台面（顶光 + 内阴影），`.alchemy__bench` 用 `inset` 让出舞台的 padding。改其中一边的 padding 必须同步改另一边，否则器物会压到台沿或露到纸页上。
+- **铜盘表**：`.alchemy__thermo` 是一个圆盘，`conic-gradient(from 225deg, …)` 画分区（0–38 暗、38–90 黄、92–100 红），指针 `rotate(calc(-135deg + var(--heat) * 2.7deg))`；表心黄铜轴用 `::after`。`--heat` 仍然写在 `.alchemy__thermo` 上，回归脚本照旧读它。
+- **持温条**：从原来的竖条改成温度盘下方的横条，`--hold` 驱动 `width`；下面有「持温」小字。
+- **碗口的温度反馈**：`paintHeat()` 往 `.alchemy__bowl` 写 `data-heat = low | good | over`，CSS 在碗口叠一层琥珀/红色辉光；超温时 `u.cooling` 为真，能撑满 1.1s 再退回。
+- **拖拽高亮**：`startDrag()` 写 `stage.dataset.drag = 'jar' | 'bowl' | 'hood'`，松手时删掉；CSS 只对 jar / bowl 两种做高亮（碗 / 火盆）。
+- **配方卡**：台角 `.alchemy__recipe` 只写「硝石三份 · 绿矾一份」，和手稿原文一致。原来的 goal 文案「手稿只写了硝石与绿矾，份量得自己试」与手稿矛盾，已改成「手稿说：硝石三份、绿矾一份」。
+- **雾与软管**：白雾画在 canvas 上（`alchemyFx.js`，半径 37×grow、透明度 0.5），软管加粗到 9.5 / 5.4，液滴半径 6；雾的命中盒仍是 `.alchemy__puff` 的透明按钮（4.4cqw），和视觉半径不完全一致，点雾兜底的判定略宽。
+- **矮屏**：`@media (max-height: 640px)` 把纸页撑到 84cqh，并把器物按 cqw 缩小。**坑**：cqw 跟宽度、cqh 跟高度走，844×390 这种比例下碗 + 火盆按桌面尺寸会顶出舞台，必须单独缩；改尺寸后要用 `844×390` 复验。

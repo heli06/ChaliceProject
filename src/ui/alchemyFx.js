@@ -56,9 +56,9 @@ export function createFx(canvas) {
     const fade = m.trapped ? Math.max(0, 1 - m.trapped / 520) : Math.max(0, 1 - m.age / m.life);
     if (fade <= 0.02) return;
 
-    const grow = m.trapped ? 0.95 : 0.86 + (m.age / m.life) * 0.6;
-    const r = 24 * grow;
-    const a = Math.min(1, fade * 1.2) * 0.34;
+    const grow = m.trapped ? 0.98 : 0.88 + (m.age / m.life) * 0.62;
+    const r = 37 * grow;
+    const a = Math.min(1, fade * 1.2) * 0.5;
     const pull = m.trapped ? 0.42 : 1;
 
     // 九团大小不一的软块散开叠在一起：边缘碎、中心实，才像雾而不像气泡
