@@ -27,10 +27,11 @@ function syncAudio() {
 
 function hide(cb) {
   if (!root) { cb?.(); return; }
+  // 先启动下面的闪回/游戏，再让标题淡出；避免标题淡完露出内帐
   root.classList.remove('is-on');
+  cb?.();
   setTimeout(() => {
     root.hidden = true;
-    cb?.();
   }, 680);
 }
 

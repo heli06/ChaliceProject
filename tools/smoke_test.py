@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 QC = os.path.join(ROOT, "tools", "_qc")
 os.makedirs(QC, exist_ok=True)
 BASE = os.environ.get("CHALICE_URL", "http://localhost:5199/")
-URL = BASE + "?reset=1"
+URL = BASE + "?reset=1&skipflash=1"
 
 errors = []
 

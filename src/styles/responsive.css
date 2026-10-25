@@ -8,8 +8,10 @@
 .btn,
 .tab,
 .menu__row,
-.prologue__lines p,
 .scene__edge { font-size: max(1cqw, 12px); }
+
+/* 独白页单独放大；只作用于 .prologue__lines p，不影响全局按钮/页签 */
+.prologue__lines p { font-size: clamp(21px, 2.7svh, 36px); }
 
 .panel__close { font-size: max(.95cqw, 12px); }
 .menu__row b { font-size: max(.92cqw, 11px); }

@@ -272,6 +272,135 @@ def brass_ring(dur=1.7):
     return fade(normalize(x, 0.55), 0.002, 0.9)
 
 
+def _distant_voice(t, f, amp, seed):
+    """远处的喊声：只做共振峰气团，不成词。"""
+    rng = np.random.default_rng(seed)
+    noise = rng.standard_normal(len(t))
+    band = lowpass_fast(highpass_fast(noise, f * 0.7), f * 2.3)
+    env = np.minimum(1.0, t / 0.25) * np.exp(-np.maximum(0, t - 0.45) * 1.4)
+    return band * env * amp
+
+
+def flash_crowd(dur=6.0):
+    """远处人群的喊声：低频噪声 + 几个没有词的共振峰"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    rng = np.random.default_rng(1201)
+    base = lowpass_fast(rng.standard_normal(n), 380) * 0.35
+    x = base
+    for f, amp, seed in ((210, .2, 3), (290, .16, 7), (390, .1, 11)):
+        x += _distant_voice(t, f, amp, seed)
+    x *= .55 + .25 * np.sin(2 * np.pi * .09 * t)
+    return fade(normalize(x, .55), .4, .6)
+
+
+def flash_mud(dur=1.4):
+    """脸砸进泥里的闷响 + 泥浆挤出来的黏声"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    rng = np.random.default_rng(1301)
+    thud = np.sin(2 * np.pi * 72 * t) * np.exp(-t * 18) * .8
+    squelch = lowpass_fast(highpass_fast(rng.standard_normal(n), 180), 900)
+    squelch *= np.minimum(1, t / .03) * np.exp(-t * 3.8) * .55
+    return fade(normalize(thud + squelch, .8), .003, .2)
+
+
+def flash_rain(dur=8.0):
+    """雨：一层持续的高频噪声，带缓慢的阵雨起伏；循环用"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    rng = np.random.default_rng(1401)
+    noise = rng.standard_normal(n)
+    rain = lowpass_fast(highpass_fast(noise, 1200), 6200)
+    rain *= .55 + .12 * np.sin(2 * np.pi * .13 * t) + .08 * np.sin(2 * np.pi * .31 * t + 1.3)
+    return fade(normalize(rain, .5), .1, .2)
+
+
+def flash_breath(dur=3.0):
+    """她自己的呼吸：两三次很近的气流"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    rng = np.random.default_rng(1501)
+    noise = lowpass_fast(highpass_fast(rng.standard_normal(n), 380), 2200)
+    env = np.zeros(n)
+    for t0, amp in ((.15, .55), (1.2, .42), (2.25, .5)):
+        i = int(t0 * SR)
+        m = min(int(.55 * SR), n - i)
+        if m > 0:
+            env[i:i + m] += np.sin(np.linspace(0, np.pi, m)) ** 2 * amp
+    return fade(normalize(noise * env, .42), .05, .25)
+
+
+def flash_wood(dur=4.0):
+    """木头受力的吱呀：低频摩擦 + 随机微调；循环用"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    rng = np.random.default_rng(1601)
+    wobble = .5 + .5 * np.sin(2 * np.pi * .55 * t + .7)
+    creak = np.sin(2 * np.pi * (82 + 18 * wobble) * t) * .45
+    creak += np.sin(2 * np.pi * (124 + 24 * wobble) * t) * .18
+    grit = lowpass_fast(highpass_fast(rng.standard_normal(n), 260), 1300) * .22
+    x = (creak + grit) * (.55 + .25 * np.sin(2 * np.pi * .23 * t))
+    return fade(normalize(x, .5), .2, .3)
+
+
+def flash_crack(dur=.5):
+    """木头在 66% 时炸裂：短、干、低频多"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    rng = np.random.default_rng(1701)
+    snap = highpass_fast(rng.standard_normal(n), 1400) * np.exp(-t * 45) * .8
+    body = lowpass_fast(rng.standard_normal(n), 500) * np.exp(-t * 16) * .5
+    low = np.sin(2 * np.pi * 58 * t) * np.exp(-t * 20) * .6
+    return fade(normalize(snap + body + low, .85), .002, .08)
+
+
+def flash_armor(dur=1.2):
+    """铁甲摩擦 + 一声沉沉的碰撞"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    rng = np.random.default_rng(1801)
+    scrape = highpass_fast(rng.standard_normal(n), 1800) * np.exp(-t * 4.5) * .3
+    clank = _metal_partials(t, [(1550, .5), (2380, .3), (3600, .16)], 4.2) * .3
+    thump = np.sin(2 * np.pi * 88 * t) * np.exp(-np.maximum(0, t - .08) * 18) * .35
+    return fade(normalize(scrape + clank + thump, .7), .004, .25)
+
+
+def flash_hammer(dur=.5):
+    """锤子落地的闷响：60Hz 冲击，不要清脆"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    rng = np.random.default_rng(1901)
+    low = np.sin(2 * np.pi * 62 * t) * np.exp(-t * 14) * .9
+    body = lowpass_fast(rng.standard_normal(n), 320) * np.exp(-t * 22) * .45
+    return fade(normalize(low + body, .9), .002, .12)
+
+
+def flash_tinnitus(dur=6.0):
+    """5.8kHz 耳鸣：只留一根很细的高频，音量交给播放层"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    tone = np.sin(2 * np.pi * 5800 * t) * .5
+    tone += np.sin(2 * np.pi * 5812 * t) * .2
+    env = np.minimum(1, t / .35) * np.minimum(1, (dur - t) / 1.8)
+    return fade(normalize(tone * env, .25), .02, .4)
+
+
+def flash_heart(dur=2.8):
+    """三下 60Hz 心跳，一下比一下轻"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    x = np.zeros(n)
+    for t0, amp in ((.0, .9), (.9, .7), (1.8, .55)):
+        i = int(t0 * SR)
+        m = min(int(.55 * SR), n - i)
+        if m > 0:
+            tt = np.linspace(0, .55, m)
+            beat = np.sin(2 * np.pi * 60 * tt) * np.exp(-tt * 6.5) * amp
+            x[i:i + m] += beat
+    return fade(normalize(x, .75), .01, .2)
+
+
 def write_wav(path, x):
     pcm = np.clip(x, -1, 1)
     pcm = (pcm * 32767).astype("<i2")
@@ -307,6 +436,17 @@ def main(only=None):
         "blade-stab": blade_stab(),
         # 残夜一梦：手机闹钟
         "alarm": alarm(),
+        # 开场闪回：雨 / 人群 / 泥 / 呼吸 / 木头 / 炸裂 / 铁甲 / 锤子 / 耳鸣 / 心跳
+        "flash-crowd": flash_crowd(),
+        "flash-mud": flash_mud(),
+        "flash-rain": flash_rain(),
+        "flash-breath": flash_breath(),
+        "flash-wood": flash_wood(),
+        "flash-crack": flash_crack(),
+        "flash-armor": flash_armor(),
+        "flash-hammer": flash_hammer(),
+        "flash-tinnitus": flash_tinnitus(),
+        "flash-heart": flash_heart(),
     }
     for name, data in jobs.items():
         if only and name not in only:

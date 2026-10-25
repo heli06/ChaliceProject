@@ -2,7 +2,7 @@
 import { sceneOf } from '../data/scenes.js';
 import { itemOf, itemName, iconOf } from '../data/items.js';
 
-let bg, hotspotsEl, sceneEl, edgeL, edgeR, held, heldIcon, heldName, ctx;
+let bg, hotspotsEl, sceneEl, edgeL, edgeR, held, heldIcon, heldName, woundEl, ctx;
 let curScene = null;
 
 export function initScene(refs, context) {
@@ -14,6 +14,7 @@ export function initScene(refs, context) {
   held = refs.held;
   heldIcon = refs.heldIcon;
   heldName = refs.heldName;
+  woundEl = refs.wound;
   ctx = context;
 }
 
@@ -39,6 +40,10 @@ export function renderScene(state) {
   // 场景标记 + 灯光状态
   sceneEl.dataset.scene = state.scene;
   sceneEl.classList.toggle('is-lit', !!scene.lit(state));
+  // 内帐醒来后的伤口红边：喝药汤（soupDrunk）后淡出
+  if (woundEl) {
+    woundEl.classList.toggle('is-on', state.scene === 'inner' && !state.flags.soupDrunk);
+  }
   ctx.audioLoop(state);
 
   renderHotspots(state, scene);

@@ -578,7 +578,7 @@ body.is-cutscene .toast-wrap { display: none !important; }
 }
 .prologue__lines p {
   margin: 0;
-  font-size: 1.35cqw;
+  font-size: clamp(21px, 2.7svh, 36px);
   line-height: 2.1;
   letter-spacing: .18em;
   color: #cfc2a6;

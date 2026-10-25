@@ -15,6 +15,7 @@ import { initToast, toast } from './ui/toast.js';
 import { initPrologue } from './ui/prologue.js';
 import { initEpilogue, playEpilogue } from './ui/epilogue.js';
 import { initTitle, showTitle } from './ui/title.js';
+import { initFlashback } from './ui/flashback.js';
 import { initArchive, openArchive, closeArchive, isArchiveOpen } from './ui/archive.js';
 import { ENDINGS } from './data/endings.js';
 import {
@@ -49,6 +50,10 @@ const refs = {
   badend: $('badend'), badendLines: $('badend-lines'), badendTitle: $('badend-title'),
   badendBack: $('badend-back'), badendGallery: $('badend-gallery'),
   prologue: $('prologue'), prologueLines: $('prologue-lines'), prologueSkip: $('prologue-skip'),
+  openingVeil: $('opening-veil'),
+  wound: $('wound'),
+  flashback: $('flashback'), flashStage: $('flash-stage'), flashLine: $('flash-line'),
+  flashHint: $('flash-hint'), flashSkip: $('flash-skip'),
   dock: $('dock'), btnLook: $('btn-look'),
   btnSfx: $('btn-sfx'), btnBgm: $('btn-bgm'), btnMenu: $('btn-menu'),
   menu: $('menu'), menuSfx: $('menu-sfx'), menuBgm: $('menu-bgm'),
@@ -866,15 +871,41 @@ syncAudioUI();
 renderAll(store.get());
 ctx.refreshMetaUI();
 
-/* ---------- 标题页 ---------- */
+/* ---------- 标题页 / 开场闪回 ---------- */
+const flashback = initFlashback({
+  root: $('flashback'),
+  stage: $('flash-stage'),
+  line: $('flash-line'),
+  hint: $('flash-hint'),
+  skip: $('flash-skip')
+});
+
+const hideOpeningVeil = (instant = false) => {
+  const veil = refs.openingVeil;
+  if (!veil) return;
+  veil.classList.add('is-off');
+  if (instant) veil.hidden = true;
+  else setTimeout(() => { veil.hidden = true; }, 720);
+};
+
+// 新游戏走标题 → 闪回 → 独白，期间用黑幕盖住内帐；读档/跳关直接揭开
+if (jumped || saved) hideOpeningVeil(true);
+
+const playPrologue = () => {
+  prologue.play(PROLOGUE_LINES, () => {
+    introOpen = false;
+    hideOpeningVeil();            // 独白退场后才揭开内帐
+    ctx.audioLoop(store.get());   // 内帐露出后再起 BGM
+    ctx.quest('q-wake', '身上没有一点力气……先想办法恢复吧');
+  });
+};
+
 const startGame = () => {
   titleOpen = false;
   introOpen = true;
-  prologue.play(PROLOGUE_LINES, () => {
-    introOpen = false;
-    ctx.audioLoop(store.get());   // 独白退场、内帐露出后再起 BGM
-    ctx.quest('q-wake', '身上没有一点力气……先想办法恢复吧');
-  });
+  // 回归/调试用：跳过 40 秒闪回，直接进新独白
+  if (params.get('skipflash') === '1') playPrologue();
+  else flashback.play(playPrologue);
 };
 
 const continueGame = () => {

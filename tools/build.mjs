@@ -19,7 +19,9 @@ const AUDIO_KEEP = [
   'fire-ignite', 'fire-loop', 'grind', 'grind-2', 'hum',
   'lock-open', 'lock-rod', 'page-turn', 'paper-crush', 'pick-up',
   'steam', 'ui-click', 'ui-hover', 'whiteout',
-  'wind', 'wind-2', 'wind-3'
+  'wind', 'wind-2', 'wind-3',
+  'flash-crowd', 'flash-mud', 'flash-rain', 'flash-breath', 'flash-wood',
+  'flash-crack', 'flash-armor', 'flash-hammer', 'flash-tinnitus', 'flash-heart'
 ];
 
 async function copyTree(src, dest) {

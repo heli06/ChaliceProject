@@ -1,0 +1,262 @@
+/* ---------- 开场闪回：纯黑、文字、按住推车、点锤子 ---------- */
+.flash {
+  --fx-u: min(1svh, 1.7778vw);
+  position: fixed;
+  inset: 0;
+  z-index: 290;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: #f2ede2;
+  background: #000;
+  opacity: 0;
+  transition: opacity .4s linear;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+  overscroll-behavior: none;
+  cursor: default;
+}
+.flash * {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.flash[hidden] { display: none; }
+.flash.is-on { opacity: 1; }
+.flash.is-black { background: #000; }
+
+.flash__stage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(4svh, env(safe-area-inset-top)) 4vw max(4svh, env(safe-area-inset-bottom));
+  transform: translateX(var(--shake, 0px));
+}
+
+.flash__line {
+  width: min(38em, 84vw);
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(21px, 3.35svh, 37px);
+  font-weight: 400;
+  line-height: 1.85;
+  letter-spacing: .04em;
+  text-align: center;
+  color: #f2ede2;
+  transition: opacity .5s linear, filter .5s linear;
+  animation: flash-jitter .22s steps(2) infinite;
+}
+.flash__line.is-out { opacity: 0; }
+
+.flash__line--mud { white-space: pre-line; }
+.flash__line.is-sinking {
+  transform: translateY(calc(4.44 * var(--fx-u)));
+  filter: blur(calc(.22 * var(--fx-u)));
+  opacity: .2;
+  transition: transform 1.2s ease-in, filter 1.2s ease-in, opacity 1.2s ease-in;
+}
+
+/* 第二幕：同一行贴底，按住才顶出 */
+.flash__line--push {
+  --travel: 50svh;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(38em, 84vw);
+  margin: 0;
+  pointer-events: none;   /* 只有 .flash__half 的文字可以按住 */
+  /* p=0 时中心落在屏幕底边（下半截被切），p=1 时升到屏幕正中 */
+  transform: translate(-50%, calc(-50% + (1 - var(--p, 0)) * var(--travel)));
+  filter: blur(calc((1 - var(--p, 0)) * .16em));
+  opacity: calc(.35 + var(--p, 0) * .65);
+  transition: none;
+  animation: none;
+}
+.flash__half {
+  display: block;
+  width: fit-content;
+  margin: 0 auto;
+  pointer-events: auto;
+  transition: transform .12s var(--ease-out), opacity .12s linear;
+}
+.flash__line--push.is-cracked .flash__half--l {
+  transform: translateX(calc(-.89 * var(--fx-u)));
+}
+.flash__line--push.is-cracked .flash__half--r {
+  transform: translateX(calc(.89 * var(--fx-u)));
+}
+
+/* 第三幕：红底的盾 / 你见过这面盾 */
+.flash__line--shield,
+.flash__line--seen,
+.flash__line--hammer,
+.flash__line--black {
+  opacity: 0;
+}
+.flash__line--shield.is-in,
+.flash__line--seen.is-in,
+.flash__line--hammer.is-in,
+.flash__line--black.is-in {
+  opacity: 1;
+}
+.flash__line--shield {
+  font-size: clamp(19px, 2.75svh, 30px);
+  line-height: 1.95;
+  transition: opacity 1.8s linear;
+}
+.flash__red { color: #a3231b; }
+.flash__line--seen {
+  font-size: clamp(15px, 2.15svh, 23px);
+  color: rgba(242, 237, 226, .6);
+  transition: opacity 1.2s linear;
+}
+
+/* 第四幕：锤子 */
+.flash__line--hammer {
+  font-size: clamp(28px, 4.15svh, 46px);
+  letter-spacing: .08em;
+  transition: opacity .7s linear;
+}
+.flash__word {
+  display: inline-block;
+  padding: 0 .1em .04em;
+  font: inherit;
+  font-size: 1.5em;
+  font-weight: 700;
+  color: #fff6dd;
+  background: none;
+  border: 0;
+  border-bottom: 1px dotted rgba(200, 163, 90, .85);
+  cursor: pointer;
+  filter: brightness(1.2);
+  text-shadow: 0 0 10px rgba(200, 163, 90, .5), 0 0 2px rgba(255, 240, 200, .7);
+  transform-origin: 50% 60%;
+}
+.flash__word:hover { color: #fffdf2; text-shadow: 0 0 14px rgba(200, 163, 90, .75); }
+.flash__word.is-breathing {
+  animation: flash-breathe 1.2s ease-in-out 2;
+}
+.flash__word.is-slam {
+  transform: translateY(calc(4.22 * var(--fx-u))) scale(1.35);
+  filter: brightness(.55);
+  transition: transform .09s cubic-bezier(.7, 0, .9, .4), filter .09s linear;
+}
+
+/* 第五幕：三行黑屏独白 */
+.flash__line--black {
+  font-size: clamp(23px, 3.35svh, 38px);
+  line-height: 2.1;
+  transition: opacity 1.2s linear;
+}
+
+/* 提示与跳过 */
+.flash__hint {
+  position: absolute;
+  left: 50%;
+  bottom: max(9svh, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(15px, 1.75svh, 20px);
+  letter-spacing: .2em;
+  color: rgba(169, 123, 50, .86);
+  white-space: nowrap;
+}
+.flash__skip {
+  position: absolute;
+  top: max(2.4svh, env(safe-area-inset-top));
+  right: max(2.4vw, env(safe-area-inset-right));
+  z-index: 3;
+  min-width: 64px;
+  min-height: 40px;
+  padding: .4svh .8em;
+  font-family: var(--font-serif);
+  font-size: clamp(11px, 1.1svh, 13px);
+  letter-spacing: .16em;
+  color: rgba(242, 237, 226, .46);
+  background: rgba(0, 0, 0, .18);
+  border: 1px solid rgba(242, 237, 226, .16);
+  cursor: pointer;
+}
+.flash__skip:hover { color: rgba(242, 237, 226, .8); border-color: rgba(242, 237, 226, .35); }
+
+@keyframes flash-jitter {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(calc(.055 * var(--fx-u)), calc(-.055 * var(--fx-u))); }
+  100% { transform: translate(0, 0); }
+}
+@keyframes flash-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+/* 开场黑幕：标题 / 闪回 / 独白期间盖住内帐 */
+.opening-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: #000;
+  opacity: 1;
+  pointer-events: none;
+  transition: opacity .7s linear;
+}
+.opening-veil.is-off { opacity: 0; }
+.opening-veil[hidden] { display: none; }
+
+@media (orientation: portrait) {
+  .flash__stage { padding: max(5svh, env(safe-area-inset-top)) 5vw max(5svh, env(safe-area-inset-bottom)); }
+  .flash__line { width: min(34em, 88vw); font-size: clamp(21px, 3.2svh, 35px); line-height: 1.8; }
+  .flash__line--shield { font-size: clamp(18px, 2.7svh, 28px); }
+  .flash__line--seen { font-size: clamp(15px, 2.1svh, 22px); }
+  .flash__line--hammer { font-size: clamp(28px, 4.0svh, 42px); }
+  .flash__line--black { font-size: clamp(23px, 3.2svh, 35px); }
+  .flash__hint { bottom: max(10svh, env(safe-area-inset-bottom)); }
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .flash__line { font-size: clamp(18px, 3.1svh, 28px); line-height: 1.65; }
+  .flash__line--shield { font-size: clamp(16px, 2.5svh, 24px); }
+  .flash__line--seen { font-size: clamp(14px, 2.0svh, 20px); }
+  .flash__line--hammer { font-size: clamp(23px, 3.7svh, 35px); }
+  .flash__line--black { font-size: clamp(21px, 3.1svh, 31px); }
+  .flash__hint { bottom: max(4svh, env(safe-area-inset-bottom)); }
+  .flash__skip { min-height: 36px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash__line,
+  .flash__word.is-breathing { animation: none; }
+  .flash__line.is-sinking { transition: opacity 1.2s linear; filter: none; }
+  .flash__line--push { filter: none; }
+}
+
+/* ---------- 内帐醒来后的伤口红边（整页） ---------- */
+.wound {
+  position: fixed;
+  inset: 0;
+  z-index: 2;             /* 在场景图和可交互光点（z:5）之下，只染边缘 */
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.6s linear;
+  background:
+    radial-gradient(ellipse at center,
+      rgba(0, 0, 0, 0) 26%,
+      rgba(92, 8, 4, .14) 50%,
+      rgba(96, 5, 3, .62) 100%);
+  box-shadow: inset 0 0 24vmin rgba(88, 4, 2, .76);
+}
+.wound.is-on {
+  opacity: 1;
+  animation: wound-pulse 2.4s ease-in-out infinite;
+}
+@keyframes wound-pulse {
+  0%, 100% { opacity: .82; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wound.is-on { animation: none; opacity: .88; }
+}

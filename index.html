@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="src/styles/archive.css">
 <link rel="stylesheet" href="src/styles/astrolabe.css">
 <link rel="stylesheet" href="src/styles/title.css">
+<link rel="stylesheet" href="src/styles/flashback.css">
 <link rel="stylesheet" href="src/styles/responsive.css">
 </head>
 <body>
@@ -149,6 +150,12 @@
   <div class="saved" id="saved">已存档</div>
 </div>
 
+<!-- 开场黑幕：从标题页到新独白结束，避免内帐先露一帧 -->
+<div class="opening-veil" id="opening-veil" aria-hidden="true"></div>
+
+<!-- 内帐伤口红边：喝药汤后由 sceneView 关掉 -->
+<div class="wound" id="wound" aria-hidden="true"></div>
+
 <!-- 标题起始页 -->
 <div class="title" id="title" hidden>
   <img class="title__bg" src="assets/bg/outer-tent.webp" alt=""
@@ -191,6 +198,15 @@
       <button class="btn" id="title-confirm-no" type="button">再想想</button>
       <button class="btn btn--primary" id="title-confirm-yes" type="button">重新开始</button>
     </div>
+  </div>
+</div>
+
+<!-- 开场闪回：纯黑 + 文字 + 音效 -->
+<div class="flash" id="flashback" hidden>
+  <button class="flash__skip" id="flash-skip" type="button">跳过 ›</button>
+  <div class="flash__stage" id="flash-stage">
+    <p class="flash__line" id="flash-line" aria-live="polite"></p>
+    <p class="flash__hint" id="flash-hint" hidden></p>
   </div>
 </div>
 

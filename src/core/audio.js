@@ -38,6 +38,17 @@ const SRC = {
   'blade-draw': 'blade-draw.mp3',
   'blade-stab': 'blade-stab.mp3',
   'alarm':      'alarm.mp3',
+  // 开场闪回（全部自制，见 CREDITS.md）
+  'flash-crowd': 'flash-crowd.mp3',
+  'flash-mud': 'flash-mud.mp3',
+  'flash-rain': 'flash-rain.mp3',
+  'flash-breath': 'flash-breath.mp3',
+  'flash-wood': 'flash-wood.mp3',
+  'flash-crack': 'flash-crack.mp3',
+  'flash-armor': 'flash-armor.mp3',
+  'flash-hammer': 'flash-hammer.mp3',
+  'flash-tinnitus': 'flash-tinnitus.mp3',
+  'flash-heart': 'flash-heart.mp3',
   'bgm-explore':'bgm-explore.mp3',
   // 试听候选：选定后把正式曲目改成 bgm-camp.mp3，候选可移除
   'bgm-cathedral': 'candidates/bgm-cathedral.mp3',
