@@ -88,6 +88,18 @@ function alchemyReady() {
   };
 }
 
+/** 外帐的保险箱还锁着：用来单独调拼豆那一块 */
+function lockReady() {
+  const s = alchemyReady();
+  return {
+    ...s,
+    selected: null,
+    flags: { ...s.flags, safeOpen: false },
+    ui: { ...s.ui, panelOpen: false },
+    quests: [{ id: 'q-safe', text: '把箱盖上那幅图拼出来。', done: false }]
+  };
+}
+
 /** 验金也做完了：只剩门口的清点。用于测阶段六 / 阶段七 */
 function gateReady() {
   const s = alchemyReady();
@@ -135,6 +147,7 @@ function endingReady() {
 /**
  * 读取 ?dev= 的值并返回要替换的 state；没有参数或值不认识时返回 null。
  *   alchemy / 1  → 只剩验金
+ *   lock         → 外帐，保险箱还锁着（单独调拼豆用）
  *   gate         → 验金已完成，站在外帐门口等清点
  *   tent         → 清点已过，点出口补演第一幕
  *   outside      → 星盘也读完了，落在营门外（过场自动演到尾声）
@@ -144,10 +157,11 @@ export function applyDevJump(raw) {
   const mode = String(raw || '').trim().toLowerCase();
   if (!mode) return null;
   if (mode === '1' || mode === 'alchemy') return alchemyReady();
+  if (mode === 'lock') return lockReady();
   if (mode === 'gate') return gateReady();
   if (mode === 'tent') return tentReady();
   if (mode === 'outside') return outsideReady();
   if (mode === 'ending') return endingReady();
-  console.warn(`[dev] 未知的跳关参数：${raw}（可用：alchemy / gate / tent / outside / ending）`);
+  console.warn(`[dev] 未知的跳关参数：${raw}（可用：alchemy / lock / gate / tent / outside / ending）`);
   return null;
 }

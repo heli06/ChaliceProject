@@ -25,7 +25,10 @@ body {
   position: relative;
   width: min(100vw, 177.78vh);
   height: min(56.25vw, 100vh);
+  /* hidden 仍然是个滚动容器：焦点跑到画面外时，浏览器会把舞台内部滚走。
+     clip 不产生滚动容器，舞台永远钉在 0，弹窗里的按钮也不会把整页顶上去 */
   overflow: hidden;
+  overflow: clip;
   background: #000;
   container-type: size;          /* 让 cqw / cqh 生效 */
   box-shadow: 0 0 12vh rgba(0, 0, 0, .9) inset;

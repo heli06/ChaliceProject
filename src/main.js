@@ -603,6 +603,7 @@ if (!isNewGame && store.get().scene === 'outside' && !store.get().flags.communio
 if (jumped) {
   const mode = String(params.get('dev') || '').toLowerCase();
   const tips = {
+    lock: '跳关：外帐已点灯，保险箱还锁着。点右边那口箱子直接进去。',
     gate: '跳关：验金已过，站在外帐门口。点右侧「走出营帐」开始清点（10 题 + 时间线）。',
     tent: '跳关：清点已过，站在外帐门口。点右侧「走出营帐」补演第一幕（杰特进帐）。',
     outside: '跳关：清点与星盘都已完成，落在营门外。过场会自动演到圣餐礼。',

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 合成第一章需要的几个"物理采样不好找"的音效（全部用 numpy 现场算，再交给 ffmpeg 转 mp3）。
-输出：assets/audio/{fire-ignite, whiteout, hum, wind, wind-2, wind-3}.mp3
+输出：assets/audio/{fire-ignite, whiteout, hum, wind, wind-2, wind-3, bead-set}.mp3
 用法：python tools/gen_sfx.py            # 全部重做
       python tools/gen_sfx.py wind wind-2 # 只重做指定的几个
 """
@@ -123,6 +123,24 @@ def hum(dur=3.2):
     return fade(normalize(x, 0.8), 0.05, 0.4)
 
 
+def bead_set(dur=0.11, f0=2360):
+    """一颗珠子落进木盘：极短的噪声头 + 两三个不正谐分音，靠播放速率分音高"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    rng = np.random.default_rng(311)
+
+    # 落座的那一下：宽带噪声，衰减极快
+    click = rng.standard_normal(n) * np.exp(-t * 150) * 0.5
+
+    # 珠子自身的"叮"：三个不成整数比的分音
+    tone = (np.sin(2 * np.pi * f0 * t) * 0.6
+            + np.sin(2 * np.pi * f0 * 1.51 * t) * 0.3
+            + np.sin(2 * np.pi * f0 * 2.34 * t) * 0.16) * np.exp(-t * 46)
+
+    x = click + tone
+    return fade(normalize(x, 0.55), 0.001, 0.02)
+
+
 def wind(dur=6.4, seed=23, body_cut=420, gust_period=0.17, gust2_period=0.43, leaf_period=0.37):
     """一阵风：低频气流打底，阵风包络忽强忽弱，高频带一点枯草沙沙。
 
@@ -229,6 +247,8 @@ def main(only=None):
         "brass-tick": brass_tick(),
         "brass-lock": brass_lock(),
         "brass-ring": brass_ring(),
+        # 拼豆落座：三色靠播放速率分音高
+        "bead-set": bead_set(),
     }
     for name, data in jobs.items():
         if only and name not in only:
