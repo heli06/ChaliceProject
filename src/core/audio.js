@@ -74,6 +74,14 @@ function el(name) {
   return cache.get(name);
 }
 
+/** 预热一个音频文件：只下载/解码，不播放，不占用 BGM / 循环槽 */
+export function preload(name) {
+  if (!SRC[name]) return;
+  const a = el(name);
+  a.preload = 'auto';
+  try { a.load(); } catch { /* 老浏览器忽略即可 */ }
+}
+
 /** 首次点击时调用，解锁移动端音频 */
 export function unlockAudio() {
   if (unlocked) return;

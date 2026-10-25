@@ -53,6 +53,8 @@ assets/
 tools/
   prepare_assets.py        素材管线：裁水印、统一规格、去白底、裁旗帜
   optimize_images.py       把背景 / 铜镜 / 拼图另存为 WebP，原 JPG 保留作 fallback
+  compress_fallbacks.py    压缩 JPG / jet.png fallback，保留原尺寸与 alpha
+  compress_bgm.py          把正式 BGM 重新编码为 80 kbps 立体声
   build.mjs                生成 dist/：只复制运行时会请求到的文件 + _headers
   fetch_audio.ps1          下载 CC0 音频并统一转码为 MP3
   gen_sfx.py               合成点燃 / 白光过曝 / 石板嗡鸣 / 三阵风声 / 铜件 / 拼豆落座 / 拔剑与闷响 / 手机闹钟
@@ -73,8 +75,7 @@ docs/
 - `?reset=1` 清空存档重新开始（结局图鉴 / 成就的收集记录不清）
 - `?skipflash=1` 跳过 40 秒开场闪回，直接进新开场独白（回归 / 调试用；正式流程不传）
 - `?resetmeta=1` 清空结局图鉴与成就（调试 / 回归用）
-- `?bgm=cathedral|shadows|forest|explore` 临时试听 BGM（不传默认 cathedral；正式选定后删掉这个开关）
-- `?dev=lock&bgm=shadows` 这类组合可以不开开场，直接切到保险箱场景试听
+- `?dev=lock&bgm=shadows|forest|explore` 只在 dev 下试听 BGM；不带 `?dev` 时固定 `bgm-cathedral`
 - 正式发布包只带 `bgm-cathedral`；`shadows` / `forest` / `explore` 留在仓库和本地试听，部署后这些 `?bgm` 值没有文件
 - `?edit=1` 标定模式：点击画面任意位置，控制台打印该点的百分比坐标，用于给新场景摆光点
 - `?dev=alchemy` 跳关：前置剧情与其余谜题都算完成（密信、黑话、保险箱），道具栏里放好完整的炼金套装并已选中，点「使用」直接开炉；验金币那一步保留，强水要现做。注意第一次操作后这份状态会写进存档，要还原请用 `?reset=1`；所有 `?dev` 跳关都会跳过标题页
@@ -97,8 +98,9 @@ npm run optimize:images  # 重新生成背景 / 铜镜 / 拼图的 WebP
 - **Netlify**：仓库根目录的 `netlify.toml` 已配置 `npm run build` → `dist`；也可以 `npx netlify-cli deploy --prod --dir=dist`，或把 `dist/` 拖到 Netlify Drop。
 - **Vercel**：仓库根目录的 `vercel.json` 已配置 `npm run build` → `dist`；也可以 `npx vercel --prod`。
 - 缓存：`assets/*` 一周 + `stale-while-revalidate`；`index.html` / `src/*` 没有 hash，保持 `no-cache`。
-- 图片：`assets/bg/*.webp`、`mirror.webp`、`chalice-banner.webp` 优先，原 JPG 作为 `<img onerror>` fallback；`jet.webp` 优先，`jet.png` fallback。
-- `dist/` 约 6.6MB（含所有 fallback）；首屏实际只下载当前 WebP，不会再下 JPG/PNG。
+- 图片：`assets/bg/*.webp`、`mirror.webp`、`chalice-banner.webp` 优先，压缩后的 JPG 作为 `<img onerror>` fallback；`jet.webp` 优先，压缩后的 `jet.png` fallback。
+- 音频：正式 BGM 为 80 kbps；点「开始」预热 BGM，进内帐预热 `jet.webp` 和圣咏。
+- `dist/` 约 5.3MB（含压缩后的 fallback）；首屏实际只下载当前 WebP，不会再下 JPG/PNG。
 
 ## 重新生成素材
 

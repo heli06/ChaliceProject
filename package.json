@@ -8,6 +8,8 @@
     "start": "python tools/serve.py --port 5199",
     "build": "node tools/build.mjs",
     "optimize:images": "python tools/optimize_images.py",
+    "compress:fallbacks": "python tools/compress_fallbacks.py",
+    "compress:bgm": "python tools/compress_bgm.py",
     "assets": "python tools/prepare_assets.py",
     "sfx": "powershell -ExecutionPolicy Bypass -File tools/fetch_audio.ps1"
   }

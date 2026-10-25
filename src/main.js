@@ -74,14 +74,16 @@ let introOpen = isNewGame;
 /** 标题页期间也不放 BGM；点开始/继续后才交给场景 */
 let titleOpen = !jumped;
 
-/* 临时试听：?bgm=cathedral|shadows|forest|explore，选定后删掉这个映射 */
+/* 临时试听只在 ?dev 下生效；正式包只带 bgm-cathedral */
 const BGM_CHOICES = {
   cathedral: 'bgm-cathedral',
   shadows: 'bgm-shadows',
   forest: 'bgm-forest',
   explore: 'bgm-explore'
 };
-const bgmPick = BGM_CHOICES[String(params.get('bgm') || 'cathedral').toLowerCase()] || 'bgm-cathedral';
+const bgmPick = params.get('dev')
+  ? (BGM_CHOICES[String(params.get('bgm') || 'cathedral').toLowerCase()] || 'bgm-cathedral')
+  : 'bgm-cathedral';
 
 /* ---------- 交互上下文 ---------- */
 let savedTimer = null;
@@ -895,6 +897,10 @@ const playPrologue = () => {
   prologue.play(PROLOGUE_LINES, () => {
     introOpen = false;
     hideOpeningVeil();            // 独白退场后才揭开内帐
+    // 内帐露出时预热第一幕立绘和后面的圣咏，别等峰值才下载
+    const jet = new Image();
+    jet.src = 'assets/portrait/v1/jet.webp';
+    if (audio.isBgmOn()) audio.preload('chant');
     ctx.audioLoop(store.get());   // 内帐露出后再起 BGM
     ctx.quest('q-wake', '身上没有一点力气……先想办法恢复吧');
   });
@@ -903,6 +909,8 @@ const playPrologue = () => {
 const startGame = () => {
   titleOpen = false;
   introOpen = true;
+  // 点开始就预热 BGM；即使跳过闪回，独白期间也能继续缓冲
+  if (audio.isBgmOn()) audio.preload(bgmPick);
   // 回归/调试用：跳过 40 秒闪回，直接进新独白
   if (params.get('skipflash') === '1') playPrologue();
   else flashback.play(playPrologue);
@@ -910,6 +918,7 @@ const startGame = () => {
 
 const continueGame = () => {
   titleOpen = false;
+  if (audio.isBgmOn()) audio.preload(bgmPick);
   ctx.audioLoop(store.get());
   if (store.get().flags.communionStarted) {
     setTimeout(() => ctx.playEpilogue(), 300);
