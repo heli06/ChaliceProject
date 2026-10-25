@@ -23,8 +23,7 @@ export const SCENES = {
             ctx.play('denied');
             return;
           }
-          ctx.done('q-diary');
-          ctx.done('q-candle');
+          ctx.done('q-outer');
           ctx.go('outer');
         }
       }
@@ -57,10 +56,11 @@ export const SCENES = {
           }
           ctx.play('pick-up');
           ctx.setFlag('soupDrunk');
-          ctx.giveItems(['bowl']);
+          ctx.giveItems(['bowl'], {
+            note: '药汤又苦又涩，一股铁锈味。喉咙烧得发烫，可四肢总算能动了。'
+          });
           ctx.done('q-wake');
           ctx.quest('q-parcel', '身上有劲了。看看床边那个包裹。');
-          ctx.toast('药汤又苦又涩，一股铁锈味。喉咙烧得发烫，可四肢总算能动了。', 'info', 3400);
         }
       },
       {
@@ -79,11 +79,13 @@ export const SCENES = {
           ctx.play('paper-crush');
           ctx.setFlag('parcelTaken');
           /* 本子只做线索：同一件东西不在道具栏占两份 */
-          ctx.giveItems(['candle', 'cheese', 'tablet']);
-          ctx.addClues(['kaya-diary']);
+          ctx.acquire({
+            items: ['candle', 'cheese', 'tablet'],
+            clues: ['kaya-diary'],
+            note: '包裹里有一截蜡烛、半块干酪、一块冰凉的黑色石板，还有一本牛皮包边的草纸本子。'
+          });
           ctx.done('q-parcel');
-          ctx.quest('q-diary', '翻翻那本牛皮本子。');
-          ctx.toast('包裹里有一截蜡烛、半块干酪、一块冰凉的黑色石板，还有一本牛皮包边的草纸本子。东西收进道具栏，本子记在线索里。', 'info', 4800);
+          ctx.quest('q-candle', '点一根蜡烛，准备去外面看看。');
         }
       },
       {
@@ -106,11 +108,12 @@ export const SCENES = {
           }
           ctx.play('fire-ignite');
           ctx.removeItem('candle');
-          ctx.giveItems(['lit-candle']);
+          ctx.giveItems(['lit-candle'], {
+            note: '你把烛芯凑进油灯的火里，等蜡油化开，火苗才立住。帐子里的暗处一点点退开了。'
+          });
           ctx.setFlag('candleLit');
           ctx.done('q-candle');
           ctx.quest('q-outer', '掀开帘子，去外帐看看。');
-          ctx.toast('你把烛芯凑进油灯的火里，等蜡油化开，火苗才立住。帐子里的暗处一点点退开了。', 'info', 3600);
         }
       }
     ]
@@ -127,6 +130,11 @@ export const SCENES = {
         // 杰特走后才叫"出去参加圣餐礼"
         label: (s) => (s.flags.jettLeft ? '出去参加圣餐礼' : '走出营帐'),
         onClick(ctx) {
+          const missing = [];
+          if (!ctx.state.clues.includes('peace-letter')) missing.push('和谈信');
+          if (!ctx.state.clues.includes('rescue-letter')) missing.push('求援信');
+          if (!ctx.flag('goldVerified')) missing.push('验金');
+
           // 星盘还没拼出来：放回外帐找零件，拼好后从这里续上
           if (!ctx.flag('timeRead')) {
             if (ctx.flag('awaitingAstrolabe')) {
@@ -134,17 +142,22 @@ export const SCENES = {
               else ctx.toast('星盘还没拼出来。零件在布热涅克的包裹里。', 'warn', 3400);
               return;
             }
-            playTentBriefing(ctx);
+            const enter = () => playTentBriefing(ctx);
+            if (missing.length) {
+              ctx.confirm('你还没完全了解当前情况，确定要出去吗？', {
+                title: '离开营帐？',
+                yes: '出去',
+                no: '再等等',
+                onYes: enter
+              });
+            } else {
+              enter();
+            }
             return;
           }
 
           // 杰特还在帐里（对白没完）时出口不可用
           if (!ctx.flag('jettLeft')) return;
-
-          const missing = [];
-          if (!ctx.state.clues.includes('peace-letter')) missing.push('和谈信');
-          if (!ctx.state.clues.includes('rescue-letter')) missing.push('求援信');
-          if (!ctx.flag('goldVerified')) missing.push('验金');
 
           const leave = () => ctx.blackout('你掀开帘子，走进营门外的夜色……', {
             after: () => ctx.go('outside')
@@ -193,10 +206,11 @@ export const SCENES = {
             ctx.play('fire-ignite');
             ctx.setFlag('cipher1Revealed');
             ctx.setFlag('cipher1Fresh');
-            ctx.addClues(['peace-letter']);
+            ctx.addClues(['peace-letter'], {
+              note: '火光贴着纸面一晃，字缝里浮出成行的字。'
+            });
             ctx.pulseDock('clues');
             ctx.dispatch({ type: 'CLEAR_SELECT' });
-            ctx.toast('火光贴着纸面一晃，字缝里浮出成行的字——线索栏多了一封「和谈信」。', 'info', 4600);
             ctx.openDoc('cipher-1');
             return;
           }
@@ -291,7 +305,8 @@ export const SCENES = {
             hint: '一个鼓鼓囊囊的皮口袋，绳结打得很死。里面的东西不像一个人的行李。',
             tip: '拿起来的会收进道具栏，能读的收进线索。',
             items: [
-              { id: 'flail', label: '断掉的连枷', icon: 'flail', taken: has('flail') },
+              // 连枷收进道具栏后就从包裹里消失，不再显示「已收下」
+              ...(has('flail') ? [] : [{ id: 'flail', label: '断掉的连枷', icon: 'flail', removeOnTake: true }]),
               { id: 'beads', label: '木念珠', icon: 'beads', taken: has('beads') },
               { id: 'iou', label: '一张折起来的欠条', icon: 'note', taken: has('iou') },
               { id: 'alchemy-kit-partial', label: '炼金工具箱', icon: 'kit', taken: has('alchemy-kit-partial') },
@@ -311,35 +326,33 @@ export const SCENES = {
                   ctx.play('paper-crush', { volume: 0.5 });
                   return '原本的木色已被黑红的干血彻底覆盖，珠子表面结着粗糙的血壳。';
                 case 'iou':
-                  ctx.addClues(['iou']);
+                  ctx.addClues(['iou'], { note: '欠条收进线索了。三枚银币，赌桌上输的。' });
                   ctx.pulseDock('clues');
-                  ctx.toast('欠条收进线索了。三枚银币，赌桌上输的。', 'info', 3600);
                   break;
                 case 'alchemy-kit-partial':
-                  ctx.giveItems(['alchemy-kit-partial']);
-                  ctx.addClues(['alchemy-manuscript']);
+                  ctx.acquire({
+                    items: ['alchemy-kit-partial'],
+                    clues: ['alchemy-manuscript'],
+                    note: '套装收进道具栏，压在里面的一叠手稿收进线索。'
+                  });
                   ctx.pulseDock('clues');
-                  ctx.toast('套装收进道具栏，压在里面的一叠手稿收进线索。');
                   break;
                 case 'ledger':
-                  ctx.addClues(['ledger']);
+                  ctx.addClues(['ledger'], { note: '账本收进线索了。里头的字得慢慢看。' });
                   ctx.pulseDock('clues');
-                  ctx.toast('账本收进线索了。里头的字得慢慢看。');
                   break;
                 case 'part-1':
                 case 'part-2':
-                  ctx.giveItems([it.id]);
-                  // 两件都到手了才给任务目标，省得拿第一件时就催玩家
-                  if (ctx.has('part-1') && ctx.has('part-2') && !ctx.has('astrolabe')) {
-                    ctx.quest('q-parts', '尝试组合奇怪的零件一和二。');
-                    ctx.toast('两个零件都齐了——也许能拼在一起？', 'info', 3800);
-                  } else {
-                    ctx.toast('零件收进道具栏了。两个奇怪的零件……或许能拼在一起？', 'info', 3800);
-                  }
+                  ctx.giveItems([it.id], {
+                    note: ctx.has('part-1') && ctx.has('part-2') && !ctx.has('astrolabe')
+                      ? '两个零件都齐了——也许能拼在一起？'
+                      : '零件收进道具栏了。两个奇怪的零件……或许能拼在一起？'
+                  });
                   break;
                 case 'touchstone':
-                  ctx.giveItems(['touchstone']);
-                  ctx.toast('试金石收进道具栏了。一块黑色细石，边角磨得很圆。', 'info', 3400);
+                  ctx.giveItems(['touchstone'], {
+                    note: '试金石收进道具栏了。一块黑色细石，边角磨得很圆。'
+                  });
                   break;
               }
             }
@@ -358,10 +371,12 @@ export const SCENES = {
             onSolved() {
               if (ctx.flag('safeOpen')) return;
               ctx.setFlag('safeOpen');
-              ctx.giveItems(['cipher-1', 'cipher-2', 'gold-coin']);
+              ctx.acquire({
+                items: ['cipher-1', 'cipher-2', 'gold-coin'],
+                note: '「咔哒」一声，箱盖弹开了。里面是两封信，和一袋金币。'
+              });
               ctx.unlockAchievement('lock');
-              ctx.quest('q-decrypt', '解密密信一和密信二，并验证这袋金币的真假。');
-              ctx.toast('「咔哒」一声，箱盖弹开了。里面是两封信，和一袋金币。', 'info', 4200);
+              ctx.quest('q-decrypt', '先看看箱子里的两封信和那袋金币。');
             }
           });
         }

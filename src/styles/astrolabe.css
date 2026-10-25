@@ -295,7 +295,14 @@
   color: rgba(232, 214, 172, .55);
   border: 1px solid rgba(200, 163, 90, .22);
   background: rgba(8, 7, 5, .4);
-  transition: color .2s, border-color .2s;
+  opacity: 0;
+  pointer-events: none;
+  transition: color .2s, border-color .2s, opacity .6s;
+}
+.astro__skip.is-ready,
+.astro__skip.is-replay {
+  opacity: 1;
+  pointer-events: auto;
 }
 .astro__skip:hover { color: var(--amber); border-color: rgba(200, 163, 90, .6); }
 

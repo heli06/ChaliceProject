@@ -77,13 +77,6 @@ function alchemyReady() {
     // 预先选中套装：打开道具栏就能直接点「使用」
     selected: 'alchemy-kit',
     flags: { ...base.flags, ...FLAGS },
-    quests: [
-      {
-        id: 'q-decrypt',
-        text: '这袋金币还得验一验：先用试金石划一道，再拿强水洗。',
-        done: false
-      }
-    ],
     ui: { ...base.ui, panelOpen: true, tab: 'items' }
   };
 }
@@ -95,8 +88,7 @@ function lockReady() {
     ...s,
     selected: null,
     flags: { ...s.flags, safeOpen: false },
-    ui: { ...s.ui, panelOpen: false },
-    quests: [{ id: 'q-safe', text: '把箱盖上那幅图拼出来。', done: false }]
+    ui: { ...s.ui, panelOpen: false }
   };
 }
 
@@ -108,7 +100,6 @@ function gateReady() {
     selected: null,
     items: s.items.filter(i => i !== 'gold-coin'),
     flags: { ...s.flags, goldVerified: true },
-    quests: [{ id: 'q-out', text: '出去看看？', done: false }],
     ui: { ...s.ui, panelOpen: false }
   };
 }
@@ -119,8 +110,7 @@ function tentReady() {
   return {
     ...s,
     items: s.items.filter(i => i !== 'touchstone-marked' && i !== 'touchstone'),
-    flags: { ...s.flags, jettEntered: true },
-    quests: [{ id: 'q-time', text: '用星盘看看，现在什么时辰了。', done: false }]
+    flags: { ...s.flags, jettEntered: true }
   };
 }
 
@@ -130,8 +120,7 @@ function outsideReady() {
   return {
     ...s,
     scene: 'outside',
-    flags: { ...s.flags, timeRead: true, jettLeft: true },
-    quests: [{ id: 'q-communion', text: '到营门外去：圣餐礼要开始了。', done: false }]
+    flags: { ...s.flags, timeRead: true, jettLeft: true }
   };
 }
 

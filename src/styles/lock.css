@@ -287,7 +287,13 @@
   /* 不贴纸页下沿：毛边裁切会把按钮下缘削掉一截 */
   margin-bottom: .6cqh;
 }
-.lock__actions .btn { width: 100%; padding: .5cqh 1cqw; font-size: .92cqw; }
+.lock__actions .btn {
+  width: 100%;
+  min-height: 38px;
+  padding: .65cqh 1cqw;
+  font-size: max(1.02cqw, 14px);
+  letter-spacing: .08em;
+}
 
 /* ---------- 矮屏：纸页放宽，格子吃满高度 ---------- */
 @media (max-height: 640px) {
@@ -312,7 +318,7 @@
     grid-template-columns: 1fr 1fr;
     gap: .5cqh .6cqw;
   }
-  .lock__actions .btn { min-height: 32px; }
+  .lock__actions .btn { min-height: 44px; font-size: max(1cqw, 14px); }
   .lock__actions .btn--primary { grid-column: 1 / -1; }
   .lock__rod { font-size: max(.86cqw, 12px); }
 }

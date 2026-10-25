@@ -65,7 +65,7 @@ export function openLock({ tries = 0, onFail, onSolved } = {}) {
           <span class="lock__hasp" aria-hidden="true"></span>
         </div>
         <div class="lock__side">
-          <p class="inspect__hint">箱盖凹槽里插着几根染色的铁棍。选一根填进格子，拼成营门口那面旗上的图案。</p>
+          <p class="inspect__hint">箱盖凹槽里插着几根染色的铁棍。选一根填进格子，拼成正确的图案。</p>
           <div class="lock__rods"></div>
           <p class="lock__tip" hidden></p>
           <div class="lock__actions">
@@ -282,7 +282,7 @@ export function openLock({ tries = 0, onFail, onSolved } = {}) {
 
   panelEl.querySelector('[data-act="confirm"]').addEventListener('click', () => {
     if (state.done) return;
-    if (state.cells.some((key) => !key)) { say('还有格子空着，箱盖合不上。'); return; }
+    if (state.cells.some((key) => !key)) { say('还有格子空着，请填满图案。'); return; }
     const wrong = [];
     state.cells.forEach((key, i) => { if (key !== LOCK_TARGET[i]) wrong.push(i); });
     if (!wrong.length) {

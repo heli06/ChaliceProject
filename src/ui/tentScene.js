@@ -196,7 +196,6 @@ const NODES = {
         // 不补台词：上一句已经点明包裹里有；回外帐自己找零件拼
         ctx.setFlag('awaitingAstrolabe');
         ctx.endCutscene();
-        ctx.quest('q-parts', '星盘的零件在布热涅克的包裹里：找齐两件，在工作台拼起来。');
         return;
       }
 
@@ -215,8 +214,7 @@ export function playTentBriefing(ctx, { from = 'intro' } = {}) {
     ctx.beginCutscene();
     ctx.setFlag('jettEntered');        // audioLoop 看到它就把 BGM 淡掉
     ctx.setFlag('jettPerfect', true);  // 三问全对成就的起点
-    ctx.quest('q-time', '用星盘看看，现在什么时辰了。');
-    ctx.done('q-out');
+    ctx.quest('q-time', '用星盘看看时辰；没有星盘就先去布热涅克的包裹找两件零件，在工作台拼起来。');
     ctx.portrait('jet');
   } else {
     // 从「缺星盘」或坏结局回来：立绘被收过，重新挂上

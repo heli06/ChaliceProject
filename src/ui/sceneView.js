@@ -1,6 +1,6 @@
 /** 主场景视图：底图切换、光点渲染、边缘切换按钮 */
 import { sceneOf } from '../data/scenes.js';
-import { itemOf, iconOf } from '../data/items.js';
+import { itemOf, itemName, iconOf } from '../data/items.js';
 
 let bg, hotspotsEl, sceneEl, edgeL, edgeR, held, heldIcon, heldName, ctx;
 let curScene = null;
@@ -96,7 +96,7 @@ function renderHeld(state) {
   const it = itemOf(state.selected);
   held.hidden = false;
   heldIcon.innerHTML = iconOf(it.icon);
-  heldName.textContent = it.name;
+  heldName.textContent = itemName(state.selected, state);
 }
 
 /** 观察四周：让所有未触发光点爆闪 */

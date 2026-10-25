@@ -38,7 +38,11 @@ const SRC = {
   'blade-draw': 'blade-draw.mp3',
   'blade-stab': 'blade-stab.mp3',
   'alarm':      'alarm.mp3',
-  'bgm-explore':'bgm-explore.mp3'
+  'bgm-explore':'bgm-explore.mp3',
+  // 试听候选：选定后把正式曲目改成 bgm-camp.mp3，候选可移除
+  'bgm-cathedral': 'candidates/bgm-cathedral.mp3',
+  'bgm-shadows':   'candidates/bgm-shadows.mp3',
+  'bgm-forest':    'candidates/bgm-forest.mp3'
 };
 
 const cache = new Map();   // name -> Audio（循环用）

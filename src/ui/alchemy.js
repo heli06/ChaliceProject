@@ -46,6 +46,7 @@ export function stopAlchemy({ restoreScene = true } = {}) {
   // 长音效（蒸汽、研磨）不跟着窗口一起留着响
   ctx?.cutSfx?.(CH, { fade: 110 });
   if (live) {
+    clearTimeout(live.skipTimer);
     live.unbind?.();
     live = null;
   }
@@ -88,9 +89,9 @@ const BLOW_UP = 0.0058;        // 捏下时风量逼近 1 的速度
 const BLOW_DOWN = 0.0034;      // 松手后风量回落的速度
 
 const GOALS = {
-  1: '手稿里写了配比。倒进陶碗，再用石杵捣细。',
-  2: '碗架到火盆上，按住皮风箱鼓风：先把火吹亮，再把温度顶进黄橙色区间。',
-  3: '白烟起来了。拖起收集罩，罩住飘出来的白雾。'
+  1: '把硝石、绿矾罐拖进陶碗（或点罐再点碗）；配好后点击石杵研磨。',
+  2: '把碗拖到火盆上（或点碗再点火盆），按住皮风箱鼓风，把温度顶进黄橙色区间。',
+  3: '白烟起来了。按住收集罩，把它拖到白雾上；罩住后松手。'
 };
 
 /* ---------------- 壳 ---------------- */
@@ -101,7 +102,7 @@ function shell() {
       <h2 class="sheet__title">简易炼金台</h2>
       <div class="sheet__rule"></div>
       <div class="alchemy">
-        <button class="alchemy__skip" type="button" data-act="skip" title="跳过这台小游戏">跳过</button>
+        <button class="alchemy__skip" type="button" data-act="skip" aria-hidden="true" title="跳过这台小游戏">跳过</button>
         <ol class="alchemy__steps">
           <li data-step="1">研磨</li>
           <li data-step="2">控温</li>
@@ -226,6 +227,7 @@ function createLive() {
       liquid: q('.alchemy__bottle-liquid'),
       mist: q('.alchemy__mist'),
       hood: q('.alchemy__hood'),
+      skip: q('.alchemy__skip'),
       hoseOuter: q('.hose__outer'),
       hoseInner: q('.hose__inner'),
       drop: q('.hose__drop')
@@ -236,6 +238,9 @@ function createLive() {
     picked: null,
     grind: 0,
     needReset: false,       // 比例验不过，提示可以点碗倒掉
+    fails: 0,               // 错误配比 / 超温次数；3 次后放兜底跳过
+    skipShown: false,
+    skipTimer: null,
     heat: 14,
     holdMs: 0,
     blowing: false,     // 手指/指针按在风箱上
@@ -270,6 +275,19 @@ function createLive() {
   };
 }
 
+function showSkip(u) {
+  if (!u || u.skipShown) return;
+  u.skipShown = true;
+  u.el.skip.classList.add('is-ready');
+  u.el.skip.removeAttribute('aria-hidden');
+}
+
+function fail(u) {
+  if (!u) return;
+  u.fails += 1;
+  if (u.fails >= 3) showSkip(u);
+}
+
 function mount(u) {
   setStep(u, 1);
   paintJars(u);
@@ -277,6 +295,9 @@ function mount(u) {
   paintHeat(u);
   paintFill(u);
   measure(u);
+  // 不开炉、不操作也会在 90 秒后给一条退路
+  clearTimeout(u.skipTimer);
+  u.skipTimer = setTimeout(() => showSkip(u), 90000);
   fx = createFx(u.el.fx);
   fx.resize(u.geo.stageW, u.geo.stageH);
   paintBlow(u);
@@ -635,6 +656,7 @@ function loop(u, ts) {
         u.holdMs *= 0.8;
         u.heat = 55;
         u.el.bowl.classList.remove('is-hot');
+        fail(u);
         ctx.play('steam', { volume: 0.55, channel: CH });
         say(u, '糟了，温度太高，冒出了刺鼻的毒烟！进度退了一截。');
         clearTimeout(coolTimer);
@@ -766,6 +788,7 @@ function grindOnce(u) {
     // 比例不对：这一碗留着也是白搭，让玩家自己决定加料还是倒掉
     u.grind = GRIND_MAX - 1;
     u.needReset = true;
+    fail(u);
     ctx.play('denied', { volume: 0.5, channel: CH });
     say(u, '这一碗的份量不对，烧不出东西。要么再添料，要么点陶碗把料倒掉重配。');
   }
@@ -818,10 +841,12 @@ function finish(u, { skipped = false } = {}) {
   // 先把这一局正在响的全掐掉（含没打频道的短音），收瓶音再单独播一次
   ctx.cutSfx?.(null, { fade: 100 });
   stopAlchemy();
-  ctx.giveItems(['acid']);
+  ctx.acquire({
+    items: ['acid'],
+    note: '收集瓶底积下一小滴强水。手稿说：滴铁成痕，滴石起沫。'
+  });
   if (!skipped) ctx.unlockAchievement('alchemy');
   ctx.play('combine-ok', { volume: 0.65 });
-  ctx.toast('收集瓶底积下一小滴强水。手稿说：滴铁成痕，滴石起沫。', 'info', 4600);
   closeModal({ silent: true });
 }
 

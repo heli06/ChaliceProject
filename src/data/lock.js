@@ -26,7 +26,7 @@ const RAW_TARGET = [
 ];
 
 /** 已经嵌在箱盖上的铁棍（按竖版坐标） */
-const RAW_GIVEN = [0, 6, 9, 14, 25, 31, 38, 45, 51, 56, 62];
+const RAW_GIVEN = [0, 6, 9, 14, 25, 31, 38, 45, 51, 56, 62, 10, 15, 24, 33, 47];
 
 export const LOCK_COLS = RAW_ROWS;   // 转置后 9 列
 export const LOCK_ROWS = RAW_COLS;   // 转置后 7 行

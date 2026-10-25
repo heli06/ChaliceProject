@@ -159,6 +159,7 @@ button {
   max-width: 60cqw;
   text-align: center;
   line-height: 1.6;
+  white-space: pre-line;
 }
 .toast[data-kind="warn"] { color: #f0c9a0; border-color: rgba(196, 68, 47, .5); }
 .toast.is-out { animation: toast-out .3s var(--ease-in-out) forwards; }

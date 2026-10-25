@@ -174,7 +174,9 @@ function freshState() {
     fails: 0,
     done: false,
     lastTick: 0,
-    hintTimer: 0
+    hintTimer: 0,
+    skipShown: false,
+    skipTimer: 0
   };
 }
 
@@ -581,7 +583,7 @@ export function openAstrolabe({ onSolved, replay = false } = {}) {
     </div>
     <div class="astro__scope" data-mode="sight" aria-hidden="true">${scopeMarkup('sight')}</div>
     <p class="astro__kicker">外帐 · 夜课</p>
-    <button class="astro__skip" type="button" data-act="skip">${replayMode ? '收起' : '跳过'} ›</button>
+    <button class="astro__skip${replayMode ? ' is-replay' : ''}" type="button" data-act="skip" ${replayMode ? '' : 'aria-hidden="true"'}>${replayMode ? '收起' : '跳过'} ›</button>
     <div class="astro__hud">
       <p class="astro__goal" id="astro-goal"></p>
       <p class="astro__readout" id="astro-readout" aria-live="polite" hidden></p>
@@ -596,6 +598,18 @@ export function openAstrolabe({ onSolved, replay = false } = {}) {
   raf = requestAnimationFrame(loop);
   ctx.play('brass-ring', { volume: 0.35 });
   armHint();
+  if (!replayMode) {
+    S.skipTimer = setTimeout(showSkip, 90000);
+  }
+}
+
+function showSkip() {
+  if (!root || S.skipShown) return;
+  S.skipShown = true;
+  const btn = root.querySelector('.astro__skip');
+  if (!btn) return;
+  btn.classList.add('is-ready');
+  btn.removeAttribute('aria-hidden');
 }
 
 function close({ solved = false, skipped = false } = {}) {
@@ -606,6 +620,7 @@ function close({ solved = false, skipped = false } = {}) {
   raf = 0;
   clearTimers();
   clearTimeout(S.hintTimer);
+  clearTimeout(S.skipTimer);
   window.removeEventListener('keydown', onKey);
   el.classList.add('is-out');
   setTimeout(() => el.remove(), 480);
@@ -691,7 +706,10 @@ function setStep(step) {
   if (step === 'sight') {
     root.querySelector('.astro__scope').hidden = false;
     setScope('sight');
-    actions.innerHTML = `<button class="btn btn--primary astro__act" type="button" data-act="clamp">夹紧读数</button>`;
+    actions.innerHTML = `
+      <button class="astro__nudge" type="button" data-nudge="-1" aria-label="降低照准仪">‹</button>
+      <button class="btn btn--primary astro__act" type="button" data-act="clamp">夹紧读数</button>
+      <button class="astro__nudge" type="button" data-nudge="1" aria-label="抬高照准仪">›</button>`;
   } else if (step === 'readBack') {
     setScope('scale');
     readout.hidden = false;
@@ -855,7 +873,11 @@ function onKey(e) {
 }
 
 function nudge(dir) {
-  if (S.step === 'align') {
+  if (S.step === 'sight') {
+    S.alt = clamp(S.alt + dir * 0.25, 0, 90);
+    paintAlidade();
+    tickSound();
+  } else if (S.step === 'align') {
     S.H = clamp(S.H + dir * 0.25, H_MIN, H_MAX);
     paintRete();
   } else if (S.step === 'rule') {
@@ -964,6 +986,7 @@ function doRead() {
   }
   // 读歪了：剧情纠正，不弹"错误"
   S.fails += 1;
+  if (S.fails >= 3) showSkip();
   root.dataset.step = 'result';
   S.step = 'result';
   const late = diffMin > 0;

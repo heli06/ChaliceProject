@@ -247,8 +247,15 @@ def case_recipe(g):
 
 
 def case_skip(g):
-    """跳过按钮要能直接结算。"""
+    """连续 3 次错误配比后，兜底跳过才淡入，并且能直接结算。"""
     g.open()
+    for i in range(3):
+        g.pour("salt", 5)
+        g.grind()
+        assert "份量不对" in g.tip(), f"第 {i + 1} 次错误配比没被拦下：{g.tip()}"
+        g.page.locator(".alchemy__bowl").click()
+        g.page.wait_for_timeout(250)
+    assert g.page.locator(".alchemy__skip").evaluate("e => e.classList.contains('is-ready')"), "3 次失败后跳过没出现"
     g.page.click(".alchemy__skip")
     g.page.wait_for_timeout(900)
     assert g.modal_open() == "false", "跳过后面板没关"

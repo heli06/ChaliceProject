@@ -7,7 +7,10 @@
 
 | 文件 | 用途 | 原始素材 | 作者 | 来源 | 授权 |
 |---|---|---|---|---|---|
-| `bgm-explore.mp3` | 主场景 BGM（100 秒循环段） | Medieval: Exploration | Yubatake | https://opengameart.org/content/medieval-exploration | CC0 |
+| `bgm-explore.mp3` | 旧主场景 BGM（100 秒循环段，保留作试听对照） | Medieval: Exploration | Yubatake | https://opengameart.org/content/medieval-exploration | CC0 |
+| `candidates/bgm-cathedral.mp3` | 候选 BGM（当前默认，2:17） | Cathedral in the forest (ambient loop) | congusbongus | https://opengameart.org/content/cathedral-in-the-forest-ambient-loop | CC0 |
+| `candidates/bgm-shadows.mp3` | 候选 BGM（2:33） | When the Shadows Gather | Tsorthan Grove | https://opengameart.org/node/193977 | CC0 |
+| `candidates/bgm-forest.mp3` | 候选 BGM（1:22） | Forest Whisper Theme | Cleyton Kauffman | https://opengameart.org/content/forest-whisper-theme | CC0 |
 | `chant.mp3` | 尾声「神迹」圣咏（格里高利圣咏，46 秒）**当前使用** | Gregorian Chant | see page | https://opengameart.org/content/chant | CC0 / Public Domain |
 | `chant-hymn.mp3` | 备选：管弦乐颂歌上扬段（46 秒，"欢乐颂"气质） | Original Hymn（orchestral build） | see page | https://opengameart.org/content/original-hymn | CC0 |
 | `chant-dark.mp3` | 备选：更阴森的吟唱（暂未使用） | Creepy Incoherent Chanting | OwlishMedia | https://opengameart.org/content/creepy-incoherent-chanting | CC0 |
@@ -47,7 +50,8 @@
 
 - 音效：单声道 / 44100Hz / 96kbps MP3
 - BGM：立体声 / 44100Hz / 96kbps MP3，长音频只截取需要的一段并加淡入淡出（截取参数见 `tools/fetch_audio.ps1` 的 `$trims`）
-- 全目录约 2.5MB
+- 候选 BGM：44.1kHz 立体声 96kbps MP3，响度归一到约 -20 LUFS，方便 A/B 对比
+- 主目录约 2.5MB；`candidates/` 三首约 4.3MB
 
 ## 四、重新获取
 
@@ -59,4 +63,5 @@ python tools/gen_sfx.py brass-tick brass-lock brass-ring         # 只重做铜�
 python tools/gen_sfx.py bead-set                                # 只重做拼豆落座声
 python tools/gen_sfx.py blade-draw blade-stab                   # 只重做拔剑与闷响
 python tools/gen_sfx.py alarm                                   # 只重做手机闹钟
+python tools/fetch_bgm_candidates.py                            # 重新下载三首 BGM 候选并试听转码
 ```

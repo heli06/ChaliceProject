@@ -116,6 +116,7 @@
 .sheet__body::-webkit-scrollbar { width: 5px; }
 .sheet__body::-webkit-scrollbar-thumb { background: rgba(80, 58, 30, .35); border-radius: 3px; }
 .sheet__body p { margin: 0 0 1.1em; }
+.sheet__body p.is-cont { text-indent: 0; }
 .sheet__body p.date {
   margin: 1.6em 0 .6em;
   font-size: .95cqw;
@@ -240,19 +241,41 @@
 /* 可点击关键词：加粗标红，未收集时轻微脉动 */
 .kw {
   display: inline;
-  padding: 0 .15em;
+  padding: 0 .15em .05em;
   font: inherit;
   font-weight: 700;
   color: #8c2a1e;
   background: linear-gradient(transparent 62%, rgba(140, 42, 30, .16) 62%);
-  transition: background var(--dur-fast), color var(--dur-fast);
+  border: 0;
+  border-bottom: 1px dotted rgba(140, 42, 30, .5);
+  transition: background var(--dur-fast), color var(--dur-fast), border-color var(--dur-fast);
+}
+.kw::before {
+  content: "✦";
+  margin-right: .1em;
+  font-size: .62em;
+  color: rgba(140, 42, 30, .55);
 }
 .kw:hover { background: rgba(140, 42, 30, .14); }
+.kw.is-elsewhere {
+  color: #746b60;
+  background: none;
+  border-bottom-color: transparent;
+  border-bottom: 1px dashed rgba(91, 83, 72, .4);
+  cursor: help;
+}
+.kw.is-elsewhere::before {
+  content: "…";
+  color: rgba(91, 83, 72, .5);
+}
+.kw.is-elsewhere:hover { background: rgba(91, 83, 72, .08); }
 .kw.is-taken {
   color: #5b5348;
   background: none;
+  border-bottom-color: transparent;
   cursor: default;
 }
+.kw.is-taken::before { content: "✓"; color: rgba(61, 82, 38, .6); }
 .kw.is-taken::after {
   content: "·已录";
   font-size: .62em;
@@ -372,7 +395,7 @@
 /* 隐藏用属性，别被组件自己的 display 覆盖 */
 .alchemy [hidden] { display: none !important; }
 
-/* 兜底用的跳过：低调地待在步骤条右侧，真卡住了能一步过关 */
+/* 兜底用的跳过：先隐身；3 次失败或开台 90 秒后才淡入 */
 .alchemy__skip {
   position: absolute;
   right: 0;
@@ -380,6 +403,9 @@
   padding: .38cqh .9cqw;
   font: inherit;
   font-size: max(.84cqw, 12px);
+  opacity: 0;
+  pointer-events: none;
+  transition: color .2s, border-color .2s, background .2s, opacity .6s;
   letter-spacing: .14em;
   color: #6b5535;
   border: 1px solid rgba(150, 126, 88, .55);
@@ -387,6 +413,10 @@
   background: rgba(255, 252, 244, .7);
   cursor: pointer;
   transition: color .2s, border-color .2s, background .2s;
+}
+.alchemy__skip.is-ready {
+  opacity: 1;
+  pointer-events: auto;
 }
 .alchemy__skip:hover {
   color: #5c4a30;
@@ -1272,8 +1302,8 @@
 /* ---------- 离开营帐前的确认 ---------- */
 .confirm__text {
   margin: 0;
-  font-size: 1.04cqw;
-  line-height: 2;
+  font-size: max(1.04cqw, 15px);
+  line-height: 1.95;
   color: #4a3418;
 }
 .confirm__actions {

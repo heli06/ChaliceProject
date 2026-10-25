@@ -25,6 +25,7 @@ import {
   showPortrait, hidePortrait, isParleyActive
 } from './ui/parley.js';
 import { clueView } from './data/clues.js';
+import { itemName } from './data/items.js';
 import { SLANG_ORDER, SLANG_COPY, slangSolvedList } from './data/slang.js';
 import { docOf } from './data/docs.js';
 import { PROLOGUE_LINES } from './data/prologue.js';
@@ -62,6 +63,17 @@ const saved = loadState();
 const jumped = applyDevJump(params.get('dev'));
 const store = createStore(jumped || saved || createInitialState());
 const isNewGame = !saved && !jumped;
+/** 开场独白期间不放 BGM；独白完全退场后才起 */
+let introOpen = isNewGame;
+
+/* 临时试听：?bgm=cathedral|shadows|forest|explore，选定后删掉这个映射 */
+const BGM_CHOICES = {
+  cathedral: 'bgm-cathedral',
+  shadows: 'bgm-shadows',
+  forest: 'bgm-forest',
+  explore: 'bgm-explore'
+};
+const bgmPick = BGM_CHOICES[String(params.get('bgm') || 'cathedral').toLowerCase()] || 'bgm-cathedral';
 
 /* ---------- 交互上下文 ---------- */
 let savedTimer = null;
@@ -119,9 +131,32 @@ const ctx = {
   has: (id) => store.get().items.includes(id),
   flag: (k) => !!store.get().flags[k],
   setFlag: (k, v = true) => store.dispatch({ type: 'FLAG', key: k, value: v }),
-  giveItems: (ids) => ids.forEach(id => store.dispatch({ type: 'ADD_ITEM', id })),
+
+  /**
+   * 一次交互的统一获得提示：叙事放前面，新道具 / 新线索放同一张 toast 的第二行。
+   * toast 同时只显示一条，分开弹会互相覆盖。
+   */
+  acquire({ items = [], clues = [], note = '', kind = 'info' } = {}) {
+    const before = store.get();
+    const newItems = items.filter(id => !before.items.includes(id));
+    const newClues = clues.filter(id => !before.clues.includes(id));
+    newItems.forEach(id => store.dispatch({ type: 'ADD_ITEM', id }));
+    newClues.forEach(id => store.dispatch({ type: 'ADD_CLUE', id }));
+
+    const parts = [];
+    if (newItems.length) parts.push(`获得道具：${newItems.map(id => itemName(id, store.get())).join('、')}`);
+    if (newClues.length) parts.push(`获得线索：${newClues.map(id => clueView(id, store.get()).name).join('、')}`);
+
+    if (!parts.length) {
+      if (note) toast(note, kind, 4200);
+      return;
+    }
+    const text = note ? `${note}\n${parts.join('；')}` : parts.join('；');
+    toast(text, kind, note ? 5200 : 3400);
+  },
+  giveItems: (ids, opts) => ctx.acquire({ items: ids, ...(opts || {}) }),
   removeItem: (id) => store.dispatch({ type: 'REMOVE_ITEM', id }),
-  addClues: (ids) => ids.forEach(id => store.dispatch({ type: 'ADD_CLUE', id })),
+  addClues: (ids, opts) => ctx.acquire({ clues: ids, ...(opts || {}) }),
 
   openDoc: (id) => openDoc(id),
   openShot: (src, cap) => openShot(src, cap),
@@ -207,28 +242,44 @@ const ctx = {
     }
 
     this.unlockEnding(id);
-    refs.badendTitle.textContent = data.title;
+    refs.badendTitle.textContent = '';
     refs.badendBack.textContent = '回到过去';
-    refs.badendGallery.hidden = !firstEndingDone();
+    refs.badendBack.hidden = true;
+    refs.badendGallery.hidden = true;
     badEndReturn = onReturn || null;
 
     const texts = [];
     if (data.lead) texts.push(data.lead);
     if (data.lines) texts.push(...data.lines);
     else if (data.text) texts.push(data.text);
-    refs.badendLines.innerHTML = texts.map((t) => `<p class="badend__line">${t}</p>`).join('');
+    // 先放空段落，让打字机自己填；不能预填，否则会先整段出现再重打
+    refs.badendLines.innerHTML = texts.map(() => '<p class="badend__line"></p>').join('');
     const ps = [...refs.badendLines.querySelectorAll('.badend__line')];
 
-    clearTimeout(endingTypeTimer);
-    endingSkip = () => {
-      clearTimeout(endingTypeTimer);
-      endingTypeTimer = null;
-      ps.forEach((p, i) => { p.textContent = texts[i]; });
+    const showActions = () => {
+      refs.badendBack.hidden = false;
+      refs.badendGallery.hidden = !firstEndingDone();
     };
+
+    clearTimeout(endingTypeTimer);
     let li = 0;
     let ci = 0;
+    let ti = 0;
+    const typeTitle = () => {
+      if (ti < data.title.length) {
+        ti += 1;
+        refs.badendTitle.textContent = data.title.slice(0, ti);
+        endingTypeTimer = setTimeout(typeTitle, 26);
+      } else {
+        endingTypeTimer = null;
+        showActions();
+      }
+    };
     const tick = () => {
-      if (li >= ps.length) { endingTypeTimer = null; return; }
+      if (li >= ps.length) {
+        endingTypeTimer = setTimeout(typeTitle, 320);
+        return;
+      }
       const p = ps[li];
       const full = texts[li];
       if (ci < full.length) {
@@ -240,6 +291,13 @@ const ctx = {
         ci = 0;
         endingTypeTimer = setTimeout(tick, 260);
       }
+    };
+    endingSkip = () => {
+      clearTimeout(endingTypeTimer);
+      endingTypeTimer = null;
+      ps.forEach((p, i) => { p.textContent = texts[i]; });
+      refs.badendTitle.textContent = data.title;
+      showActions();
     };
     tick();
 
@@ -436,24 +494,23 @@ const ctx = {
     const s = store.get();
     store.dispatch({ type: 'READ_DOC', id });
     const doc = docOf(id);
-    if (doc && doc.clue && !s.clues.includes(doc.clue)) {
-      store.dispatch({ type: 'ADD_CLUE', id: doc.clue });
-      toast(`已收入线索：${clueView(doc.clue, store.get()).name}`);
+    if (doc && doc.clue) {
+      this.acquire({ clues: [doc.clue] });
       audio.play('combine-ok', { volume: 0.35 });
     }
     if (id === 'kaya-diary' && !s.flags.diaryRead) {
       this.setFlag('diaryRead');
-      this.done('q-diary');
-      this.quest('q-candle', '点一根蜡烛，准备去外面看看。');
     }
   },
 
   /** 关键词收录（黑话）：先只记下说法，去线索栏猜它指什么 */
   collectKeyword(word) {
     store.dispatch({ type: 'ADD_KEYWORD', word });
-    store.dispatch({ type: 'ADD_CLUE', id: 'kw:' + word });
     audio.play('page-turn');
-    toast(SLANG_COPY.collected(word), 'info', 3200);
+    this.acquire({
+      clues: ['kw:' + word],
+      note: SLANG_COPY.collected(word)
+    });
   },
 
   /** 组合：查配方表（阶段二接入，目前只有兜底反馈） */
@@ -475,9 +532,11 @@ const ctx = {
     if (state.flags.curtain) { audio.cutBgm(); return; }
     // 尾声的圣咏只认 chant.mp3
     if (state.flags.chantOn) { audio.bgm('chant', { volume: 0.5, fade: 900 }); return; }
-    // 杰特一进帐，BGM 就淡出退了；后面只剩风、石板和圣咏
+    // 杰特一进帐，BGM 就淡出退了；后面只剩风、石板和圣咏（本章不再恢复）
     if (state.flags.jettEntered) { audio.bgm(null); return; }
-    audio.bgm('bgm-explore', { volume: 0.14 });
+    // 开场独白还没退场：先安静，等内帐真正露出来再起
+    if (introOpen) { audio.bgm(null); return; }
+    audio.bgm(bgmPick, { volume: 0.11, fade: 2200 });
   }
 };
 // 尾声 / 档案要读 flags、放音效，装配时把上下文递进去
@@ -490,7 +549,6 @@ const RECIPES = [
     a: 'part-1', b: 'part-2',
     consume: ['part-1', 'part-2'],
     out: ['astrolabe'],
-    done: 'q-parts',
     msg: '两个零件咔嗒一声咬合，拼成了一台星盘。'
   },
   /* 阶段四：密信二 + 黑话对照表 → 求援信（对照表现在是道具） */
@@ -519,7 +577,6 @@ const RECIPES = [
     consume: ['acid'],
     done: 'q-decrypt',
     flag: 'goldVerified',
-    quest: ['q-out', '出去看看？'],
     msg: '强水淋上去，划痕冒了个泡就没了，石头本身却一点没动。这袋金币是劣货，甚至不是金币。'
   }
 ];
@@ -555,14 +612,11 @@ function tryRecipe(a, b) {
   const hit = RECIPES.find(r => (r.a === a && r.b === b) || (r.a === b && r.b === a));
   if (!hit) return false;
   (hit.consume || []).forEach(id => ctx.removeItem(id));
-  (hit.out || []).forEach(id => store.dispatch({ type: 'ADD_ITEM', id }));
-  (hit.clues || []).forEach(id => store.dispatch({ type: 'ADD_CLUE', id }));
+  ctx.acquire({ items: hit.out || [], clues: hit.clues || [], note: hit.msg || '成了。' });
   if (hit.done) ctx.done(hit.done);
   if (hit.flag) ctx.setFlag(hit.flag);
-  if (hit.quest) ctx.quest(hit.quest[0], hit.quest[1]);
   store.dispatch({ type: 'CLEAR_SLOTS' });
   audio.play('combine-ok');
-  toast(hit.msg || '成了。');
   return true;
 }
 
@@ -807,6 +861,8 @@ renderAll(store.get());
 ctx.refreshMetaUI();
 if (isNewGame) {
   prologue.play(PROLOGUE_LINES, () => {
+    introOpen = false;
+    ctx.audioLoop(store.get());   // 独白退场、内帐露出后再起 BGM
     ctx.quest('q-wake', '身上没有一点力气……先想办法恢复吧');
   });
 }

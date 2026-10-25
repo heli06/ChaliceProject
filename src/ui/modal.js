@@ -151,33 +151,163 @@ function groupByDate(blocks) {
  * 字体、纸张高度怎么变，每页都能刚好填满，不会碎成一堆半页。
  */
 function splitByHeight(blocks, body, limit) {
-  body.innerHTML = '';
-  const nodes = blocks.map(b => {
-    const node = blockNode(b);
-    body.appendChild(node);
-    return { b, node };
-  });
-
   const pages = [];
-  let cur = [];
-  let pageTop = 0;
+  let remaining = blocks.slice();
 
-  nodes.forEach(({ b, node }) => {
-    const top = node.offsetTop;
-    const bottom = top + node.offsetHeight;
-    if (cur.length && bottom - pageTop > limit) {
-      pages.push(cur);
-      cur = [];
-      pageTop = top;
+  while (remaining.length) {
+    body.innerHTML = '';
+    const page = [];
+    let pageTop = 0;
+    let consumed = 0;
+    let suffix = null;
+
+    for (let i = 0; i < remaining.length; i += 1) {
+      const b = remaining[i];
+      // 分隔线不落在续页页首，孤零零一条没有意义
+      if (b.t === 'rule' && !page.length) { consumed = i + 1; continue; }
+
+      const node = blockNode(b);
+      body.appendChild(node);
+      if (!page.length) pageTop = node.offsetTop;
+
+      if (body.scrollHeight > limit) {
+        body.removeChild(node);
+        if (b.t === 'p') {
+          const parts = splitParagraph(b, body, limit, pageTop);
+          if (parts) {
+            page.push(parts[0]);
+            suffix = parts[1];
+            consumed = i + 1;
+          } else if (!page.length) {
+            page.push(b);
+            consumed = i + 1;
+          } else {
+            consumed = i;
+          }
+        } else if (!page.length) {
+          // 单块就超出纸页（极长的规则 / 日期），保留整块让纸页自己滚
+          page.push(b);
+          consumed = i + 1;
+        } else {
+          consumed = i;
+        }
+        break;
+      }
+
+      page.push(b);
+      consumed = i + 1;
     }
-    // 分隔线不落在续页页首，孤零零一条没有意义
-    if (b.t === 'rule' && !cur.length) return;
-    cur.push(b);
-  });
-  if (cur.length) pages.push(cur);
+
+    if (suffix) remaining = [suffix, ...remaining.slice(consumed)];
+    else remaining = remaining.slice(consumed);
+
+    if (!page.length) {
+      // 防止空页死循环：至少把剩下第一块放上去
+      const first = remaining[0] || blocks[0];
+      if (first) page.push(first);
+      remaining = remaining.slice(1);
+    }
+    pages.push(page);
+  }
 
   body.innerHTML = '';
   return pages.length ? pages : [[]];
+}
+
+/** 把超出一页的段落按行切：前缀留在本页，后缀作为续页段落 */
+function splitParagraph(b, body, limit, pageTop) {
+  const node = blockNode(b);
+  body.appendChild(node);
+  const avail = limit - (node.offsetTop - pageTop);
+  if (avail <= 0) {
+    body.removeChild(node);
+    return null;
+  }
+
+  const total = node.textContent.length;
+  if (total < 2) {
+    body.removeChild(node);
+    return null;
+  }
+
+  const fullHtml = node.innerHTML;
+  let best = 0;
+  let lo = 1;
+  let hi = total;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const [pre] = cutHtml(node, mid);
+    node.innerHTML = pre;
+    if (node.offsetHeight <= avail) {
+      best = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  node.innerHTML = fullHtml;
+
+  if (!best) {
+    body.removeChild(node);
+    return null;
+  }
+
+  // 不把黑话 / 删除线从中间劈开：切点落在这些行内元素里时整体推到下一页
+  let cut = best;
+  const point = textPoint(node, cut);
+  if (point) {
+    const el = point.node.parentElement?.closest('.kw, s');
+    if (el) {
+      const r = document.createRange();
+      r.setStart(node, 0);
+      r.setEndBefore(el);
+      const before = r.toString().length;
+      if (before > 0 && before < cut) cut = before;
+    }
+  }
+
+  if (cut <= 0) {
+    body.removeChild(node);
+    return null;
+  }
+
+  const [pre, suf] = cutHtml(node, cut);
+  body.removeChild(node);
+  return [
+    { ...b, html: pre, cont: !!b.cont },
+    { ...b, html: suf, cont: true }
+  ];
+}
+
+function textPoint(node, count) {
+  let left = count;
+  const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const t = walker.currentNode;
+    if (left <= t.length) return { node: t, offset: left };
+    left -= t.length;
+  }
+  return null;
+}
+
+function cutHtml(node, count) {
+  const point = textPoint(node, count);
+  if (!point) return [node.innerHTML, ''];
+  const r = document.createRange();
+  r.setStart(node, 0);
+  r.setEnd(point.node, point.offset);
+  const pre = fragmentHtml(r.cloneContents());
+  const r2 = document.createRange();
+  r2.setStart(point.node, point.offset);
+  r2.setEnd(node, node.childNodes.length);
+  const suf = fragmentHtml(r2.cloneContents());
+  return [pre, suf];
+}
+
+function fragmentHtml(frag) {
+  const d = document.createElement('div');
+  d.appendChild(frag);
+  return d.innerHTML;
 }
 
 function blockNode(b) {
@@ -194,7 +324,8 @@ function blockNode(b) {
     p.className = b.hidden ? 'ghost is-hidden' : 'ghost';
     p.innerHTML = rich(b.v);
   } else {
-    p.innerHTML = rich(b.v);
+    p.innerHTML = b.html !== undefined ? b.html : rich(b.v);
+    if (b.cont) p.classList.add('is-cont');
   }
   return p;
 }
@@ -280,10 +411,12 @@ export function openInspect({ title, hint = '', tip = '', items = [], onPick }) 
     if (typeof kept === 'string') {
       note.hidden = false;
       note.textContent = kept;
+      if (it.removeOnTake && ctx.has(it.id)) row.remove();
       return;
     }
     if (kept === false) return;
     if (note) note.hidden = true;
+    if (it.removeOnTake && ctx.has(it.id)) { row.remove(); return; }
     row.classList.add('is-taken');
     const label = row.querySelector('.inspect__state');
     if (label) label.textContent = '已收下';
@@ -420,8 +553,6 @@ function solveSlang(word, btn) {
 
   const firstSolve = !ctx.state.items.includes(SLANG_TABLE_ID);
   ctx.dispatch({ type: 'SOLVE', id: `kw:${word}` });
-  // 对照表现在是道具：第一次猜对时进道具栏
-  if (firstSolve) ctx.dispatch({ type: 'ADD_ITEM', id: SLANG_TABLE_ID });
   // 旧存档里万一还在线索栏，顺手搬走
   if (ctx.state.clues.includes(SLANG_TABLE_ID)) {
     ctx.dispatch({ type: 'REMOVE_CLUE', id: SLANG_TABLE_ID });
@@ -431,13 +562,20 @@ function solveSlang(word, btn) {
   ctx.pulseDock('items');
 
   const all = slangSolvedList(ctx.state).length === SLANG_ORDER.length;
+  const solvedText = all ? SLANG_COPY.allRight : SLANG_COPY.right(word, entry.answer);
 
   // 先把"猜对了"这一下留在屏幕上，再翻成解密后的词条
   setTimeout(() => {
     if (!isModalOpen()) return;
     openClue(`kw:${word}`);
-    ctx.toast(all ? SLANG_COPY.allRight : SLANG_COPY.right(word, entry.answer), 'info', 3800);
   }, 460);
+
+  if (firstSolve) {
+    // 第一次猜对：对照表进道具栏；和"猜对了"合并成一张 toast
+    ctx.acquire({ items: [SLANG_TABLE_ID], note: solvedText });
+  } else {
+    ctx.toast(solvedText, 'info', 3800);
+  }
 }
 
 /* ---------------- 富文本 ---------------- */
@@ -450,9 +588,23 @@ function rich(text) {
 }
 
 function bindKeywords(root) {
+  const doc = currentDoc ? docOf(currentDoc) : null;
+  const allowed = doc?.collect ? new Set(doc.collect) : null;
+
   root.querySelectorAll('.kw').forEach(btn => {
     const word = btn.dataset.kw;
     if (ctx.state.keywords.includes(word)) btn.classList.add('is-taken');
+
+    // 这封文书只允许部分词进对照表：其余词点一下只提示去别处找
+    if (allowed && !allowed.has(word) && !ctx.state.keywords.includes(word)) {
+      btn.classList.add('is-elsewhere');
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        ctx.toast('这些词应该在其他地方也见过……', 'info', 3800);
+      });
+      return;
+    }
+
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (btn.classList.contains('is-taken')) {

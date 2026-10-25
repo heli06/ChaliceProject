@@ -91,9 +91,11 @@
   z-index: 3;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: .5cqw;
   padding: .55cqw 1.1cqw;
   font-size: .95cqw;
+  line-height: 1;
   letter-spacing: .22em;
   color: var(--paper-2);
   background: linear-gradient(180deg, rgba(52, 40, 26, .9), rgba(16, 12, 8, .95));
@@ -102,6 +104,7 @@
 }
 .panel__close i {
   width: 0; height: 0;
+  margin-top: -.05cqh;
   border-left: .45cqw solid transparent;
   border-right: .45cqw solid transparent;
   border-top: .5cqw solid currentColor;

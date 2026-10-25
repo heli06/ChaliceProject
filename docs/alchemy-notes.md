@@ -198,3 +198,12 @@ python tools/alchemy_e2e.py --shots      # 顺带存图到 tools/_qc/alchemy-*.p
 - **配方不上桌（2026-10 改）**：台角的 `.alchemy__recipe` 已移除，第一步只提示「手稿里写了配比」。三比一只能从「炼金术手稿」正文里读到；炼金台不再替玩家把答案摆在桌上。
 - **雾与软管**：白雾画在 canvas 上（`alchemyFx.js`，半径 37×grow、透明度 0.5），软管加粗到 9.5 / 5.4，液滴半径 6；雾的命中盒仍是 `.alchemy__puff` 的透明按钮（4.4cqw），和视觉半径不完全一致，点雾兜底的判定略宽。
 - **矮屏**：`@media (max-height: 640px)` 把纸页撑到 84cqh，并把器物按 cqw 缩小。**坑**：cqw 跟宽度、cqh 跟高度走，844×390 这种比例下碗 + 火盆按桌面尺寸会顶出舞台，必须单独缩；改尺寸后要用 `844×390` 复验。
+
+## 11. 兜底跳过与拖拽提示（2026-10 改）
+
+- **跳过不再常驻**：`.alchemy__skip` 默认 `opacity: 0; pointer-events: none`，不占交互；只有在 `u.fails >= 3` 或开台 90 秒后才加 `.is-ready` 淡入。`fails` 在错误配比（`grindOnce` 的 `recipeOk` 失败）和超温（`heat >= HEAT_OVER`）时累加；单纯「先放料」提示不算。
+- **跳过仍然发强水**：`finish(u, { skipped: true })`；`skipped` 不写 `alchemy` 成就。重开一局会重置 `fails` / `skipShown` / `skipTimer`。
+- **获得提示合并**：收瓶不再单独 toast；`ctx.acquire({ items: ['acid'], note: '收集瓶底……' })` 把叙事和「获得道具：一小滴强水」放进同一张 toast（toast 同时只显示一条）。
+- **拖拽提示**：`GOALS` 改成拖拽优先——「把罐子拖进陶碗（或点罐再点碗）」「把碗拖到火盆上」「按住收集罩拖到白雾上」；点击仍是等价备用操作。
+- **回归**：`alchemy_e2e -c skip` 先做 3 次错误配比，等 `.is-ready` 再点；`ending_e2e -c gate` 同样先制造 3 次失败。`alchemy_e2e -c main/recipe/close` 不变。
+- **坑**：跳过的 `opacity: 0` 不会让 Playwright 的 `is_visible()` 变 false，测试要读 `.is-ready` / `aria-hidden`，不要只读可见性。

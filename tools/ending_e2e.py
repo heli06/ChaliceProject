@@ -99,14 +99,27 @@ def run_gate(page):
     page.wait_for_timeout(600)
     assert card("带划痕的试金石").count() == 1, "没留下划痕"
 
-    # 炼金（跳过）拿强水
+    # 炼金：连续 3 次错误配比，兜底跳过才淡入
     card("完整的炼金套装").click()
     page.wait_for_timeout(250)
     page.evaluate("document.querySelector('[data-use=\"alchemy\"]').click()")
     page.wait_for_timeout(800)
-    page.click(".alchemy__skip")
+    for _ in range(3):
+        for _ in range(3):
+            page.locator('.alchemy__jar[data-mat="salt"]').click()
+            page.locator('.alchemy__bowl').click()
+        page.locator(".alchemy__pestle").click(force=True)
+        page.wait_for_timeout(80)
+        for _ in range(8):
+            page.locator(".alchemy__pestle").click(force=True)
+            page.wait_for_timeout(25)
+        page.wait_for_timeout(150)
+        page.locator(".alchemy__bowl").click()
+        page.wait_for_timeout(180)
+    assert page.locator(".alchemy__skip").evaluate("e => e.classList.contains('is-ready')"), "炼金 3 次失败后没出现跳过"
+    page.locator(".alchemy__skip").click(force=True)
     page.wait_for_timeout(900)
-    assert card("一小滴强水").count() == 1, "跳过炼金没发强水"
+    assert card("一小滴强水").count() == 1, "炼金兜底没发强水"
 
     # 条痕 + 强水 → 劣金现形
     card("带划痕的试金石").click()
@@ -294,8 +307,10 @@ def run_badend(page):
         page.wait_for_timeout(170)
 
     assert page.locator(".badend.is-on").is_visible(), "没进坏结局"
+    page.mouse.click(800, 200)          # 点空白补完打字机
+    page.wait_for_timeout(300)
     assert "附身的异端" in page.locator("#badend-title").inner_text(), page.locator("#badend-title").inner_text()
-    page.wait_for_timeout(900)          # 等黑场淡完再截
+    page.wait_for_timeout(600)          # 等黑场淡完再截
     shot(page, "08-badend")
 
     page.click("#badend-back")
