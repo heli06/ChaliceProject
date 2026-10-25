@@ -252,21 +252,21 @@ def run_astro(page):
     page.click('[data-act="read"]')
     page.wait_for_timeout(600)
     assert page.locator(".astro").get_attribute("data-step") == "done", page.locator("#astro-goal").inner_text()
-    assert "23:00" in page.locator("#astro-readout").inner_text(), page.locator("#astro-readout").inner_text()
+    assert "03:00" in page.locator("#astro-readout").inner_text(), page.locator("#astro-readout").inner_text()
     shot(page, "06-astro-done")
     assert flag(page, "timeRead"), "timeRead 未置位"
 
     page.locator('[data-act="close"]').click()
     page.wait_for_timeout(700)
     assert page.locator(".parley__text").is_visible(), "收起星盘后没接上杰特的对白"
-    assert "晨祷" in page.locator(".parley__text").inner_text(), page.locator(".parley__text").inner_text()
+    assert "夜课" in page.locator(".parley__text").inner_text(), page.locator(".parley__text").inner_text()
     # 杰特交代完圣餐礼就出帐，场景自动切到营门外（第二幕）
     for _ in range(10):
         page.mouse.click(800, 430)
         page.wait_for_timeout(300)
     page.wait_for_function("document.querySelector('#scene').dataset.scene === 'outside'", timeout=30000)
     shot(page, "07-outside")
-    print("    星盘通过：读数 23:00 → 第二幕")
+    print("    星盘通过：读数 03:00（夜课）→ 第二幕")
 
 
 def run_end(page):

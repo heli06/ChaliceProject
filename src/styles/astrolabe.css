@@ -32,6 +32,13 @@
   animation: sky-pulse 3.6s ease-in-out infinite;
 }
 .sky-core { fill: #ffffff; filter: drop-shadow(0 0 8px rgba(207, 230, 242, .95)); }
+.sky-name {
+  fill: rgba(207, 230, 242, .22);
+  font-size: 15px;
+  letter-spacing: .42em;
+  font-family: var(--font-serif);
+  text-anchor: middle;
+}
 @keyframes sky-pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 .sky-ground path { fill: #05070a; }
 .astro[data-step="align"] .astro__sky,
@@ -75,8 +82,6 @@
 .astro__disc {
   position: absolute;
   inset: 0;
-  transform: rotate(var(--sway, 0deg));
-  will-change: transform;
 }
 .astro__face { display: block; width: 100%; height: 100%; }
 .astro__face.is-out { animation: face-out .25s var(--ease-in-out) forwards; }
@@ -135,13 +140,14 @@
 .rete-ring { fill: none; stroke: #b08a44; stroke-width: 7; }
 .ecliptic { fill: none; stroke: rgba(200, 163, 90, .34); stroke-width: 2.4; stroke-dasharray: 12 10; }
 .rete-star line { stroke: rgba(240, 217, 163, .55); stroke-width: 1.6; }
+.rete-link { stroke: rgba(240, 217, 163, .22); stroke-width: 1.2; }
 .rete-star circle { fill: #f4e2b4; }
 .rete-star text { fill: rgba(240, 224, 190, .8); font-size: 20px; font-family: var(--font-serif); }
 .rete-star.is-key line { stroke: rgba(255, 240, 200, .95); stroke-width: 2.4; }
 .rete-star.is-key circle { fill: #fff6dd; filter: drop-shadow(0 0 5px rgba(240, 178, 74, .9)); }
 .rete-star.is-key text { fill: #ffe9b8; letter-spacing: .12em; }
-.sun-mark .sun-circle { fill: rgba(240, 178, 74, .92); }
-.sun-mark .sun-rays line { stroke: rgba(240, 178, 74, .7); stroke-width: 1.6; }
+.sun-mark .sun-circle { fill: rgba(240, 178, 74, .22); stroke: #f0b24a; stroke-width: 2; }
+.sun-mark .sun-rays line { stroke: rgba(240, 178, 74, .75); stroke-width: 1.8; }
 
 .rule__sight { stroke: #fff3d0; stroke-width: 2; }
 .rule-hub { fill: #2a2014; stroke: #c8a35a; stroke-width: 2; }
@@ -278,22 +284,6 @@
   background: rgba(16, 12, 8, .7);
 }
 .astro__nudge:hover { color: var(--amber); border-color: var(--gold); }
-.astro__hold {
-  padding: .7cqh 1.5cqw;
-  font-size: max(.95cqw, 12px);
-  letter-spacing: .22em;
-  color: rgba(200, 163, 90, .85);
-  border: 1px solid rgba(200, 163, 90, .4);
-  border-radius: 999px;
-  background: rgba(14, 11, 7, .6);
-  transition: color .15s, border-color .15s, box-shadow .15s;
-}
-.astro__hold.is-hold {
-  color: #ffe9b8;
-  border-color: rgba(240, 178, 74, .9);
-  box-shadow: 0 0 1.4cqw rgba(240, 178, 74, .45);
-}
-
 .astro__skip {
   position: absolute;
   top: 1.5cqh;
@@ -322,4 +312,8 @@
   .rete-star text { font-size: 30px; }
   .astro__motto { font-size: 24px; letter-spacing: 6px; }
   .alidade .vernier text { font-size: 22px; }
+
+  /* 手指要按得中：主按钮与微调键都撑到 44px */
+  .astro__actions .btn, .astro__actions .astro__act { min-height: 44px; }
+  .astro__nudge { width: 44px; height: 44px; }
 }

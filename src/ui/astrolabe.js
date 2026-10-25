@@ -1,20 +1,23 @@
 /**
  * 星盘（重做版）：全屏的一件黄铜仪器
  *
+ * 时间：1420 年五月初（儒略历）凌晨三点，夜课（Matins）的时辰。
+ * 那一刻 Mizar 在西北约 45°，正在落下；太阳在地平线下 11°，天边刚泛白。
+ *
  * 玩家做的三步，都是仪器上真实存在的动作：
- *   1. 照准：星盘挂在铜环上会晃。拖动照准仪，让它的延长线压住开阳，夹紧读数。
- *      读数来自 limb 上的游标，不是"判定角差"；晃着夹紧，读出的数就是歪的。
+ *   1. 照准：拖动照准仪，让它的延长线压住 Mizar，夹紧读数。
+ *      读数来自 limb 上的游标，不是"判定角差"。
  *   2. 翻面：正面是北纬 49.7° 的立体投影盘面（比尔森），上面有高度圈、方位线和星网。
- *   3. 对网读时：转星网，让开阳的指针压住刚读出那道高度圈；再拨规则尺到太阳记号，
+ *   3. 对网读时：转星网，让 Mizar 的指针压住刚读出那道高度圈；再拨规则尺到太阳记号，
  *      时环才给出时辰。高度读歪了，最后就落在别的钟点，由剧情点出来，不弹"错误"。
  *
+ * 时环：0 点在下、6 点左、12 点上、18 点右（顺时针），指针指到哪就是几点。
  * 右上角留了「跳过」：万一有 bug 或玩不动，直接记下 timeRead，不卡关。
  */
 let ctx = null;
 let root = null;
 let solvedCb = null;
 let raf = 0;
-let lastTs = 0;
 let timers = [];
 
 const at = (ms, fn) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
@@ -23,28 +26,33 @@ const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
 const D2R = Math.PI / 180;
 const R2D = 180 / Math.PI;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-/** 系统里关掉动画的：不让盘面晃，省得读数全凭运气 */
-const REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 /* ---------------- 天文常数 ---------------- */
-const LAT = 49.7;                 // 比尔森
-const ALT_TARGET = 45;            // 天上的开阳，高度角 45°
-const HOUR_TARGET = 23;
-const STAR = { name: '开阳', ra: 13.40, dec: 54.93 };
-const SUN = { ra: 13.50, dec: -9.2 };   // 十月中旬，太阳在天秤座
+/**
+ * 时间定在 1420 年五月初（儒略历），凌晨三点——夜课（Matins）的时辰。
+ * 那一刻：Mizar 在西北约 45°，正在往下走；太阳在地平线下约 11°，天边刚泛白。
+ */
+const LAT = 49.7;                       // 比尔森
+const ALT_TARGET = 45;                  // 天上的 Mizar，高度角 45°
+const HOUR_TARGET = 3;                  // 读到的时辰：03:00
+const STAR = { name: 'Mizar', ra: 13.40, dec: 54.93 };
+const SUN = { ra: 3.54, dec: 18.0 };    // 五月初，太阳在金牛/白羊之间
 
-/** 开阳在高度 45° 时的时角（东侧，取负） */
+/** Mizar 在高度 45° 时的时角（西侧，取正：正在落下） */
 const H_CORRECT = (() => {
   const c = (Math.sin(ALT_TARGET * D2R) - Math.sin(LAT * D2R) * Math.sin(STAR.dec * D2R))
     / (Math.cos(LAT * D2R) * Math.cos(STAR.dec * D2R));
-  return -Math.acos(clamp(c, -1, 1)) * R2D;
+  return Math.acos(clamp(c, -1, 1)) * R2D;
 })();
-const H_START = H_CORRECT + 26;   // 一开始星还高着，要往下转
+const H_START = H_CORRECT + 26;   // 开局星还压在下面（约 33°），要往上转
 const H_MIN = H_CORRECT - 28;
 const H_MAX = H_CORRECT + 28;
-/** 太阳相对开阳的时角差（度） */
+/** 太阳相对 Mizar 的时角差（度） */
 const SUN_DH = (STAR.ra - SUN.ra) * 15;
-const PSI_23 = 90 - (H_CORRECT + SUN_DH);   // 23:00 在时环上的方位角
+/** 时环的零点：0 点在下、6 点左、12 点上、18 点右；ψ = 270 - 15h */
+const hourAngle = (h) => 270 - h * 15;
+/** 时角 H 对应的太阳方位角（规则尺要压的地方） */
+const sunPsi = (H) => 90 - (H + SUN_DH);
 
 /** 某赤纬、时角处的高度角 */
 function altOf(dec, H) {
@@ -108,16 +116,17 @@ function azimuthPath(A) {
 }
 
 /* ---------------- 星表 ---------------- */
+/** 大熊座的勺子：西方命名（1420 年的星盘上刻的也是这类拉丁/俗名） */
 const DIPPER = [
-  ['天枢', 11.062, 61.75, 1.8],
-  ['天璇', 11.031, 56.38, 2.4],
-  ['天玑', 11.897, 53.69, 2.4],
-  ['天权', 12.257, 57.03, 3.3],
-  ['玉衡', 12.900, 55.96, 1.8],
-  ['开阳', 13.398, 54.93, 2.2],
-  ['摇光', 13.792, 49.31, 1.9]
+  ['Dubhe', 11.062, 61.75, 1.8],
+  ['Merak', 11.031, 56.38, 2.4],
+  ['Phecda', 11.897, 53.69, 2.4],
+  ['Megrez', 12.257, 57.03, 3.3],
+  ['Alioth', 12.900, 55.96, 1.8],
+  ['Mizar', 13.398, 54.93, 2.2],
+  ['Alkaid', 13.792, 49.31, 1.9]
 ];
-/** 星网上的星：以开阳为锚，按时角差摆位 */
+/** 星网上的星：以 Mizar 为锚，按时角差摆位 */
 function reteStar(ra, dec, H) {
   return platePoint(dec, H + (STAR.ra - ra) * 15);
 }
@@ -141,9 +150,9 @@ function sunPoint(H) {
 
 /* ---------------- 文案 ---------------- */
 const GOAL = {
-  sight: '举起星盘，让照准仪的延长线压住开阳——北斗勺柄中间那颗。',
+  sight: '举起星盘，让照准仪的延长线压住 Mizar——大熊座勺柄中间那颗。',
   readBack: '读到了。把盘翻过来，正面才有能读时辰的星网。',
-  align: '转星网，让开阳的指针压住刚才读出那道高度圈。',
+  align: '转星网，让 Mizar 的指针压住刚才读出那道高度圈。',
   rule: '星网咬住了。把规则尺拨到太阳记号上，时环才读得出时辰。',
   result: ''
 };
@@ -157,13 +166,9 @@ function freshState() {
     alt: 34,               // 照准仪在仪器内的角度
     reading: null,         // 夹紧时读到的数
     H: H_START,            // 星网时角
-    rule: PSI_23 + 62,     // 规则尺方位角
+    rule: sunPsi(H_START) + 52,   // 规则尺方位角（开局偏在太阳记号一侧）
     ruleOn: false,
     locked: false,
-    sway: 0,
-    swayT: 0.4,
-    amp: 0.55,
-    hold: false,
     drag: null,
     fails: 0,
     done: false,
@@ -180,9 +185,8 @@ function fmtDMS(v) {
   return `${d}°${String(m).padStart(2, '0')}′`;
 }
 function hourFromPsi(psi) {
-  let h = HOUR_TARGET + (PSI_23 - psi) / 15;
-  h = ((h % 24) + 24) % 24;
-  return h;
+  let h = (270 - psi) / 15;
+  return ((h % 24) + 24) % 24;
 }
 function fmtHour(h) {
   h = ((h % 24) + 24) % 24;
@@ -204,7 +208,7 @@ function mulberry32(a) {
 const SKY_W = 1600;
 const SKY_H = 900;
 const EYE = { x: 800, y: 545 };                 // 视点：也是星盘圆心
-const STAR_POS = { x: 1132, y: 213 };           // 开阳：从视点看正好 45°
+const STAR_POS = { x: 1132, y: 213 };           // Mizar：从视点看正好 45°（西北）
 const SKY_K = 8.4;                              // 星空每度多少像素
 
 function skyMarkup() {
@@ -247,14 +251,22 @@ function skyMarkup() {
         <stop offset="55%" stop-color="rgba(0,0,0,0)"></stop>
         <stop offset="100%" stop-color="rgba(0,0,0,.78)"></stop>
       </radialGradient>
+      <!-- 天快亮了：东边（画面左下）压着一层极淡的曙色 -->
+      <radialGradient id="astro-dawn" cx="12%" cy="96%" r="46%">
+        <stop offset="0" stop-color="rgba(150,178,210,.26)"></stop>
+        <stop offset="45%" stop-color="rgba(110,140,180,.10)"></stop>
+        <stop offset="100%" stop-color="rgba(0,0,0,0)"></stop>
+      </radialGradient>
     </defs>
     <rect width="${SKY_W}" height="${SKY_H}" fill="url(#astro-sky)"></rect>
     <g fill="#cfe6f2">${dust.join('')}</g>
+    <rect width="${SKY_W}" height="${SKY_H}" fill="url(#astro-dawn)"></rect>
     <g class="sky-dipper">
       ${lines}
       ${stars}
       <circle class="sky-ring" cx="${STAR_POS.x}" cy="${STAR_POS.y}" r="21"></circle>
       <circle class="sky-core" cx="${STAR_POS.x}" cy="${STAR_POS.y}" r="3.6"></circle>
+      <text class="sky-name" x="1060" y="122">URSA MAJOR</text>
     </g>
     <rect width="${SKY_W}" height="${SKY_H}" fill="url(#astro-glow)"></rect>
     <g class="sky-ground">
@@ -345,7 +357,7 @@ function backSvg() {
 
     <g class="astro__engrave" opacity=".6">
       <circle cx="500" cy="500" r="300" fill="none" stroke-dasharray="2 7"></circle>
-      <text x="500" y="790" text-anchor="middle" class="astro__motto">HORIZON · BILIN</text>
+      <text x="500" y="790" text-anchor="middle" class="astro__motto">HORIZON · PILSEN</text>
     </g>
 
     <g id="alidade" class="alidade" filter="url(#brass-shadow)">
@@ -391,34 +403,40 @@ function frontSvg(reading, H) {
   for (let A = 0; A < 360; A += 30) azis.push(`<path class="azi" d="${azimuthPath(A)}"></path>`);
   const horizon = `<path class="horizon" d="${almuPath(0)}"></path>`;
 
+  // 24 小时盘：0 在下、6 在左、12 在上、18 在右，每格 1 小时、每 3 小时刻数字
   const hourTicks = [];
   const hourNums = [];
   for (let hh = 0; hh < 24; hh += 1) {
-    const a = PSI_23 + (hh - HOUR_TARGET) * 15;
-    const p1 = polar(a, 398);
-    const p2 = polar(a, hh % 3 === 0 ? 372 : 384);
+    const a = hourAngle(hh);
+    const p1 = polar(a, 400);
+    const p2 = polar(a, hh % 3 === 0 ? 374 : 386);
     hourTicks.push(`<line class="hour-tick${hh % 3 === 0 ? ' is-long' : ''}" x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}"></line>`);
     if (hh % 3 === 0) {
-      const p = polar(a, 360);
-      hourNums.push(`<text class="hour-num" x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" transform="rotate(${90 - a} ${p.x.toFixed(1)} ${p.y.toFixed(1)})">${hh}</text>`);
+      const p = polar(a, 356);
+      hourNums.push(`<text class="hour-num" x="${p.x.toFixed(1)}" y="${(p.y + 7).toFixed(1)}">${hh}</text>`);
     }
   }
 
+  const retePts = DIPPER.map(([name, ra, dec, mag]) => ({ name, mag, p: reteStar(ra, dec, H_START) }))
+    .filter((it) => isFinite(it.p.x));
+  const reteLinks = [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]]
+    .map(([a, b]) => retePts[a] && retePts[b]
+      ? `<line class="rete-link" x1="${retePts[a].p.x.toFixed(1)}" y1="${retePts[a].p.y.toFixed(1)}" x2="${retePts[b].p.x.toFixed(1)}" y2="${retePts[b].p.y.toFixed(1)}"></line>`
+      : '').join('');
+
   const rete = [];
-  DIPPER.forEach(([name, ra, dec, mag]) => {
-    const p = reteStar(ra, dec, H_START);
-    if (!isFinite(p.x)) return;
+  retePts.forEach(({ name, mag, p }) => {
     const a = Math.atan2(CY - p.y, p.x - CX) * R2D;
-    const tip = polar(a, p.r + (name === '开阳' ? 64 : 50));
-    // 开阳的名字摆在刀刃侧面，别跟本来就同方位的太阳记号撞在一起
+    const tip = polar(a, p.r + (name === 'Mizar' ? 64 : 50));
+    // Mizar 的名字摆在刀刃侧面，别跟本来就同方位的太阳记号撞在一起
     const lp = polar(a, p.r + 26);
     const lx = lp.x + Math.cos((a + 90) * D2R) * 16;
     const ly = lp.y - Math.sin((a + 90) * D2R) * 16;
     rete.push(`
-      <g class="rete-star${name === '开阳' ? ' is-key' : ''}">
+      <g class="rete-star${name === 'Mizar' ? ' is-key' : ''}">
         <line x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${tip.x.toFixed(1)}" y2="${tip.y.toFixed(1)}"></line>
         <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(2.6 - mag * 0.25).toFixed(1)}"></circle>
-        ${name === '开阳' ? `<text x="${lx.toFixed(1)}" y="${(ly + 5).toFixed(1)}" text-anchor="middle">开阳</text>` : ''}
+        ${name === 'Mizar' ? `<text x="${lx.toFixed(1)}" y="${(ly + 5).toFixed(1)}" text-anchor="middle">Mizar</text>` : ''}
       </g>`);
   });
   const sun = sunPoint(H_START);
@@ -467,13 +485,14 @@ function frontSvg(reading, H) {
     <g id="rete" class="rete" filter="url(#rete-shadow)">
       <circle cx="500" cy="500" r="336" class="rete-ring"></circle>
       <path class="ecliptic" d="${eclipticPath(H_START)}"></path>
+      ${reteLinks}
       ${rete.join('')}
       <g class="sun-mark" transform="translate(${sun.x.toFixed(1)} ${sun.y.toFixed(1)})">
-        <circle r="9" class="sun-circle"></circle>
+        <circle r="16" class="sun-circle"></circle>
         <g class="sun-rays">${Array.from({ length: 8 }, (_, i) => {
           const a = i * 45;
-          const p1 = { x: Math.cos(a * D2R) * 13, y: Math.sin(a * D2R) * 13 };
-          const p2 = { x: Math.cos(a * D2R) * 20, y: Math.sin(a * D2R) * 20 };
+          const p1 = { x: Math.cos(a * D2R) * 21, y: Math.sin(a * D2R) * 21 };
+          const p2 = { x: Math.cos(a * D2R) * 33, y: Math.sin(a * D2R) * 33 };
           return `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}"></line>`;
         }).join('')}</g>
       </g>
@@ -482,8 +501,8 @@ function frontSvg(reading, H) {
     <g id="rule" class="rule">
       <rect x="512" y="492" width="308" height="16" rx="6" fill="url(#rete-gold)"></rect>
       <rect x="512" y="492" width="308" height="3" fill="#fff6dd" opacity=".4"></rect>
-      <path class="rule__tip" d="M820 490 L868 500 L820 510 Z" fill="url(#rete-gold)"></path>
-      <line class="rule__sight" x1="512" y1="500" x2="840" y2="500"></line>
+      <path class="rule__tip" d="M820 490 L840 500 L820 510 Z" fill="url(#rete-gold)"></path>
+      <line class="rule__sight" x1="512" y1="500" x2="830" y2="500"></line>
       <circle cx="500" cy="500" r="22" class="rule-hub"></circle>
     </g>
     <circle cx="500" cy="500" r="7" fill="#f0d9a3"></circle>
@@ -559,7 +578,7 @@ export function openAstrolabe({ onSolved } = {}) {
       <div class="astro__disc" data-face="back">${backSvg()}</div>
     </div>
     <div class="astro__scope" data-mode="sight" aria-hidden="true">${scopeMarkup('sight')}</div>
-    <p class="astro__kicker">外帐 · 子夜</p>
+    <p class="astro__kicker">外帐 · 夜课</p>
     <button class="astro__skip" type="button" data-act="skip">跳过 ›</button>
     <div class="astro__hud">
       <p class="astro__goal" id="astro-goal"></p>
@@ -572,7 +591,6 @@ export function openAstrolabe({ onSolved } = {}) {
   paintAlidade();
   setStep('sight');
   bindEvents();
-  lastTs = 0;
   raf = requestAnimationFrame(loop);
   ctx.play('brass-ring', { volume: 0.35 });
   armHint();
@@ -615,23 +633,16 @@ function paintDisc() {
   else { paintRete(); paintRule(); }
 }
 
-function loop(ts) {
+function loop() {
   if (!root) return;
-  const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
-  lastTs = ts;
-  S.swayT += dt;
-  const target = S.hold ? 0.035 : (S.drag ? 0.42 : 0.15);
-  S.amp += (target - S.amp) * Math.min(1, dt * (S.hold ? 9 : 2.4));
-  S.sway = REDUCED ? 0 : S.amp * Math.sin(S.swayT * 1.85 + 0.5) + S.amp * 0.16 * Math.sin(S.swayT * 4.6);
-  root.querySelector('.astro__disc').style.setProperty('--sway', `${S.sway.toFixed(3)}deg`);
 
   // 照准仪的延长线：贴着盘沿往外指，对上星的时候最明显
   const line = root.querySelector('#sightline');
-  const a = (S.alt + S.sway) * D2R;
+  const a = S.alt * D2R;
   line.setAttribute('x2', (EYE.x + Math.cos(a) * 1200).toFixed(0));
   line.setAttribute('y2', (EYE.y - Math.sin(a) * 1200).toFixed(0));
   const near = Math.abs(S.alt - ALT_TARGET);
-  line.style.opacity = (S.step === 'sight' && (S.drag || near < 12)) ? String(clamp(0.5 - near * 0.025, 0.12, 0.5)) : '0';
+  line.style.opacity = (S.step === 'sight' && (S.drag || near < 12)) ? String(clamp(0.62 - near * 0.03, 0.15, 0.62)) : '0';
 
   updateScope();
   raf = requestAnimationFrame(loop);
@@ -644,10 +655,11 @@ function updateScope() {
   if (mode === 'sight') {
     if (!star) return;
     const err = S.alt - ALT_TARGET;                 // 正 = 抬高了
-    const y = clamp(100 + err * 46, 4, 196);
+    const y = clamp(100 + err * 46, 6, 194);
     star.setAttribute('cy', y.toFixed(1));
-    star.style.opacity = Math.abs(err) > 2.6 ? '0' : '1';
-    star.classList.toggle('is-locked', Math.abs(err) < 0.12 && S.amp < 0.12);
+    // 星星跑到镜筒边缘时压暗但不消失：告诉玩家该往哪边转
+    star.style.opacity = Math.abs(err) > 4.5 ? '0.42' : '1';
+    star.classList.toggle('is-locked', Math.abs(err) < 0.12);
   } else if (mode === 'ring') {
     if (!star) return;
     const gap = altOf(STAR.dec, S.H) - S.reading;
@@ -673,9 +685,7 @@ function setStep(step) {
   if (step === 'sight') {
     root.querySelector('.astro__scope').hidden = false;
     setScope('sight');
-    actions.innerHTML = `
-      <button class="astro__hold" type="button" data-hold="1">稳住</button>
-      <button class="btn btn--primary astro__act" type="button" data-act="clamp">夹紧读数</button>`;
+    actions.innerHTML = `<button class="btn btn--primary astro__act" type="button" data-act="clamp">夹紧读数</button>`;
   } else if (step === 'readBack') {
     setScope('scale');
     readout.hidden = false;
@@ -719,8 +729,8 @@ function armHint() {
   const step = S.step;
   S.hintTimer = setTimeout(() => {
     if (!root || S.step !== step) return;
-    if (step === 'sight') say('拖盘面转照准仪；按住「稳住」把晃压下去再读数。');
-    else if (step === 'align') say('星网是活的：转它的时候，开阳会跟着走。');
+    if (step === 'sight') say('拖盘面转照准仪，让延长线压住 Mizar。');
+    else if (step === 'align') say('星网是活的：转它的时候，Mizar 会跟着走。');
     else if (step === 'rule') say('规则尺要压住太阳记号，时环上的数才算数。');
   }, step === 'sight' ? 16000 : 14000);
 }
@@ -763,7 +773,7 @@ function bindEvents() {
     if (!S.drag || e.pointerId !== S.drag.id) return;
     if (S.drag.mode === 'alt') {
       const before = S.alt;
-      S.alt = clamp(upAngle(e) + S.sway, 0, 90);
+      S.alt = clamp(upAngle(e), 0, 90);
       paintAlidade();
       if (Math.abs(S.alt - before) > 0) tickSound();
     } else if (S.drag.mode === 'rete') {
@@ -774,7 +784,7 @@ function bindEvents() {
     } else if (S.drag.mode === 'rule') {
       let a = S.drag.rule - (turnAngle(e) - S.drag.a);
       S.rule = a;
-      const sunA = 90 - (S.H + SUN_DH);
+      const sunA = sunPsi(S.H);
       S.ruleOn = Math.abs(((S.rule - sunA + 540) % 360) - 180) < 1.4;
       if (S.ruleOn) S.rule = sunA;
       paintRule();
@@ -803,35 +813,12 @@ function bindEvents() {
     else if (btn.dataset.nudge) nudge(Number(btn.dataset.nudge));
   });
 
-  // 按住不放 = 屏息：摆幅压到 0.035°
-  const holdBtn = () => root?.querySelector('[data-hold]');
-  root.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('[data-hold]')) {
-      S.hold = true;
-      e.target.closest('[data-hold]').setPointerCapture?.(e.pointerId);
-      e.target.closest('[data-hold]').classList.add('is-hold');
-    }
-  });
-  root.addEventListener('pointerup', () => {
-    S.hold = false;
-    holdBtn()?.classList.remove('is-hold');
-  });
-  root.addEventListener('pointercancel', () => {
-    S.hold = false;
-    holdBtn()?.classList.remove('is-hold');
-  });
-
   window.addEventListener('keydown', onKey);
 }
 
 function onKey(e) {
   if (!root) return;
-  if (e.key === ' ' || e.key === 'Enter') {
-    if (e.key === ' ') {
-      S.hold = true;
-      e.preventDefault();
-      return;
-    }
+  if (e.key === 'Enter') {
     if (S.step === 'sight') doClamp();
     else if (S.step === 'readBack') doFlip();
     else if (S.step === 'align') doLock();
@@ -853,7 +840,7 @@ function onKey(e) {
     paintRete();
   } else if (S.step === 'rule') {
     S.rule += dir * step;
-    const sunA = 90 - (S.H + SUN_DH);
+    const sunA = sunPsi(S.H);
     S.ruleOn = Math.abs(((S.rule - sunA + 540) % 360) - 180) < 1.4;
     if (S.ruleOn) S.rule = sunA;
     paintRule();
@@ -861,18 +848,13 @@ function onKey(e) {
   tickSound();
 }
 
-function onKeyUp(e) {
-  if (e.key === ' ' && S) S.hold = false;
-}
-window.addEventListener('keyup', onKeyUp);
-
 function nudge(dir) {
   if (S.step === 'align') {
     S.H = clamp(S.H + dir * 0.25, H_MIN, H_MAX);
     paintRete();
   } else if (S.step === 'rule') {
     S.rule += dir * 0.5;
-    const sunA = 90 - (S.H + SUN_DH);
+    const sunA = sunPsi(S.H);
     if (Math.abs(((S.rule - sunA + 540) % 360) - 180) < 1.4) {
       S.rule = sunA;
       S.ruleOn = true;
@@ -903,17 +885,15 @@ function doClamp() {
   // 照门里压根没星的时候别让人夹：读出来也够不到盘面上那道圈，会卡死
   if (Math.abs(S.alt - ALT_TARGET) > 12) {
     ctx.play('denied', { volume: 0.25 });
-    say('照门里空着。先把开阳对进照门，再夹。', 'warn');
+    say('照门里空着。先把 Mizar 对进照门，再夹。', 'warn');
     return;
   }
   S.reading = Math.round(S.alt * 10) / 10;
-  S.hold = false;
-  root.querySelector('[data-hold]')?.classList.remove('is-hold');
   ctx.play('brass-lock', { volume: 0.6 });
   setStep('readBack');
   const err = S.reading - ALT_TARGET;
   if (Math.abs(err) <= 0.35) {
-    say(`咔。${fmtDMS(S.reading)}——正好压住开阳。`, 'ok');
+    say(`咔。${fmtDMS(S.reading)}——正好压住 Mizar。`, 'ok');
   } else if (err < 0) {
     say(`咔。${fmtDMS(S.reading)}。照准仪压低了，星在照门上面。`, 'warn');
   } else {
@@ -951,7 +931,7 @@ function doLock() {
   }
   S.locked = true;
   ctx.play('brass-lock', { volume: 0.6 });
-  const sunA = 90 - (S.H + SUN_DH);
+  const sunA = sunPsi(S.H);
   S.rule = sunA + 52;
   paintRule();
   setStep('rule');
@@ -960,7 +940,7 @@ function doLock() {
 
 function doRead() {
   if (S.step !== 'rule') return;
-  const sunA = 90 - (S.H + SUN_DH);
+  const sunA = sunPsi(S.H);
   const onSun = Math.abs(((S.rule - sunA + 540) % 360) - 180) < 1.4;
   if (!onSun) {
     ctx.play('denied', { volume: 0.25 });
@@ -986,7 +966,7 @@ function doRead() {
   readout.innerHTML = `<span>高度角 ${fmtDMS(S.reading)}</span><b>${fmtHour(hour)}</b>`;
   root.querySelector('#astro-goal').textContent =
     `${late ? '晚了' : '早了'} ${Math.abs(diffMin)} 分钟。`
-    + `${late ? '天都快亮了，你眼睛长哪去了。' : '这个时辰，晨祷还没开始。'}`
+    + `${late ? '夜课都快开始了，你眼睛长哪去了。' : '这个时辰，夜课还没开始。'}`
     + '……再照一次。';
   root.querySelector('#astro-actions').innerHTML =
     `<button class="btn btn--primary astro__act" type="button" data-act="retry">重新照准</button>`;
@@ -1021,7 +1001,7 @@ function finish(hour) {
   const readout = root.querySelector('#astro-readout');
   readout.hidden = false;
   readout.innerHTML = `<span>高度角 ${fmtDMS(S.reading)}</span><b>${fmtHour(hour)}</b>`;
-  root.querySelector('#astro-goal').textContent = '子时三刻。快到晨祷的时辰了。';
+  root.querySelector('#astro-goal').textContent = '大概是夜课的时候。';
   root.querySelector('#astro-actions').innerHTML =
     `<button class="btn btn--primary astro__act" type="button" data-act="close">收起星盘</button>`;
   root.dataset.step = 'done';
