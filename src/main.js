@@ -14,6 +14,7 @@ import { initAstrolabe, openAstrolabe } from './ui/astrolabe.js';
 import { initToast, toast } from './ui/toast.js';
 import { initPrologue } from './ui/prologue.js';
 import { initEpilogue, playEpilogue } from './ui/epilogue.js';
+import { initTitle, showTitle } from './ui/title.js';
 import { initArchive, openArchive, closeArchive, isArchiveOpen } from './ui/archive.js';
 import { ENDINGS } from './data/endings.js';
 import {
@@ -65,6 +66,8 @@ const store = createStore(jumped || saved || createInitialState());
 const isNewGame = !saved && !jumped;
 /** 开场独白期间不放 BGM；独白完全退场后才起 */
 let introOpen = isNewGame;
+/** 标题页期间也不放 BGM；点开始/继续后才交给场景 */
+let titleOpen = !jumped;
 
 /* 临时试听：?bgm=cathedral|shadows|forest|explore，选定后删掉这个映射 */
 const BGM_CHOICES = {
@@ -537,8 +540,8 @@ const ctx = {
     if (state.flags.chantOn) { audio.bgm('chant', { volume: 0.5, fade: 900 }); return; }
     // 杰特一进帐，BGM 就淡出退了；后面只剩风、石板和圣咏（本章不再恢复）
     if (state.flags.jettEntered) { audio.bgm(null); return; }
-    // 开场独白还没退场：先安静，等内帐真正露出来再起
-    if (introOpen) { audio.bgm(null); return; }
+    // 标题页 / 开场独白期间先安静，等真正进入游戏再起
+    if (titleOpen || introOpen) { audio.bgm(null); return; }
     audio.bgm(bgmPick, { volume: 0.11, fade: 2200 });
   }
 };
@@ -862,20 +865,63 @@ window.addEventListener('keydown', (e) => {
 syncAudioUI();
 renderAll(store.get());
 ctx.refreshMetaUI();
-if (isNewGame) {
+
+/* ---------- 标题页 ---------- */
+const startGame = () => {
+  titleOpen = false;
+  introOpen = true;
   prologue.play(PROLOGUE_LINES, () => {
     introOpen = false;
     ctx.audioLoop(store.get());   // 独白退场、内帐露出后再起 BGM
     ctx.quest('q-wake', '身上没有一点力气……先想办法恢复吧');
   });
+};
+
+const continueGame = () => {
+  titleOpen = false;
+  ctx.audioLoop(store.get());
+  if (store.get().flags.communionStarted) {
+    setTimeout(() => ctx.playEpilogue(), 300);
+  } else if (store.get().scene === 'outside' && !store.get().flags.communionStarted) {
+    setTimeout(() => ctx.enterCommune(), 300);
+  }
+};
+
+initTitle({
+  root: $('title'),
+  start: $('title-start'),
+  continue: $('title-continue'),
+  newGame: $('title-new'),
+  archive: $('title-archive'),
+  settings: $('title-settings'),
+  settingsPanel: $('title-settings-panel'),
+  settingsClose: $('title-settings-close'),
+  sfx: $('title-sfx'),
+  bgm: $('title-bgm'),
+  confirm: $('title-confirm'),
+  confirmYes: $('title-confirm-yes'),
+  confirmNo: $('title-confirm-no')
+}, {
+  onStart: startGame,
+  onContinue: continueGame,
+  onNew: () => {
+    clearSave();
+    location.replace(location.pathname);
+  },
+  onArchive: () => openArchive('endings')
+});
+
+if (!jumped) {
+  showTitle({ hasSave: !!saved, firstEnding: firstEndingDone() });
 }
-// 尾声进行到一半刷新：接着放，别把人晾在空营门外
-if (store.get().flags.communionStarted) {
-  setTimeout(() => ctx.playEpilogue(), 700);
-}
-// 停在营门外的过场里刷新：把第二幕重演一遍（否则只剩一张静止的底图）
-if (!isNewGame && store.get().scene === 'outside' && !store.get().flags.communionStarted) {
-  setTimeout(() => ctx.enterCommune(), 600);
+
+// 只有跳关（无标题页）才在这里接着播放尾声 / 重演营门外
+if (jumped) {
+  if (store.get().flags.communionStarted) {
+    setTimeout(() => ctx.playEpilogue(), 700);
+  } else if (store.get().scene === 'outside' && !store.get().flags.communionStarted) {
+    setTimeout(() => ctx.enterCommune(), 600);
+  }
 }
 if (jumped) {
   const mode = String(params.get('dev') || '').toLowerCase();

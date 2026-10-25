@@ -64,8 +64,8 @@ export const SLANG_COPY = {
   tagSolved: '黑话 · 已解开',
   tagTable: '黑话 · 对照表',
   ask: '猜一猜，在某些特殊语境下，它指的是什么？',
-  wrong: '不对。再想想————',
-  unsolved: '这是营里的黑话。说法已经记下了，但还不清楚它在这儿指什么——点一下，试着猜猜看。',
+  wrong: '不对，再想想。',
+  unsolved: '这是营里的黑话。点一下，试着猜猜它在这儿指什么。',
   retryBtn: '猜一猜它指什么',
   tableIncomplete: '不完整的黑话对照表',
   tableComplete: '完整的黑话对照表',
@@ -73,9 +73,9 @@ export const SLANG_COPY = {
   tableAll: '词条都齐了。营里的话，现在难不住你。',
   tableProgress: (done, total) => `${done} / ${total} 条已对上。`,
   tableLeft: (left) => `还有 ${left} 条没对上。`,
-  right: (word, answer) => `猜对了：「${word}」指的是${answer}。`,
+  right: (word, answer) => `记下了：「${word}」指的是${answer}。`,
   allRight: '九条黑话全对上了——对照表齐了。',
-  collected: (word) => `记下了「${word}」。去线索栏猜猜它指什么。`
+  collected: (word) => `记下了「${word}」。在文书里再点它一次就能猜。`
 };
 
 export const slangEntry = (word) => SLANG[word] || null;

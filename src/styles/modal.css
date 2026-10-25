@@ -282,6 +282,28 @@
   letter-spacing: .1em;
   color: rgba(91, 83, 72, .7);
 }
+/* 文书内就地解开的黑话：保留原词，金色划线 + 词后小释义 */
+.kw.is-solved {
+  color: #a97b32;
+  background: none;
+  border-bottom-color: rgba(200, 163, 90, .8);
+  cursor: pointer;
+}
+.kw.is-solved::before { content: "✓"; color: rgba(169, 123, 50, .9); }
+.kw__gloss {
+  font-weight: 400;
+  font-size: .92em;
+  color: rgba(169, 123, 50, .92);
+  white-space: normal;
+}
+.kw.is-wrong { animation: kw-shake .32s var(--ease-out); }
+@keyframes kw-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-.18em); }
+  40% { transform: translateX(.15em); }
+  60% { transform: translateX(-.1em); }
+  80% { transform: translateX(.06em); }
+}
 
 /* 关闭按钮 */
 .sheet__close {
@@ -1313,3 +1335,136 @@
   margin-top: 2.4em;
 }
 .confirm__actions .btn { min-width: 8cqw; }
+
+/* ---------- 文书内黑话三选一小气泡 ---------- */
+.slang-pop {
+  position: fixed;
+  z-index: 260;
+  width: min(340px, calc(100vw - 24px));
+  max-height: min(70vh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px 14px;
+  color: var(--paper);
+  background: linear-gradient(180deg, rgba(38, 29, 19, .98), rgba(12, 9, 6, .99));
+  border: 1px solid rgba(200, 163, 90, .72);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, .6), 0 0 24px rgba(200, 163, 90, .12);
+  font-family: var(--font-serif);
+  line-height: 1.65;
+}
+.slang-pop__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.slang-pop__word {
+  font-size: 15px;
+  letter-spacing: .12em;
+  color: var(--gold);
+}
+.slang-pop__close {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+  color: rgba(232, 214, 172, .7);
+  background: none;
+  border: 1px solid rgba(200, 163, 90, .28);
+  border-radius: 50%;
+}
+.slang-pop__close:hover { color: var(--amber); border-color: var(--gold); }
+.slang-pop__ask {
+  margin: 0 0 9px;
+  font-size: 13px;
+  color: rgba(232, 214, 172, .7);
+}
+.slang-pop__opts {
+  display: grid;
+  gap: 7px;
+}
+.slang-pop__opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 42px;
+  padding: 9px 10px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: left;
+  color: rgba(242, 230, 205, .94);
+  background: rgba(86, 62, 34, .18);
+  border: 1px solid rgba(200, 163, 90, .22);
+  transition: background .16s, border-color .16s, color .16s;
+}
+.slang-pop__opt:hover {
+  color: #fff3d0;
+  background: rgba(200, 163, 90, .14);
+  border-color: rgba(200, 163, 90, .55);
+}
+.slang-pop__opt b {
+  flex: 0 0 auto;
+  font-weight: 400;
+  font-size: 11px;
+  letter-spacing: .08em;
+  color: rgba(200, 163, 90, .65);
+}
+.slang-pop__opt span { min-width: 0; }
+.slang-pop__opt.is-wrong {
+  color: #ffb2a3;
+  border-color: rgba(180, 64, 44, .7);
+  animation: kw-shake .32s var(--ease-out);
+}
+.slang-pop__opt.is-right {
+  color: #d9e3b0;
+  border-color: rgba(126, 158, 78, .7);
+  background: rgba(89, 110, 48, .2);
+}
+.slang-pop__opt:disabled { cursor: default; }
+.slang-pop__tip {
+  margin: 9px 0 0;
+  font-size: 12px;
+  color: #d98d7e;
+}
+.slang-pop__answer {
+  margin: 2px 0 6px;
+  font-size: 17px;
+  letter-spacing: .06em;
+  color: var(--gold);
+}
+.slang-pop__desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: rgba(232, 214, 172, .68);
+}
+.slang-pop__done {
+  margin: 10px 0 0;
+  font-size: 11px;
+  letter-spacing: .2em;
+  text-align: right;
+  color: rgba(200, 163, 90, .7);
+}
+.slang-pop.is-done { border-color: rgba(200, 163, 90, .95); }
+
+@media (max-width: 700px) {
+  .slang-pop {
+    width: calc(100vw - 24px);
+    max-height: min(62vh, 430px);
+    padding: 12px;
+  }
+  .slang-pop__opt {
+    min-height: 46px;
+    font-size: 15px;
+    padding: 10px 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kw.is-wrong,
+  .slang-pop__opt.is-wrong { animation: none; }
+}

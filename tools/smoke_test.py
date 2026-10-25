@@ -39,8 +39,12 @@ def main():
         # 用 load 而不是 networkidle：BGM 较大，networkidle 会把首屏拖到十几秒，
         # 那时开场独白早已播完，截不到也点不到。
         page.goto(URL, wait_until="load")
-        # 新游戏会先播开场独白：留一张截图，然后跳过
+        # 新游戏先停在标题页，再进开场独白
         page.wait_for_timeout(900)
+        shot(page, "00-title.png")
+        if page.locator("#title").is_visible():
+            page.click("#title-start")
+            page.wait_for_timeout(1200)
         shot(page, "00-prologue.png")
         if page.locator("#prologue").is_visible():
             page.click("#prologue-skip")
@@ -86,10 +90,15 @@ def main():
             next_btn.click()
             page.wait_for_timeout(420)
         kw.first.click()
-        page.wait_for_timeout(500)
+        page.wait_for_timeout(350)
+        assert page.locator(".slang-pop").is_visible(), "文书内没有弹出黑话三选一"
+        page.locator(".slang-pop__opt", has_text="晨曦派兄弟").click()
+        page.wait_for_timeout(550)
         s = state(page)
-        print("关键词:", s.get("keywords"), "线索:", s.get("clues"))
-        assert "老酒囊" in s.get("keywords", []), "关键词没有收入"
+        print("黑话已解:", s.get("solved"), "线索:", s.get("clues"))
+        assert s.get("solved", {}).get("kw:老酒囊"), "老酒囊没有解开"
+        assert "slang-table" in s.get("items", []), "对照表没有进道具栏"
+        assert "kw:老酒囊" not in s.get("clues", []), "新流程不应再生成 kw: 线索卡"
         shot(page, "05-keyword.png")
         page.click(".sheet__close")
         page.wait_for_timeout(500)

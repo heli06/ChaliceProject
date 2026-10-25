@@ -66,7 +66,10 @@ export function renderPanel(state) {
 
   // ---- 网格 ----
   const tab = state.ui.tab;
-  const ids = tab === 'items' ? state.items : state.clues;
+  // 黑话已经改成文书内就地三选一，不再生成/展示 kw: 线索卡
+  const ids = tab === 'items'
+    ? state.items
+    : state.clues.filter(id => !String(id).startsWith('kw:'));
   refs.grid.innerHTML = '';
   if (!ids.length) {
     const empty = document.createElement('div');

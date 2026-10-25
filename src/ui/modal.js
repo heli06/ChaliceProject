@@ -34,6 +34,7 @@ export function initModal(r, context) {
 export const isModalOpen = () => modal.dataset.open === 'true';
 
 export function closeModal(opts) {
+  closeSlangPop();
   if (!isModalOpen()) return;
   const silent = !!(opts && opts.silent === true);
   modal.dataset.open = 'false';
@@ -331,6 +332,7 @@ function blockNode(b) {
 }
 
 function drawPage(index, dir) {
+  closeSlangPop();
   if (!pageState) return;
   const { pages, body } = pageState;
   const i = Math.max(0, Math.min(pages.length - 1, index));
@@ -376,6 +378,7 @@ function turnPage(dir) {
 
 /* ---------------- 翻检物件（包裹、抽屉这类没有特写图的容器） ---------------- */
 export function openInspect({ title, hint = '', tip = '', items = [], onPick }) {
+  closeSlangPop();
   ctx.play('doc-open', { volume: 0.5 });
   panelEl.dataset.kind = 'inspect';
   panelEl.innerHTML = `
@@ -428,6 +431,7 @@ export function openInspect({ title, hint = '', tip = '', items = [], onPick }) 
 /* ---------------- 拼豆锁（包铁皮的橡木箱） ---------------- */
 /* ---------------- 特写图 ---------------- */
 export function openShot(src, caption = '') {
+  closeSlangPop();
   ctx.play('doc-open', { volume: 0.5 });
   const fallback = /\.webp$/i.test(src) ? src.replace(/\.webp$/i, '.jpg') : '';
   panelEl.dataset.kind = 'shot';
@@ -450,6 +454,7 @@ export function openShot(src, caption = '') {
 
 /* ---------------- 线索详情 ---------------- */
 export function openClue(id) {
+  closeSlangPop();
   const clue = clueView(id, ctx.state);
   // 有正文的线索直接翻原文，不拿简介顶替
   if (clue.doc) { openDoc(clue.doc); return; }
@@ -483,6 +488,7 @@ export function openClue(id) {
 
 /* ---------------- 黑话对照表（道具上的「查看」） ---------------- */
 export function openTable() {
+  closeSlangPop();
   const table = slangTableClue(ctx.state);
   ctx.play('doc-open', { volume: 0.45 });
   panelEl.dataset.kind = 'reader';
@@ -506,6 +512,7 @@ export function openTable() {
  * 猜错只提示，停在原题；猜对写进对照表，并把这一条换成解密后的说明。
  */
 export function openSlangQuiz(word) {
+  closeSlangPop();
   const entry = slangEntry(word);
   if (!entry) return;
   if (slangSolved(ctx.state, word)) { openClue(`kw:${word}`); return; }
@@ -553,8 +560,9 @@ export function openSlangQuiz(word) {
   modal.dataset.open = 'true';
 }
 
-function solveSlang(word, btn) {
+function solveSlang(word, btn, { openClue: showClue = true } = {}) {
   const entry = slangEntry(word);
+  if (!entry) return;
   btn.classList.add('is-right');
   btn.disabled = true;
   ctx.play('combine-ok', { volume: 0.55 });
@@ -565,21 +573,26 @@ function solveSlang(word, btn) {
   if (ctx.state.clues.includes(SLANG_TABLE_ID)) {
     ctx.dispatch({ type: 'REMOVE_CLUE', id: SLANG_TABLE_ID });
   }
-  // 已经写进对照表，就没必要再在线索栏占一格
-  ctx.dispatch({ type: 'REMOVE_CLUE', id: `kw:${word}` });
+  // 旧存档里关键字可能还在线索栏；新流程不再生成它
+  if (ctx.state.clues.includes(`kw:${word}`)) {
+    ctx.dispatch({ type: 'REMOVE_CLUE', id: `kw:${word}` });
+  }
   ctx.pulseDock('items');
+  markSolvedWords(word);
 
   const all = slangSolvedList(ctx.state).length === SLANG_ORDER.length;
   const solvedText = all ? SLANG_COPY.allRight : SLANG_COPY.right(word, entry.answer);
 
-  // 先把"猜对了"这一下留在屏幕上，再翻成解密后的词条
-  setTimeout(() => {
-    if (!isModalOpen()) return;
-    openClue(`kw:${word}`);
-  }, 460);
+  // 旧的线索卡入口仍可兼容：猜对后翻到解密词条；文书内气泡不翻页
+  if (showClue) {
+    setTimeout(() => {
+      if (!isModalOpen()) return;
+      openClue(`kw:${word}`);
+    }, 460);
+  }
 
   if (firstSolve) {
-    // 第一次猜对：对照表进道具栏；和"猜对了"合并成一张 toast
+    // 第一次猜对：对照表进道具栏；和"记下了"合并成一张 toast
     ctx.acquire({ items: [SLANG_TABLE_ID], note: solvedText });
   } else {
     ctx.toast(solvedText, 'info', 3800);
@@ -601,10 +614,14 @@ function bindKeywords(root) {
 
   root.querySelectorAll('.kw').forEach(btn => {
     const word = btn.dataset.kw;
-    if (ctx.state.keywords.includes(word)) btn.classList.add('is-taken');
+    const solved = slangSolved(ctx.state, word);
+    if (solved) {
+      btn.classList.add('is-solved');
+      addGloss(btn, word);
+    }
 
     // 这封文书只允许部分词进对照表：其余词点一下只提示去别处找
-    if (allowed && !allowed.has(word) && !ctx.state.keywords.includes(word)) {
+    if (!solved && allowed && !allowed.has(word)) {
       btn.classList.add('is-elsewhere');
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -615,32 +632,179 @@ function bindKeywords(root) {
 
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (btn.classList.contains('is-taken')) {
-        ctx.toast(ctx.state.solved[`kw:${word}`] ? '这条已经解开了，去道具栏的黑话对照表看。' : '这条已经记下了。');
-        return;
-      }
-      btn.classList.add('is-taken');
-      flyToDock(btn, word);
-      ctx.collectKeyword(word);
+      openSlangPop(word, btn);
     });
   });
 }
 
-/** 关键词飞入线索栏 */
-function flyToDock(btn, word) {
-  const r = btn.getBoundingClientRect();
-  const target = document.querySelector('[data-open="clues"]').getBoundingClientRect();
-  const fly = document.createElement('div');
-  fly.className = 'kw-fly';
-  fly.textContent = word;
-  fly.style.left = r.left + 'px';
-  fly.style.top = r.top + 'px';
-  document.body.appendChild(fly);
-  requestAnimationFrame(() => {
-    fly.style.left = target.left + target.width / 2 - 20 + 'px';
-    fly.style.top = target.top + 10 + 'px';
-    fly.style.opacity = '0';
-    fly.style.transform = 'scale(.6)';
+let slangPop = null;
+let slangPopCleanup = null;
+
+function cssEscape(value) {
+  return window.CSS?.escape ? CSS.escape(value) : String(value).replace(/"/g, '\\"');
+}
+
+function addGloss(btn, word) {
+  if (btn.nextElementSibling?.classList.contains('kw__gloss')) return;
+  const entry = slangEntry(word);
+  if (!entry) return;
+  const gloss = document.createElement('span');
+  gloss.className = 'kw__gloss';
+  gloss.textContent = `（${entry.answer}）`;
+  btn.after(gloss);
+}
+
+function markSolvedWords(word) {
+  if (!panelEl) return;
+  panelEl.querySelectorAll(`.kw[data-kw="${cssEscape(word)}"]`).forEach((btn) => {
+    btn.classList.add('is-solved');
+    addGloss(btn, word);
   });
-  setTimeout(() => fly.remove(), 700);
+}
+
+function closeSlangPop() {
+  if (slangPopCleanup) {
+    slangPopCleanup();
+    slangPopCleanup = null;
+  }
+  if (slangPop) {
+    slangPop.remove();
+    slangPop = null;
+  }
+}
+
+function placeSlangPop(pop, wordEl) {
+  const gap = 10;
+  const edge = 12;
+  const r = wordEl.getBoundingClientRect();
+  const pw = pop.offsetWidth;
+  const ph = pop.offsetHeight;
+  let left = r.left + r.width / 2 - pw / 2;
+  left = Math.max(edge, Math.min(window.innerWidth - pw - edge, left));
+  let top = r.top - ph - gap;
+  if (top < edge) top = r.bottom + gap;
+  if (top + ph > window.innerHeight - edge) {
+    top = Math.max(edge, window.innerHeight - ph - edge);
+  }
+  pop.style.left = `${left}px`;
+  pop.style.top = `${top}px`;
+}
+
+function openSlangPop(word, wordEl) {
+  const entry = slangEntry(word);
+  if (!entry) return;
+  if (slangPop?.dataset.word === word) {
+    closeSlangPop();
+    return;
+  }
+  closeSlangPop();
+
+  const solved = slangSolved(ctx.state, word);
+  const pop = document.createElement('div');
+  pop.className = 'slang-pop';
+  pop.dataset.word = word;
+  pop.innerHTML = `
+    <div class="slang-pop__head">
+      <span class="slang-pop__word">「${word}」</span>
+      <button class="slang-pop__close" type="button" aria-label="关闭">×</button>
+    </div>
+    ${solved
+      ? `<p class="slang-pop__answer">${entry.answer}</p><p class="slang-pop__desc">${entry.desc}</p>`
+      : `<p class="slang-pop__ask">${SLANG_COPY.ask}</p>
+         <div class="slang-pop__opts">
+           ${entry.options.map((o, i) => `
+             <button class="slang-pop__opt" type="button" data-opt="${i}">
+               <b>${'ABC'[i]}</b><span>${o}</span>
+             </button>`).join('')}
+         </div>
+         <p class="slang-pop__tip" hidden></p>`}
+  `;
+  document.body.appendChild(pop);
+  slangPop = pop;
+  placeSlangPop(pop, wordEl);
+
+  const closeBtn = pop.querySelector('.slang-pop__close');
+  closeBtn.addEventListener('click', (e) => { e.stopPropagation(); closeSlangPop(); });
+  pop.addEventListener('pointerdown', (e) => e.stopPropagation());
+
+  if (solved) {
+    const onDoc = (e) => {
+      if (!pop.contains(e.target) && e.target !== wordEl) closeSlangPop();
+    };
+    document.addEventListener('pointerdown', onDoc, true);
+    slangPopCleanup = () => document.removeEventListener('pointerdown', onDoc, true);
+    return;
+  }
+
+  const tip = pop.querySelector('.slang-pop__tip');
+  pop.querySelectorAll('.slang-pop__opt').forEach((opt) => {
+    opt.addEventListener('click', () => {
+      const picked = entry.options[Number(opt.dataset.opt)];
+      if (picked !== entry.answer) {
+        opt.classList.remove('is-wrong');
+        void opt.offsetWidth;
+        opt.classList.add('is-wrong');
+        wordEl.classList.remove('is-wrong');
+        void wordEl.offsetWidth;
+        wordEl.classList.add('is-wrong');
+        setTimeout(() => wordEl.classList.remove('is-wrong'), 420);
+        ctx.play('denied', { volume: 0.55 });
+        tip.hidden = false;
+        tip.textContent = SLANG_COPY.wrong;
+        return;
+      }
+
+      opt.classList.add('is-right');
+      opt.disabled = true;
+      solveSlang(word, opt, { openClue: false });
+      wordEl.classList.add('is-solved');
+      addGloss(wordEl, word);
+      pop.classList.add('is-done');
+      pop.innerHTML = `
+        <div class="slang-pop__head">
+          <span class="slang-pop__word">「${word}」</span>
+          <button class="slang-pop__close" type="button" aria-label="关闭">×</button>
+        </div>
+        <p class="slang-pop__answer">${entry.answer}</p>
+        <p class="slang-pop__desc">${entry.desc}</p>
+        <p class="slang-pop__done">记下了</p>
+      `;
+      const close = () => closeSlangPop();
+      pop.querySelector('.slang-pop__close').addEventListener('click', (e) => {
+        e.stopPropagation();
+        close();
+      });
+      setTimeout(close, 1800);
+    });
+  });
+
+  const onDoc = (e) => {
+    if (!pop.contains(e.target) && e.target !== wordEl) closeSlangPop();
+  };
+  const onScroll = () => closeSlangPop();
+  const onResize = () => closeSlangPop();
+  const onKey = (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeSlangPop();
+      return;
+    }
+    const n = Number(e.key);
+    if (n >= 1 && n <= entry.options.length) {
+      e.preventDefault();
+      e.stopPropagation();
+      pop.querySelector(`.slang-pop__opt[data-opt="${n - 1}"]`)?.click();
+    }
+  };
+  document.addEventListener('pointerdown', onDoc, true);
+  pageState?.body?.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onResize);
+  window.addEventListener('keydown', onKey, true);
+  slangPopCleanup = () => {
+    document.removeEventListener('pointerdown', onDoc, true);
+    pageState?.body?.removeEventListener('scroll', onScroll);
+    window.removeEventListener('resize', onResize);
+    window.removeEventListener('keydown', onKey, true);
+  };
 }

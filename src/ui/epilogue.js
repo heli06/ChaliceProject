@@ -71,7 +71,7 @@ export function playEpilogue({ onRestart } = {}) {
     <button class="epilogue__skip" type="button">跳过 ›</button>
     <div class="epilogue__end" hidden>
       <p class="epilogue__title">以圣杯之名</p>
-      <p class="epilogue__sub">第一卷 · 残夜星火　完</p>
+      <p class="epilogue__sub">第一卷 · 残夜　完</p>
       <div class="epilogue__acts">
         <button class="btn" data-act="replay" type="button">重看尾声</button>
         <button class="btn" data-act="archive" type="button">档案</button>
