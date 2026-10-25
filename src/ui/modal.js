@@ -429,6 +429,7 @@ export function openInspect({ title, hint = '', tip = '', items = [], onPick }) 
 /* ---------------- 特写图 ---------------- */
 export function openShot(src, caption = '') {
   ctx.play('doc-open', { volume: 0.5 });
+  const fallback = /\.webp$/i.test(src) ? src.replace(/\.webp$/i, '.jpg') : '';
   panelEl.dataset.kind = 'shot';
   panelEl.innerHTML = `
     <div class="shot">
@@ -436,6 +437,13 @@ export function openShot(src, caption = '') {
       <img class="shot__img" src="${src}" alt="${caption}">
       ${caption ? `<p class="shot__cap">${caption}</p>` : ''}
     </div>`;
+  const img = panelEl.querySelector('.shot__img');
+  if (fallback) {
+    img.addEventListener('error', () => {
+      img.onerror = null;
+      img.src = fallback;
+    }, { once: true });
+  }
   panelEl.querySelector('.shot__close').addEventListener('click', () => closeModal());
   modal.dataset.open = 'true';
 }

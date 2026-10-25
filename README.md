@@ -44,12 +44,14 @@ src/
   ui/toast.js              轻提示
   styles/                  tokens / base / scene / panel / modal / overlay / astrolabe / archive / responsive
 assets/
-  bg/                      五张 1920×1080 场景图（已去水印）
-  portrait/                1000×1500 立绘（正式版取 v1；v2a/v2b 为抠图对比，不参与游戏）
-  puzzle/                  圣杯旗特写（拼豆密码锁线索）
+  bg/                      五张 1920×1080 场景图（WebP 优先 + JPG fallback）
+  portrait/                1000×1500 立绘（正式版只取 v1/jet.webp + jet.png fallback；kaya 与 v2a/v2b 不参与）
+  puzzle/                  圣杯旗特写（WebP + JPG fallback）
   audio/                   32 个主音频（含旧 BGM、3 条尾声候选圣咏、3 阵随机风、3 个铜件音、1 个拼豆声、拔剑与闷响、手机闹钟）+ 3 首候选 BGM（candidates/，试听用）+ CREDITS.md
 tools/
   prepare_assets.py        素材管线：裁水印、统一规格、去白底、裁旗帜
+  optimize_images.py       把背景 / 铜镜 / 拼图另存为 WebP，原 JPG 保留作 fallback
+  build.mjs                生成 dist/：只复制运行时会请求到的文件 + _headers
   fetch_audio.ps1          下载 CC0 音频并统一转码为 MP3
   gen_sfx.py               合成点燃 / 白光过曝 / 石板嗡鸣 / 三阵风声 / 铜件 / 拼豆落座 / 拔剑与闷响 / 手机闹钟
   fetch_bgm_candidates.py  下载 / 转码 / 归一三首 CC0 BGM 候选到 assets/audio/candidates
@@ -70,6 +72,7 @@ docs/
 - `?resetmeta=1` 清空结局图鉴与成就（调试 / 回归用）
 - `?bgm=cathedral|shadows|forest|explore` 临时试听 BGM（不传默认 cathedral；正式选定后删掉这个开关）
 - `?dev=lock&bgm=shadows` 这类组合可以不开开场，直接切到保险箱场景试听
+- 正式发布包只带 `bgm-cathedral`；`shadows` / `forest` / `explore` 留在仓库和本地试听，部署后这些 `?bgm` 值没有文件
 - `?edit=1` 标定模式：点击画面任意位置，控制台打印该点的百分比坐标，用于给新场景摆光点
 - `?dev=alchemy` 跳关：前置剧情与其余谜题都算完成（密信、黑话、保险箱），道具栏里放好完整的炼金套装并已选中，点「使用」直接开炉；验金币那一步保留，强水要现做。注意第一次操作后这份状态会写进存档，要还原请用 `?reset=1`
 - `?dev=lock` 只调保险箱：外帐已点灯、箱子还锁着，点箱子直接进去
@@ -78,10 +81,26 @@ docs/
 - `?dev=outside` 星盘已完成，落在营门外：过场自动演到圣餐礼
 - `?dev=ending` 圣餐礼已开始：直接看尾声
 
+## 构建与部署
+
+```powershell
+npm run build          # 生成 dist/；无依赖，Node 16+ 即可
+npm run optimize:images  # 重新生成背景 / 铜镜 / 拼图的 WebP
+```
+
+`dist/` 只包含运行时会请求的文件：`index.html`、`src/`、背景/铜镜/拼图（WebP + JPG）、`v1/jet.webp + png`、实际用到的音频、`bgm-cathedral` 和 `_headers`。`tools/`、`raw/`、`docs/`、`v2a/v2b`、`kaya`、未使用的圣咏/旧 BGM/另外两首候选都不会进包。
+
+- **Netlify**：仓库根目录的 `netlify.toml` 已配置 `npm run build` → `dist`；也可以 `npx netlify-cli deploy --prod --dir=dist`，或把 `dist/` 拖到 Netlify Drop。
+- **Vercel**：仓库根目录的 `vercel.json` 已配置 `npm run build` → `dist`；也可以 `npx vercel --prod`。
+- 缓存：`assets/*` 一周 + `stale-while-revalidate`；`index.html` / `src/*` 没有 hash，保持 `no-cache`。
+- 图片：`assets/bg/*.webp`、`mirror.webp`、`chalice-banner.webp` 优先，原 JPG 作为 `<img onerror>` fallback；`jet.webp` 优先，`jet.png` fallback。
+- `dist/` 约 6.6MB（含所有 fallback）；首屏实际只下载当前 WebP，不会再下 JPG/PNG。
+
 ## 重新生成素材
 
 ```powershell
 python tools/prepare_assets.py                    # 图片：裁水印 / 统一尺寸 / 去白底
+python tools/optimize_images.py                   # 生成 WebP，保留 JPG fallback
 powershell -ExecutionPolicy Bypass -File tools/fetch_audio.ps1
 python tools/gen_sfx.py
 python tools/smoke_test.py                        # 需要先起本地服务器

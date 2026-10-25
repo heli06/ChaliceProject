@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#0a0908">
 <title>以圣杯之名：残夜</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0908'/%3E%3Cpath d='M10 7h12l-1.6 8a4.4 4.4 0 0 1-8.8 0z' fill='%23c8a35a'/%3E%3Crect x='14.6' y='19' width='2.8' height='6' fill='%23c8a35a'/%3E%3Cpath d='M11 25h10' stroke='%238c2a1e' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preload" as="image" href="assets/bg/inner-tent.webp" type="image/webp" fetchpriority="high">
+<link rel="preload" as="audio" href="assets/audio/candidates/bgm-cathedral.mp3" type="audio/mpeg">
 <link rel="stylesheet" href="src/styles/tokens.css">
 <link rel="stylesheet" href="src/styles/base.css">
 <link rel="stylesheet" href="src/styles/scene.css">
@@ -32,7 +34,8 @@
 
   <!-- 底层：主场景 -->
   <div class="scene" id="scene">
-    <img class="scene__bg" id="scene-bg" alt="" draggable="false">
+    <img class="scene__bg" id="scene-bg" alt="" draggable="false"
+         width="1920" height="1080" fetchpriority="high" decoding="async">
     <div class="scene__veil" id="scene-veil"></div>
     <div class="scene__hotspots" id="hotspots"></div>
 

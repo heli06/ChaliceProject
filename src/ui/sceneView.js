@@ -21,16 +21,16 @@ export function initScene(refs, context) {
 export function renderScene(state) {
   const scene = sceneOf(state.scene);
 
-  // 场景切换：先淡出再换图
+  // 场景切换：先淡出再换图；WebP 加载失败时退回原 JPG
   if (curScene !== state.scene) {
     const first = curScene === null;
     curScene = state.scene;
     if (first) {
-      bg.src = scene.bg;
+      setBg(scene);
     } else {
       sceneEl.classList.add('is-fading');
       setTimeout(() => {
-        bg.src = scene.bg;
+        setBg(scene);
         sceneEl.classList.remove('is-fading');
       }, 260);
     }
@@ -44,6 +44,15 @@ export function renderScene(state) {
   renderHotspots(state, scene);
   renderEdges(state, scene);
   renderHeld(state);
+}
+
+function setBg(scene) {
+  bg.onerror = () => {
+    if (!scene.bgFallback) return;
+    bg.onerror = null;
+    bg.src = scene.bgFallback;
+  };
+  bg.src = scene.bg;
 }
 
 function renderHotspots(state, scene) {

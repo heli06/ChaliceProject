@@ -51,12 +51,13 @@ export function playEpilogue({ onRestart } = {}) {
   root.innerHTML = `
     <div class="epilogue__black"></div>
     <div class="epilogue__frame">
-      <img class="epilogue__tablet" src="assets/bg/tablet.jpg" alt="">
+      <img class="epilogue__tablet" src="assets/bg/tablet.webp" alt=""
+           onerror="this.onerror=null;this.src='assets/bg/tablet.jpg'">
       <div class="epilogue__screen">
         <div class="epilogue__screen-box">
           <p class="epilogue__boot"><span></span><i class="epilogue__caret"></i></p>
           <div class="epilogue__phone">
-            <div class="epilogue__phone-bar"><span>23:00</span><span>满格 · 无信号</span></div>
+            <div class="epilogue__phone-bar"><span>03:00</span><span>满格 · 无信号</span></div>
             <div class="epilogue__phone-apps">
               <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
             </div>
@@ -64,7 +65,8 @@ export function playEpilogue({ onRestart } = {}) {
         </div>
       </div>
     </div>
-    <img class="epilogue__gaze" src="assets/bg/jet-gaze.jpg" alt="">
+    <img class="epilogue__gaze" src="assets/bg/jet-gaze.webp" alt=""
+         onerror="this.onerror=null;this.src='assets/bg/jet-gaze.jpg'">
     <div class="epilogue__white"></div>
     <button class="epilogue__skip" type="button">跳过 ›</button>
     <div class="epilogue__end" hidden>

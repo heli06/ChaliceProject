@@ -16,7 +16,10 @@
 const CHAR_MS = 32;
 
 const PORTRAITS = {
-  jet: 'assets/portrait/v1/jet.png'
+  jet: {
+    src: 'assets/portrait/v1/jet.webp',
+    fallback: 'assets/portrait/v1/jet.png'
+  }
 };
 
 let root = null;
@@ -220,10 +223,15 @@ export function hideParley() {
 
 /* ---------------- 立绘 ---------------- */
 export function showPortrait(name) {
-  const src = PORTRAITS[name];
-  if (!src || !picWrap) return;
+  const art = PORTRAITS[name];
+  if (!art || !picWrap) return;
   if (picWrap.dataset.who !== name) {
-    picEl.src = src;
+    picEl.onerror = () => {
+      if (!art.fallback) return;
+      picEl.onerror = null;
+      picEl.src = art.fallback;
+    };
+    picEl.src = art.src;
     picWrap.dataset.who = name;
   }
   picWrap.hidden = false;

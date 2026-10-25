@@ -12,7 +12,8 @@ export const SCENES = {
   /* ================= 内帐 ================= */
   inner: {
     name: '内帐',
-    bg: 'assets/bg/inner-tent.jpg',
+    bg: 'assets/bg/inner-tent.webp',
+    bgFallback: 'assets/bg/inner-tent.jpg',
     lit: (s) => !!s.flags.candleLit,
     edge: {
       right: {
@@ -33,7 +34,7 @@ export const SCENES = {
         id: 'mirror', x: 21.9, y: 58.1, label: '铜镜', tone: 'clue',
         onClick(ctx) {
           ctx.play('page-turn');
-          ctx.openShot('assets/portrait/mirror.jpg', '铜镜里是一张陌生的脸');
+          ctx.openShot('assets/portrait/mirror.webp', '铜镜里是一张陌生的脸');
           if (!ctx.flag('mirrorSeen')) {
             ctx.setFlag('mirrorSeen');
             ctx.toast('镜子里是个瘦削的姑娘，眼白发灰。这不是我的脸。');
@@ -122,7 +123,8 @@ export const SCENES = {
   /* ================= 外帐 ================= */
   outer: {
     name: '外帐',
-    bg: 'assets/bg/outer-tent.jpg',
+    bg: 'assets/bg/outer-tent.webp',
+    bgFallback: 'assets/bg/outer-tent.jpg',
     lit: (s) => !!s.flags.outerLit,
     edge: {
       left: { label: '回到内帐', onClick(ctx) { ctx.go('inner'); } },
@@ -184,7 +186,7 @@ export const SCENES = {
         when: (s) => !!s.flags.outerLit,
         onClick(ctx) {
           ctx.play('page-turn');
-          ctx.openShot('assets/puzzle/chalice-banner.jpg', '红的底，金的杯，铁砧似的黑座子');
+          ctx.openShot('assets/puzzle/chalice-banner.webp', '红的底，金的杯，铁砧似的黑座子');
         }
       },
       {
@@ -387,7 +389,8 @@ export const SCENES = {
   /* ================= 营门外（第二幕：过场） ================= */
   outside: {
     name: '营门外',
-    bg: 'assets/bg/communion.jpg',
+    bg: 'assets/bg/communion.webp',
+    bgFallback: 'assets/bg/communion.jpg',
     lit: () => true,
     // 第二幕是纯过场：进场景自动演到圣餐礼，没有可点的光点，也没有回头路
     hotspots: []

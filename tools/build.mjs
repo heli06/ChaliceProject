@@ -1,0 +1,90 @@
+/**
+ * 生成可静态部署的 dist/：
+ * - 只带运行时会请求到的文件
+ * - 不带走 tools/、raw/、docs/、v2 立绘、未使用音频和 BGM 候选
+ * - 同时写 Netlify Drop 能读的 _headers
+ */
+import { copyFile, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DIST = path.join(ROOT, 'dist');
+
+const AUDIO_KEEP = [
+  'alarm', 'bead-set', 'blade-draw', 'blade-stab',
+  'brass-lock', 'brass-ring', 'brass-tick',
+  'chant', 'combine-ok', 'denied', 'doc-close', 'doc-open',
+  'fire-ignite', 'fire-loop', 'grind', 'grind-2', 'hum',
+  'lock-open', 'lock-rod', 'page-turn', 'paper-crush', 'pick-up',
+  'steam', 'ui-click', 'ui-hover', 'whiteout',
+  'wind', 'wind-2', 'wind-3'
+];
+
+async function copyTree(src, dest) {
+  const info = await stat(src);
+  if (info.isDirectory()) {
+    await mkdir(dest, { recursive: true });
+    for (const name of await readdir(src)) {
+      await copyTree(path.join(src, name), path.join(dest, name));
+    }
+    return;
+  }
+  await mkdir(path.dirname(dest), { recursive: true });
+  await copyFile(src, dest);
+}
+
+async function copy(rel) {
+  const src = path.join(ROOT, rel);
+  if (!existsSync(src)) {
+    console.warn(`[skip] ${rel}`);
+    return;
+  }
+  await copyTree(src, path.join(DIST, rel));
+}
+
+async function main() {
+  await rm(DIST, { recursive: true, force: true });
+  await mkdir(DIST, { recursive: true });
+
+  await copy('index.html');
+  await copy('src');
+
+  // 运行时会用到的图片：WebP 优先，JPG/PNG 作为 fallback
+  await copy('assets/bg');
+  await copy('assets/portrait/v1/jet.webp');
+  await copy('assets/portrait/v1/jet.png');
+  await copy('assets/portrait/mirror.webp');
+  await copy('assets/portrait/mirror.jpg');
+  await copy('assets/puzzle');
+
+  // 音频：只带实际用到的 SFX + 圣咏 + 选定的 BGM
+  await mkdir(path.join(DIST, 'assets/audio'), { recursive: true });
+  for (const name of AUDIO_KEEP) {
+    await copyFile(
+      path.join(ROOT, 'assets/audio', `${name}.mp3`),
+      path.join(DIST, 'assets/audio', `${name}.mp3`)
+    );
+  }
+  await mkdir(path.join(DIST, 'assets/audio/candidates'), { recursive: true });
+  await copyFile(
+    path.join(ROOT, 'assets/audio/candidates/bgm-cathedral.mp3'),
+    path.join(DIST, 'assets/audio/candidates/bgm-cathedral.mp3')
+  );
+  await copy('assets/audio/CREDITS.md');
+
+  // Netlify Drop 直接拖 dist/ 时也能拿到缓存头；Git 部署由 netlify.toml 管
+  await writeFile(
+    path.join(DIST, '_headers'),
+    '/assets/*\n  Cache-Control: public, max-age=604800, stale-while-revalidate=86400\n\n' +
+    '/*\n  Cache-Control: no-cache\n'
+  );
+
+  console.log('dist/ ready');
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

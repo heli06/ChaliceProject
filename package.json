@@ -6,6 +6,8 @@
   "description": "《以圣杯之名：残夜》第一章 —— 原生 HTML/CSS/JS 文字解谜",
   "scripts": {
     "start": "python tools/serve.py --port 5199",
+    "build": "node tools/build.mjs",
+    "optimize:images": "python tools/optimize_images.py",
     "assets": "python tools/prepare_assets.py",
     "sfx": "powershell -ExecutionPolicy Bypass -File tools/fetch_audio.ps1"
   }
