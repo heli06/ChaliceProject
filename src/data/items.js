@@ -30,9 +30,15 @@ export const ICONS = {
 export const ITEMS = {
   candle:      { name: '蜡烛', desc: '半截粗蜡烛，蜡身还带着包裹里的干酪味。可以引火。', icon: 'candle' },
   'lit-candle':{ name: '燃烧的蜡烛', desc: '火苗缩得很小，但还能撑一会儿。', icon: 'lit-candle' },
-  bowl:        { name: '陶碗', desc: '盛过药汤的粗陶碗，碗底残留着一圈药渣。', icon: 'bowl' },
-  cheese:      { name: '半块干酪', desc: '硬得能当砖头使，但确实是吃的。', icon: 'cheese' },
-  tablet:      { name: '神秘黑石板', desc: '巴掌大的黑色石板，触手冰凉。表面偶尔会浮起极淡的纹路，像被擦掉的字。', icon: 'tablet' },
+  bowl:        { name: '陶碗', desc: '盛过药汤的粗陶碗，看起来应该能耐受高温。', icon: 'bowl' },
+  cheese:      { name: '半块干酪', desc: '硬得能当砖头使，但确实是吃的。', icon: 'cheese', use: 'cheese', useLabel: '食用' },
+  tablet:      {
+    name: '神秘黑石板',
+    desc: '比巴掌略大的黑色石板，手感冰凉。',
+    icon: 'tablet',
+    doc: 'tablet',
+    readLabel: '查看'
+  },
   /* 卡娅的日记只在线索栏里，道具栏不再保留一份（见 data/clues.js） */
 
   /* 保险箱里的两封信：纸面平淡，得靠蜡烛或黑话对照表才读得出第二层 */
@@ -55,10 +61,16 @@ export const ITEMS = {
   touchstone:  { name: '试金石', desc: '黑色的细密石条，用来验金。', icon: 'touchstone' },
   'touchstone-marked': { name: '带划痕的试金石', desc: '石面上一道暗金色的条痕，颜色有点发灰。', icon: 'touchstone' },
   'gold-coin': { name: '一袋金币？', desc: '一小袋金币，掂着沉手。', icon: 'coin' },
-  acid:        { name: '一小滴强水', desc: '收集瓶底的一小滴透明液体，凑近有刺鼻的酸味。', icon: 'acid' },
+  acid:        { name: '一小滴强水', desc: '收集瓶底的一小滴透明液体，凑近有刺鼻的酸味。', icon: 'acid', use: 'acid', useLabel: '品尝' },
   'wet-cloth': { name: '湿布', desc: '浸过冷水的粗布，拧得出水。', icon: 'cloth' },
   'part-tools':{ name: '修犁头的工具', desc: '一整套铁匠家伙，沉手。', icon: 'parts' },
-  flail:       { name: '断掉的连枷', desc: '木柄从中间折断，铁链和短棍还拴在头上。断口很新，像是被人硬砸开的。', icon: 'flail' },
+  flail:       {
+    name: '带血的断连枷',
+    desc: '木柄劈裂，铁刺和断链上结满了黑褐色的干血痂，一股血腥与生铁锈味。',
+    icon: 'flail',
+    use: 'flail',
+    useLabel: '自尽'
+  },
   beads:       { name: '木念珠', desc: '一串磨得发亮的木珠，缺了两颗。绳结打得很外行。', icon: 'beads' },
   'alchemy-kit-partial': { name: '不完整的炼金套装', desc: '炼金药剂、石杵，还有一只裂了口的收集瓶。缺一个能加热的容器。', icon: 'kit' }
 };

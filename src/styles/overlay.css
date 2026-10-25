@@ -416,23 +416,43 @@
 }
 .badend[hidden] { display: none; }
 .badend.is-on { opacity: 1; }
-.badend__inner { text-align: center; }
+.badend__inner {
+  width: min(78cqw, 1120px);
+  max-height: 86cqh;
+  padding: 2cqh 2cqw;
+  text-align: center;
+  overflow-y: auto;
+}
+.badend__lines {
+  max-height: 58cqh;
+  overflow-y: auto;
+  margin-bottom: 2.6cqh;
+  padding-right: .6cqw;
+}
 .badend__line {
-  margin: 0 0 2.6cqh;
-  font-size: max(1.32cqw, 16px);
-  line-height: 2.4;
-  letter-spacing: .24em;
+  margin: 0 0 1.8cqh;
+  font-size: max(1.1cqw, 14px);
+  line-height: 2.1;
+  letter-spacing: .12em;
   color: #e6edf4;
   text-shadow: 0 0 2cqh rgba(190, 215, 240, .22);
 }
+.badend__line:last-child { margin-bottom: 0; }
 .badend__title {
   margin: 0;
-  font-size: max(1.02cqw, 14px);
+  font-family: var(--font-serif);
+  font-size: max(1.12cqw, 15px);
   letter-spacing: .4em;
   color: #a9bccb;
 }
+.badend__acts {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.2cqh;
+  margin-top: 4.4cqh;
+}
 .badend__btn {
-  margin-top: 5cqh;
   padding: 1.1cqh 3cqw;
   font-size: max(1.05cqw, 15px);
   letter-spacing: .32em;
@@ -441,6 +461,24 @@
   background: linear-gradient(180deg, rgba(54, 39, 22, .92), rgba(16, 11, 8, .96));
 }
 .badend__btn:hover:not(:disabled) { color: #fff3d0; border-color: var(--gold); }
+.badend__gallery {
+  padding: .2cqh 0;
+  font: inherit;
+  font-size: max(.72cqw, 11px);
+  letter-spacing: .22em;
+  color: rgba(200, 163, 90, .66);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.badend__gallery:hover { color: var(--gold); }
+
+@media (max-height: 640px) {
+  .badend__inner { width: 86cqw; max-height: 90cqh; padding: 1.4cqh 1.2cqw; }
+  .badend__lines { max-height: 54cqh; margin-bottom: 1.6cqh; }
+  .badend__line { font-size: max(.9cqw, 12px); line-height: 1.9; margin-bottom: 1.2cqh; }
+  .badend__acts { margin-top: 2.4cqh; gap: 1.4cqh; }
+}
 
 /* 立绘：站在对话框后面，从右侧淡入 */
 .portrait {

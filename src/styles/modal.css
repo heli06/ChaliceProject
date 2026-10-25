@@ -501,44 +501,6 @@
 }
 .alchemy__col--mats { justify-content: center; gap: 1.4cqh; }
 
-/* 钉在台角的配方卡：和手稿一致，只写比例，不写步骤 */
-.alchemy__recipe {
-  position: absolute;
-  left: 2.2%;
-  top: 4%;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: .15cqh;
-  padding: .7cqh 1cqw;
-  transform: rotate(-2.4deg);
-  background: linear-gradient(160deg, #f2e6c8, #dcc8a0 72%, #cbb185);
-  box-shadow: 0 .25cqh .5cqh rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(120, 96, 60, .25);
-  pointer-events: none;
-  font-size: .8cqw;
-  line-height: 1.55;
-  letter-spacing: .06em;
-  color: #4a3318;
-}
-.alchemy__recipe b {
-  font-weight: 400;
-  font-size: .66cqw;
-  letter-spacing: .14em;
-  color: #8a6a3a;
-}
-/* 大头针 */
-.alchemy__recipe::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: -.32cqh;
-  width: .5cqw;
-  height: .5cqw;
-  margin-left: -.25cqw;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffe9a8, #a8823c 70%);
-  box-shadow: 0 .1cqh .2cqh rgba(0, 0, 0, .5);
-}
 .alchemy__col--center {
   /* 碗与火盆都沉到台面底部，上方整片留给白雾 */
   justify-content: flex-end;
@@ -1138,7 +1100,6 @@
   .sheet[data-kind="alchemy"] { width: 66cqw; height: 84cqh; }
   .alchemy__stage { min-height: 30cqh; padding: 1.4cqh 1.2cqw 1cqh; }
   .alchemy__bench { inset: 1.4cqh 1.2cqw 1cqh; }
-  .alchemy__recipe { display: none; }   /* 目标文案已经写了比例，小屏不占台面 */
   .alchemy__jar svg { width: 4.2cqw; }
   .alchemy__bowl { width: 7.4cqw; }
   .alchemy__fire { width: 7.6cqw; }

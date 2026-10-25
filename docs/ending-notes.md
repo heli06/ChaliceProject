@@ -151,6 +151,7 @@ H_START    = H_CORRECT + 26
 ```powershell
 python tools/ending_e2e.py                 # 全部
 python tools/ending_e2e.py -c gate        # 金币 + 试金石 + 强水 → goldVerified
+python tools/ending_e2e.py -c jett        # 第一幕三问全对 → 杰特成就
 python tools/ending_e2e.py -c astro       # 第一幕 → 星盘 → 03:00 → 自由探索 → 第二幕
 python tools/ending_e2e.py -c badend      # 第三问投诚 → 坏结局 → 回到第三问
 python tools/ending_e2e.py -c commune     # 营门外过场 → 自动起尾声
@@ -165,10 +166,25 @@ python tools/ending_e2e.py --shots
 ?dev=tent      第一幕未演，星盘未读 → 点出口补演
 ?dev=outside   星盘已完成，落在营门外 → 自动过场到尾声
 ?dev=ending    圣餐礼已开始 → 直接看尾声
+?resetmeta=1   清空结局 / 成就收集（?reset=1 不清）
 ```
 
 ## 10. 已知取舍
 
-- 出口不再做任何硬门槛：玩家可以在没验金、没拿信的情况下出门，只靠二次确认提示；离开后不能回来。
+- 出口做二次确认，但缺内容确认后会进「残夜一梦」，不会硬拦；离开后不能回来。
 - 星盘重玩是沙盒：不写 flag、不重复结算；保险箱重玩也不给第二份奖励。
 - 第二幕没有可点的光点：原文是过场，加交互会打断节奏。
+
+## 11. 彩蛋结局 / 档案 / 成就（2026-10）
+
+- 结局层统一走 `ctx.ending(id)`：数据在 `data/endings.js`；黑屏、逐行打字机、标题、单按钮「回到过去」、（首次通关后）结局图鉴链接。旧 `badEnd` 只是 `devoured` 的包装。
+- 五个彩蛋：干酪三次（`cheeseCount`）、连枷自尽（外帐包裹拿取）、强水品尝、密信二凑烛火三次（`burnCount`，只有密信二）、残夜一梦（出口缺内容）。前四个返回后回原场景；烧信会删掉密信二，`burnCount` 归零；残夜一梦回外帐自由探索。
+- 出口：现在**一律**二次确认；内容齐全 → 营门外，缺内容 → 残夜一梦。旧的「缺内容提示后仍出门」已改掉。
+- 石板：道具详情「查看」；强水（工作台，消耗强水）/ 试金石（工作台，不改变石头）/ 烛台（选中石板点烛台）三种试探；三条都记上 → 成就。
+- 档案：`ui/archive.js` + `styles/archive.css`，z 320；两个 Tab（结局图鉴 / 成就）。锁定条目点击先在档案内确认「是否查看解锁方式？」再显示 hint；不能用全局 `#modal`（z 80，会被档案盖住）。
+- 首次任意结局（包括主结局）→ `meta.firstEnding`；结局页小链接、片尾卡「档案」、二周目 `☰` 菜单「档案」。
+- meta 独立 key `chalice.ch1.meta.v1`；`?reset=1` 不清；`?resetmeta=1` 清；「重新开始」不清。
+- 成就 12：7 个结局 + 拼豆 / 炼金（跳过不算）/ 星盘（读完后点跳过算，没读就跳过不算）/ 杰特三问全对（牺牲 / 假的 / 赶紧进城，选错一次不算）/ 石板三试探。
+- 炼金第一步不再显示三比一：台角配方卡已删，只提示「手稿里写了配比」，答案在炼金手稿正文。
+- 回归：`-c jett`；`ending_e2e` / `lock_e2e` / `alchemy_e2e` 里加了 meta 成就断言。
+- 坑：`ctx.flag()` 返回布尔，不能拿来读 `burnCount`（要用 `ctx.state.flags.burnCount`）；`badEnd` 曾残留旧实现把新方法覆盖；档案 z 必须高于尾声 / 坏结局；强水在石板上消耗，品尝不消耗。

@@ -88,7 +88,7 @@ const BLOW_UP = 0.0058;        // 捏下时风量逼近 1 的速度
 const BLOW_DOWN = 0.0034;      // 松手后风量回落的速度
 
 const GOALS = {
-  1: '手稿说：硝石三份、绿矾一份。倒进陶碗，再用石杵捣细。',
+  1: '手稿里写了配比。倒进陶碗，再用石杵捣细。',
   2: '碗架到火盆上，按住皮风箱鼓风：先把火吹亮，再把温度顶进黄橙色区间。',
   3: '白烟起来了。拖起收集罩，罩住飘出来的白雾。'
 };
@@ -172,11 +172,6 @@ function shell() {
                 <b class="alchemy__bottle-name">收集瓶</b>
               </div>
             </div>
-          </div>
-
-          <div class="alchemy__recipe" aria-hidden="true">
-            <b>手稿 · 第九页</b>
-            <span>硝石三份 · 绿矾一份</span>
           </div>
 
           <canvas class="alchemy__fx" aria-hidden="true"></canvas>
@@ -818,12 +813,13 @@ function lightFire(u) {
   say(u, '火苗窜起来了。捏风箱的节奏别停，把温度顶进黄橙色区间。');
 }
 
-function finish(u) {
+function finish(u, { skipped = false } = {}) {
   if (!live) return;
   // 先把这一局正在响的全掐掉（含没打频道的短音），收瓶音再单独播一次
   ctx.cutSfx?.(null, { fade: 100 });
   stopAlchemy();
   ctx.giveItems(['acid']);
+  if (!skipped) ctx.unlockAchievement('alchemy');
   ctx.play('combine-ok', { volume: 0.65 });
   ctx.toast('收集瓶底积下一小滴强水。手稿说：滴铁成痕，滴石起沫。', 'info', 4600);
   closeModal({ silent: true });
@@ -1011,7 +1007,7 @@ function bindLive(u) {
 
   // 跳过与关闭按钮在舞台外，单独挂
   const skipBtn = panelEl.querySelector('[data-act="skip"]');
-  const onSkip = () => finish(u);
+  const onSkip = () => finish(u, { skipped: true });
   skipBtn?.addEventListener('click', onSkip);
 
   const closeBtn = panelEl.querySelector('.sheet__close');

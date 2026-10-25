@@ -72,6 +72,7 @@ export function playEpilogue({ onRestart } = {}) {
       <p class="epilogue__sub">第一卷 · 残夜星火　完</p>
       <div class="epilogue__acts">
         <button class="btn" data-act="replay" type="button">重看尾声</button>
+        <button class="btn" data-act="archive" type="button">档案</button>
         <button class="btn btn--primary" data-act="restart" type="button">重新开始</button>
       </div>
     </div>`;
@@ -167,6 +168,7 @@ export function playEpilogue({ onRestart } = {}) {
     skipBtn.hidden = true;
     ctx.setFlag('curtain');
     ctx.stopWind();
+    ctx.unlockEnding('chalice');     // 主线结局进图鉴；首次通关也在这里解锁档案
     window.removeEventListener('keydown', onKey);
   }
 
@@ -180,6 +182,10 @@ export function playEpilogue({ onRestart } = {}) {
     if (ctx.flag('chantOn')) ctx.setFlag('chantOn', false);
     if (ctx.flag('curtain')) ctx.setFlag('curtain', false);
     playEpilogue({ onRestart });
+  });
+  endEl.querySelector('[data-act="archive"]').addEventListener('click', (e) => {
+    e.stopPropagation();
+    ctx.openArchive('endings');
   });
   endEl.querySelector('[data-act="restart"]').addEventListener('click', (e) => {
     e.stopPropagation();

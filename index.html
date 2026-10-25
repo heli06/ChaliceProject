@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="src/styles/modal.css">
 <link rel="stylesheet" href="src/styles/lock.css">
 <link rel="stylesheet" href="src/styles/overlay.css">
+<link rel="stylesheet" href="src/styles/archive.css">
 <link rel="stylesheet" href="src/styles/astrolabe.css">
 <link rel="stylesheet" href="src/styles/responsive.css">
 </head>
@@ -103,8 +104,9 @@
     <div class="menu__row menu__row--head">游戏设置</div>
     <button class="menu__row" id="menu-sfx"><span>音效</span><b data-on="1">开</b></button>
     <button class="menu__row" id="menu-bgm"><span>音乐</span><b data-on="1">开</b></button>
+    <button class="menu__row" id="menu-archive" hidden><span>档案（结局 / 成就）</span><b>›</b></button>
     <button class="menu__row menu__row--danger" id="menu-restart"><span>重新开始</span><b>›</b></button>
-    <p class="menu__tip">重新开始会清空当前存档</p>
+    <p class="menu__tip">重新开始会清空当前存档，收集记录会保留</p>
   </div>
 
   <!-- 幕间黑场：黑下去 + 一行说明，用来跳过时间 -->
@@ -112,12 +114,15 @@
     <p class="blackout__text" id="blackout-text"></p>
   </div>
 
-  <!-- 坏结局：附身的异端 -->
+  <!-- 结局层：坏结局 / 彩蛋结局共用 -->
   <div class="badend" id="badend" hidden>
     <div class="badend__inner">
-      <p class="badend__line" id="badend-line"></p>
+      <div class="badend__lines" id="badend-lines"></div>
       <p class="badend__title" id="badend-title"></p>
-      <button class="btn badend__btn" id="badend-back" type="button">回到过去</button>
+      <div class="badend__acts">
+        <button class="btn badend__btn" id="badend-back" type="button">回到过去</button>
+        <button class="badend__gallery" id="badend-gallery" type="button" hidden>结局图鉴 ›</button>
+      </div>
     </div>
   </div>
 

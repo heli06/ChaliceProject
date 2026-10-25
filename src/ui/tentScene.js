@@ -43,6 +43,7 @@ const NODES = {
       { who: '杰特', text: '……' },
       { who: '杰特', text: '我倒真希望他是去出差了，省得我还要进城去见那些老爷。' }
     ],
+    wrong: true,
     next: 'coin'
   },
   q1b: {
@@ -50,6 +51,7 @@ const NODES = {
       { who: '杰特', text: '……' },
       { who: '杰特', text: '呵，要是让他听到，不得从棺材里爬出来狠狠踢你的屁股。' }
     ],
+    wrong: true,
     next: 'coin'
   },
   q1c: {
@@ -85,6 +87,8 @@ const NODES = {
         { text: '假的。', next: 'q2b' }
       ];
     },
+    // 没开箱 = 这轮问不到金币，不算全对
+    wrong: (ctx) => !ctx.flag('safeOpen'),
     next: 'plan'
   },
 
@@ -92,6 +96,7 @@ const NODES = {
     lines: [
       { who: '杰特', text: '哼。我宁可相信教皇拉的屎是香的，也不相信圣杯派给我的金币是真的。' }
     ],
+    wrong: true,
     next: 'plan'
   },
   q2b: {
@@ -108,6 +113,7 @@ const NODES = {
     lines: [
       { who: '杰特', text: '不知道就去验一下。布热涅克的炼金道具也归你了，去研究研究。' }
     ],
+    wrong: true,
     next: 'plan'
   },
 
@@ -133,6 +139,7 @@ const NODES = {
       { who: '杰特', text: '你想在烂泥地里过一辈子吗？而且你也太小看我们城里的弟兄了。' },
       { who: '杰特', text: '我告诉你，要是去晚了，真让圣杯派献了城，那我们就真危险了。' }
     ],
+    wrong: true,
     next: 'final'
   },
   q3b: {
@@ -146,6 +153,7 @@ const NODES = {
     lines: [
       { who: '杰特', text: '我还以为你翻完了文件就什么都知道了。果然还只是个小兔崽子。' }
     ],
+    wrong: true,
     next: 'final'
   },
 
@@ -161,10 +169,9 @@ const NODES = {
       { who: '杰特', text: '你不是卡娅。那个拿把破锤子去砸重骑兵的丫头，就算死，也绝不会说出这种软骨头的话。' },
       { who: '杰特', text: '既然你被魔鬼附身了，老子就亲手送你一程。' }
     ],
+    wrong: true,
     done(ctx) {
       ctx.badEnd({
-        text: '你低估了一个父亲的底线，也低估了一个老兵的信仰。',
-        title: '【结局：附身的异端】',
         onReturn: () => playTentBriefing(ctx, { from: 'plan' })
       });
     }
@@ -182,6 +189,7 @@ const NODES = {
     ],
     done(ctx) {
       ctx.setFlag('astrolabeAsked');
+      if (ctx.flag('jettPerfect')) ctx.unlockAchievement('jett');
       ctx.portrait(null);
 
       if (!ctx.has('astrolabe')) {
@@ -206,6 +214,7 @@ export function playTentBriefing(ctx, { from = 'intro' } = {}) {
     ctx.clearSay();
     ctx.beginCutscene();
     ctx.setFlag('jettEntered');        // audioLoop 看到它就把 BGM 淡掉
+    ctx.setFlag('jettPerfect', true);  // 三问全对成就的起点
     ctx.quest('q-time', '用星盘看看，现在什么时辰了。');
     ctx.done('q-out');
     ctx.portrait('jet');
@@ -220,6 +229,9 @@ export function playTentBriefing(ctx, { from = 'intro' } = {}) {
 function playNode(ctx, id) {
   const node = NODES[id];
   if (!node) return;
+
+  const wrong = typeof node.wrong === 'function' ? node.wrong(ctx) : node.wrong;
+  if (wrong) ctx.setFlag('jettPerfect', false);
 
   const rawLines = typeof node.lines === 'function' ? node.lines(ctx) : node.lines;
   // 玩家名字从「你」变成「卡娅」的那一句起，顺手把日记标题也解锁

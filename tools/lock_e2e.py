@@ -142,6 +142,8 @@ def main():
         assert saved.get("flags", {}).get("safeOpen"), "safeOpen 没置位"
         for it in ("cipher-1", "cipher-2", "gold-coin"):
             assert it in saved.get("items", []), f"{it} 没进背包"
+        meta = page.evaluate("JSON.parse(localStorage.getItem('chalice.ch1.meta.v1')||'{}')")
+        assert meta.get("achievements", {}).get("lock"), "保险箱成就没解锁"
 
         # 开过的箱子还能再玩；重开不重复发东西
         page.click('.hotspot[data-id="safe"]')

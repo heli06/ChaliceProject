@@ -598,7 +598,7 @@ export function openAstrolabe({ onSolved, replay = false } = {}) {
   armHint();
 }
 
-function close({ solved = false } = {}) {
+function close({ solved = false, skipped = false } = {}) {
   if (!root) return;
   const el = root;
   root = null;
@@ -613,6 +613,7 @@ function close({ solved = false } = {}) {
     if (!replayMode) {
       ctx.setFlag('timeRead');
       ctx.done('q-time');
+      if (!skipped) ctx.unlockAchievement('astrolabe');
     }
     solvedCb?.();
   }
@@ -808,7 +809,7 @@ function bindEvents() {
   root.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
-    if (btn.dataset.act === 'skip') { close({ solved: true }); return; }
+    if (btn.dataset.act === 'skip') { close({ solved: true, skipped: S.step !== 'done' }); return; }
     if (btn.dataset.act === 'clamp') doClamp();
     else if (btn.dataset.act === 'flip') doFlip();
     else if (btn.dataset.act === 'lock') doLock();

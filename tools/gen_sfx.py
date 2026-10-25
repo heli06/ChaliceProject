@@ -141,6 +141,27 @@ def bead_set(dur=0.11, f0=2360):
     return fade(normalize(x, 0.55), 0.001, 0.02)
 
 
+def alarm(dur=2.8):
+    """手机闹钟：两音交替的短促蜂鸣，响 2.8 秒后由结局层掐断"""
+    n = int(dur * SR)
+    t = np.linspace(0, dur, n)
+    x = np.zeros(n)
+    period = 0.5
+    for start in np.arange(0, dur, period):
+        i0 = int(start * SR)
+        i1 = min(n, int((start + 0.34) * SR))
+        if i1 <= i0:
+            continue
+        tt = np.arange(i1 - i0) / SR
+        tone = np.where((tt % 0.34) < 0.17,
+                        np.sin(2 * np.pi * 880 * tt),
+                        np.sin(2 * np.pi * 1175 * tt))
+        env = np.minimum(1, tt / 0.008) * np.minimum(1, np.maximum(0, (0.34 - tt) / 0.02))
+        x[i0:i1] += tone * env * 0.55
+    x *= 1 + 0.05 * np.sin(2 * np.pi * 8 * t)
+    return fade(normalize(x, 0.7), 0.004, 0.02)
+
+
 def blade_draw(dur=0.6):
     """拔剑：由闷到亮的金属摩擦 + 两三个高频余振"""
     n = int(dur * SR)
@@ -284,6 +305,8 @@ def main(only=None):
         # 坏结局：拔剑与一记闷响
         "blade-draw": blade_draw(),
         "blade-stab": blade_stab(),
+        # 残夜一梦：手机闹钟
+        "alarm": alarm(),
     }
     for name, data in jobs.items():
         if only and name not in only:

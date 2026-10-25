@@ -149,9 +149,18 @@ export const SCENES = {
           const leave = () => ctx.blackout('你掀开帘子，走进营门外的夜色……', {
             after: () => ctx.go('outside')
           });
+          const dream = () => ctx.ending({ id: 'dream' });
 
-          if (!missing.length) { leave(); return; }
-          ctx.confirm('还没有完成对该区域的探索，是否外出？', { onYes: leave });
+          // 参加圣餐礼一律先确认；缺内容时确认后不是出门，而是「残夜一梦」
+          ctx.confirm(
+            missing.length ? '还没有完成对该区域的探索，是否外出？' : '现在去参加圣餐礼？',
+            {
+              title: '参加圣餐礼？',
+              yes: '出去',
+              no: '再等等',
+              onYes: missing.length ? dream : leave
+            }
+          );
         }
       }
     },
@@ -189,6 +198,42 @@ export const SCENES = {
             ctx.dispatch({ type: 'CLEAR_SELECT' });
             ctx.toast('火光贴着纸面一晃，字缝里浮出成行的字——线索栏多了一封「和谈信」。', 'info', 4600);
             ctx.openDoc('cipher-1');
+            return;
+          }
+          /* 石板：凑近烛火烤很久，依然冰凉 */
+          if (ctx.state.selected === 'tablet') {
+            if (!ctx.flag('outerLit')) {
+              ctx.toast('蜡烛还没点上，凑过去也烤不着。', 'warn');
+              ctx.play('denied');
+              return;
+            }
+            ctx.play('fire-ignite', { volume: 0.5 });
+            ctx.tabletProbe('Candle');
+            ctx.toast('你烤了许久，但这块石板依然冰冰凉凉，仿佛它能吸收无穷的热量。', 'info', 4800);
+            ctx.dispatch({ type: 'CLEAR_SELECT' });
+            return;
+          }
+          /* 密信二：烧文件彩蛋，第 3 次连信一起烧掉 */
+          if (ctx.state.selected === 'cipher-2') {
+            if (!ctx.flag('outerLit')) {
+              ctx.toast('蜡烛还没点上，凑过去也烧不着。', 'warn');
+              ctx.play('denied');
+              return;
+            }
+            const n = (Number(ctx.state.flags.burnCount) || 0) + 1;
+            if (n < 3) {
+              ctx.setFlag('burnCount', n);
+              ctx.play('fire-ignite', { volume: 0.45 });
+              ctx.toast(n === 1
+                ? '虽然有些文件是这么解密的，但这份不是。'
+                : '真的不建议你这么做。', 'warn', 3800);
+              ctx.dispatch({ type: 'CLEAR_SELECT' });
+              return;
+            }
+            ctx.setFlag('burnCount', 0);
+            ctx.removeItem('cipher-2');
+            ctx.dispatch({ type: 'CLEAR_SELECT' });
+            ctx.ending({ id: 'burn', onReturn: () => { ctx.setFlag('burnCount', 0); } });
             return;
           }
           if (ctx.flag('outerLit')) {
@@ -259,6 +304,7 @@ export const SCENES = {
               switch (it.id) {
                 /* 连枷 / 木念珠只做查看：包里的旧物，看完留在原处（文案直接铺在框里，不弹 toast） */
                 case 'flail':
+                  ctx.giveItems(['flail']);
                   ctx.play('paper-crush', { volume: 0.5 });
                   return '木柄劈裂，铁刺和断链上结满了黑褐色的干血痂，一股血腥与生铁锈味。';
                 case 'beads':
@@ -313,6 +359,7 @@ export const SCENES = {
               if (ctx.flag('safeOpen')) return;
               ctx.setFlag('safeOpen');
               ctx.giveItems(['cipher-1', 'cipher-2', 'gold-coin']);
+              ctx.unlockAchievement('lock');
               ctx.quest('q-decrypt', '解密密信一和密信二，并验证这袋金币的真假。');
               ctx.toast('「咔哒」一声，箱盖弹开了。里面是两封信，和一袋金币。', 'info', 4200);
             }

@@ -219,6 +219,8 @@ def case_main(g):
     left = g.playing()
     print("  收瓶后仍在播:", left)
     assert not any("grind" in s or "steam" in s for s in left), f"炼金音效没收干净: {left}"
+    meta = g.page.evaluate("JSON.parse(localStorage.getItem('chalice.ch1.meta.v1')||'{}')")
+    assert meta.get("achievements", {}).get("alchemy"), "炼金成就没解锁"
     print("  PASS main")
 
 

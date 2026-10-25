@@ -5,6 +5,7 @@
 用法：
     python tools/ending_e2e.py             # 全部（约 90 秒）
     python tools/ending_e2e.py -c gate     # 验金 → 出口前置
+    python tools/ending_e2e.py -c jett     # 第一幕三问全对 → 杰特成就
     python tools/ending_e2e.py -c astro    # 第一幕 → 星盘 → 03:00 → 自由探索 → 第二幕
     python tools/ending_e2e.py -c badend   # 第三问投诚 → 坏结局 → 回到过去
     python tools/ending_e2e.py -c commune  # 营门外过场 → 自动起尾声
@@ -168,6 +169,8 @@ def run_astro(page):
 
     page.locator('[data-act="close"]').click()
     page.wait_for_timeout(700)
+    meta = page.evaluate("JSON.parse(localStorage.getItem('chalice.ch1.meta.v1')||'{}')")
+    assert meta.get("achievements", {}).get("astrolabe"), "星盘成就没解锁"
     assert page.locator(".parley__text").is_visible(), "收起星盘后没接上杰特的对白"
     assert "夜课" in page.locator(".parley__text").inner_text(), page.locator(".parley__text").inner_text()
     # 杰特离开后停在外帐自由探索：点右出口出去
@@ -179,6 +182,9 @@ def run_astro(page):
         page.wait_for_timeout(240)
     assert page.locator(".parley").is_hidden(), "「夜课」那段没播完"
     page.click("#edge-right")
+    page.wait_for_timeout(450)
+    assert page.locator("#modal").get_attribute("data-open") == "true", "出口没弹二次确认"
+    page.click('[data-act="yes"]')
     page.wait_for_function("document.querySelector('#scene').dataset.scene === 'outside'", timeout=30000)
     shot(page, "07-outside")
     print("    星盘通过：读数 03:00（夜课）→ 第二幕")
@@ -303,8 +309,32 @@ def run_badend(page):
     print("    坏结局与「回到过去」：通过")
 
 
+def run_jett(page):
+    print("[1.5] 三问全对 → 杰特成就")
+    boot(page, "tent")
+    page.wait_for_timeout(400)
+    page.click("#edge-right")
+
+    picks = [2, 1, 1]          # 牺牲 / 假的 / 赶紧进城
+    for _ in range(200):
+        if page.locator(".astro[data-step]").count():
+            break
+        sel = ".parley__choices:not([hidden]) .parley__choice"
+        if page.locator(sel).count():
+            page.locator(sel).nth(picks.pop(0) if picks else 0).click()
+        else:
+            page.mouse.click(800, 200)
+        page.wait_for_timeout(170)
+
+    assert page.locator(".astro[data-step]").count(), "没走到星盘"
+    meta = page.evaluate("JSON.parse(localStorage.getItem('chalice.ch1.meta.v1')||'{}')")
+    assert meta.get("achievements", {}).get("jett"), "杰特全对成就没解锁"
+    print("    三问全对：成就已解锁")
+
+
 CASES = {
     "gate": run_gate,
+    "jett": run_jett,
     "astro": run_astro,
     "badend": run_badend,
     "commune": run_commune,

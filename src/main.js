@@ -14,6 +14,12 @@ import { initAstrolabe, openAstrolabe } from './ui/astrolabe.js';
 import { initToast, toast } from './ui/toast.js';
 import { initPrologue } from './ui/prologue.js';
 import { initEpilogue, playEpilogue } from './ui/epilogue.js';
+import { initArchive, openArchive, closeArchive, isArchiveOpen } from './ui/archive.js';
+import { ENDINGS } from './data/endings.js';
+import {
+  unlockEnding as metaUnlockEnding, unlockAchievement as metaUnlockAchievement,
+  clearMeta, firstEndingDone
+} from './core/meta.js';
 import {
   initParley, parley, advance as parleyAdvance, hideParley,
   showPortrait, hidePortrait, isParleyActive
@@ -38,15 +44,18 @@ const refs = {
   quest: $('quest'), questList: $('quest-list'), questHead: $('quest-head'),
   toastWrap: $('toast-wrap'), saved: $('saved'), subtitle: $('subtitle'),
   blackout: $('blackout'), blackoutText: $('blackout-text'),
-  badend: $('badend'), badendLine: $('badend-line'), badendTitle: $('badend-title'), badendBack: $('badend-back'),
+  badend: $('badend'), badendLines: $('badend-lines'), badendTitle: $('badend-title'),
+  badendBack: $('badend-back'), badendGallery: $('badend-gallery'),
   prologue: $('prologue'), prologueLines: $('prologue-lines'), prologueSkip: $('prologue-skip'),
   dock: $('dock'), btnLook: $('btn-look'),
   btnSfx: $('btn-sfx'), btnBgm: $('btn-bgm'), btnMenu: $('btn-menu'),
-  menu: $('menu'), menuSfx: $('menu-sfx'), menuBgm: $('menu-bgm'), menuRestart: $('menu-restart')
+  menu: $('menu'), menuSfx: $('menu-sfx'), menuBgm: $('menu-bgm'),
+  menuArchive: $('menu-archive'), menuRestart: $('menu-restart')
 };
 
 /* ---------- 状态 ---------- */
 const params = new URLSearchParams(location.search);
+if (params.get('resetmeta') === '1') clearMeta();
 if (params.get('reset') === '1') clearSave();
 const saved = loadState();
 // ?dev=alchemy：跳过前置剧情，直接把炼金台摆到面前
@@ -60,6 +69,10 @@ let sayTimer = null;
 let sayChain = 0;
 let windTimer = null;
 let badEndReturn = null;
+let endingHadWind = false;
+let endingTypeTimer = null;
+let endingSkip = null;
+let endingSoundTimer = null;
 /** 字幕收回去；内容一并清掉，免得下次打开前闪一下旧字 */
 function hideSubtitle() {
   refs.subtitle.hidden = true;
@@ -120,7 +133,7 @@ const ctx = {
   openTable: () => openTable(),
   openAstrolabe: (config) => openAstrolabe(config),
 
-  /** 道具上的「使用」：炼金台开炉 / 星盘重玩 */
+  /** 道具上的「使用」：炼金台 / 星盘重玩 / 彩蛋动作 */
   useItem(kind) {
     if (kind === 'alchemy') { openAlchemy(); return; }
     if (kind === 'astrolabe') {
@@ -130,7 +143,122 @@ const ctx = {
         return;
       }
       openAstrolabe({ replay: true });
+      return;
     }
+    if (kind === 'cheese') {
+      const n = (Number(store.get().flags.cheeseCount) || 0) + 1;
+      if (n < 3) {
+        store.dispatch({ type: 'FLAG', key: 'cheeseCount', value: n });
+        audio.play('paper-crush', { volume: 0.35 });
+        toast(n === 1
+          ? '虽然硬得像石头，但饥饿感还是让你啃下了一层皮。不过和它剩下的体积相比，微不足道。'
+          : '你和这块中世纪的干酪较上了劲。你的牙齿又硬生生刮下了一些碎屑。', 'info', 4800);
+        return;
+      }
+      store.dispatch({ type: 'FLAG', key: 'cheeseCount', value: 0 });
+      this.ending({ id: 'cheese' });
+      return;
+    }
+    if (kind === 'flail') { this.ending({ id: 'flail' }); return; }
+    if (kind === 'acid') { this.ending({ id: 'acid' }); }
+  },
+
+  /** 收藏：结局 + 成就写入独立 meta，不动游戏存档 */
+  unlockEnding(id) {
+    metaUnlockEnding(id);
+    metaUnlockAchievement(`end:${id}`);
+    this.refreshMetaUI();
+  },
+  unlockAchievement(id) {
+    metaUnlockAchievement(id);
+    this.refreshMetaUI();
+  },
+  refreshMetaUI() {
+    refs.menuArchive.hidden = !firstEndingDone();
+  },
+
+  /** 石板：强水 / 烛火 / 试金石各试一次，三条都记上就给成就 */
+  tabletProbe(which) {
+    store.dispatch({ type: 'FLAG', key: `tablet${which}`, value: true });
+    const f = store.get().flags;
+    if (f.tabletAcid && f.tabletCandle && f.tabletStone) this.unlockAchievement('tablet');
+  },
+
+  openArchive: (tab) => openArchive(tab),
+  closeArchive: () => closeArchive(),
+  isArchiveOpen: () => isArchiveOpen(),
+
+  /** 通用结局层：黑屏 + 逐行文字 + 标题 + 回到过去 +（首次通关后）结局图鉴 */
+  ending({ id, onReturn, closeUi = true } = {}) {
+    const data = ENDINGS[id];
+    if (!data) return;
+
+    hideParley();
+    hidePortrait(true);
+    endingHadWind = !!windTimer;
+    this.stopWind();
+    clearTimeout(endingSoundTimer);
+    audio.cutSfx('ending', { fade: 200 });
+
+    if (closeUi) {
+      closeModal({ silent: true });
+      store.dispatch({ type: 'UI_PANEL', open: false });
+      store.dispatch({ type: 'CLEAR_SELECT' });
+    }
+
+    this.unlockEnding(id);
+    refs.badendTitle.textContent = data.title;
+    refs.badendBack.textContent = '回到过去';
+    refs.badendGallery.hidden = !firstEndingDone();
+    badEndReturn = onReturn || null;
+
+    const texts = [];
+    if (data.lead) texts.push(data.lead);
+    if (data.lines) texts.push(...data.lines);
+    else if (data.text) texts.push(data.text);
+    refs.badendLines.innerHTML = texts.map((t) => `<p class="badend__line">${t}</p>`).join('');
+    const ps = [...refs.badendLines.querySelectorAll('.badend__line')];
+
+    clearTimeout(endingTypeTimer);
+    endingSkip = () => {
+      clearTimeout(endingTypeTimer);
+      endingTypeTimer = null;
+      ps.forEach((p, i) => { p.textContent = texts[i]; });
+    };
+    let li = 0;
+    let ci = 0;
+    const tick = () => {
+      if (li >= ps.length) { endingTypeTimer = null; return; }
+      const p = ps[li];
+      const full = texts[li];
+      if (ci < full.length) {
+        ci += 1;
+        p.textContent = full.slice(0, ci);
+        endingTypeTimer = setTimeout(tick, 24);
+      } else {
+        li += 1;
+        ci = 0;
+        endingTypeTimer = setTimeout(tick, 260);
+      }
+    };
+    tick();
+
+    refs.badend.hidden = false;
+    void refs.badend.offsetWidth;
+    refs.badend.classList.add('is-on');
+
+    if (data.sound === 'blade') {
+      audio.play('blade-draw', { volume: 0.55 });
+      setTimeout(() => audio.play('blade-stab', { volume: 0.6 }), 420);
+    } else if (data.sound === 'alarm') {
+      audio.play('alarm', { channel: 'ending', volume: 0.5 });
+      endingSoundTimer = setTimeout(() => audio.cutSfx('ending', { fade: 220 }), 2600);
+    }
+  },
+
+  /** 旧调用保留：附身结局走通用结局层，回到第三问 */
+  badEnd({ onReturn } = {}) {
+    this.ending({ id: 'devoured', onReturn, closeUi: false });
   },
 
   /** 二选一确认（离开营帐前检查未探索内容） */
@@ -238,21 +366,6 @@ const ctx = {
   isParleyActive: () => isParleyActive(),
   portrait: (name) => (name ? showPortrait(name) : hidePortrait()),
   hideParley: () => hideParley(),
-
-  /** 坏结局：黑屏 + 冷白判词 +「回到过去」；onReturn 决定重来哪一段 */
-  badEnd({ text, title, onReturn } = {}) {
-    hideParley();
-    hidePortrait(true);
-    this.stopWind();              // 黑场里不该还有风声
-    refs.badendLine.textContent = text || '';
-    refs.badendTitle.textContent = title || '';
-    badEndReturn = onReturn || null;
-    refs.badend.hidden = false;
-    void refs.badend.offsetWidth;
-    refs.badend.classList.add('is-on');
-    audio.play('blade-draw', { volume: 0.55 });
-    setTimeout(() => audio.play('blade-stab', { volume: 0.6 }), 420);
-  },
 
   /** 进入过场：收掉背包 / 目标 / 出口，之后只认"点一下翻页" */
   beginCutscene() {
@@ -367,8 +480,9 @@ const ctx = {
     audio.bgm('bgm-explore', { volume: 0.14 });
   }
 };
-// 尾声覆盖物要读 flags、放音效，装配时把上下文递进去
+// 尾声 / 档案要读 flags、放音效，装配时把上下文递进去
 initEpilogue(ctx);
+initArchive(ctx);
 
 /** 配方表：a + b -> out，consume 里的道具会被消耗 */
 const RECIPES = [
@@ -410,6 +524,26 @@ const RECIPES = [
   }
 ];
 function tryRecipe(a, b) {
+  // 石板彩蛋：强水会消耗；试金石只留划痕，不改变石头的状态
+  const tabletAcid = (a === 'tablet' && b === 'acid') || (a === 'acid' && b === 'tablet');
+  if (tabletAcid) {
+    ctx.removeItem('acid');
+    ctx.tabletProbe('Acid');
+    audio.play('combine-ok', { volume: 0.4 });
+    toast('强水滴在石板上，很快消失无迹。这块石板似乎一点变化也没有。', 'info', 4800);
+    store.dispatch({ type: 'CLEAR_SLOTS' });
+    return true;
+  }
+  const tabletStone = (a === 'tablet' && (b === 'touchstone' || b === 'touchstone-marked'))
+    || (b === 'tablet' && (a === 'touchstone' || a === 'touchstone-marked'));
+  if (tabletStone) {
+    ctx.tabletProbe('Stone');
+    audio.play('combine-ok', { volume: 0.4 });
+    toast('你拿石板和试金石碰了下。试金石上留下长长的划痕，石板安然无恙。', 'info', 4800);
+    store.dispatch({ type: 'CLEAR_SLOTS' });
+    return true;
+  }
+
   // 对照表不完整时不能硬译：先提示，不消耗任何东西
   const tablePair = (a === 'cipher-2' && b === 'slang-table')
     || (a === 'slang-table' && b === 'cipher-2');
@@ -549,6 +683,10 @@ refs.menu.addEventListener('click', (e) => {
     audio.toggleBgm();
     syncAudioUI();
     audio.play('ui-click', { volume: 0.5 });
+  } else if (row === refs.menuArchive) {
+    audio.play('ui-click', { volume: 0.5 });
+    setMenuOpen(false);
+    openArchive('endings');
   }
 });
 document.addEventListener('pointerdown', (e) => {
@@ -588,19 +726,35 @@ refs.scene.addEventListener('click', (e) => {
   if (store.get().selected) store.dispatch({ type: 'CLEAR_SELECT' });
 });
 
-/* 坏结局的「回到过去」：黑屏淡掉后回到第三问 */
+/* 结局层的「回到过去」：先清掉打字机 / 铃声，再把控制权交回场景 */
 refs.badendBack.addEventListener('click', () => {
+  if (refs.badend.hidden) return;
+  clearTimeout(endingTypeTimer);
+  clearTimeout(endingSoundTimer);
+  endingSkip = null;
+  audio.cutSfx('ending', { fade: 200 });
   refs.badend.classList.remove('is-on');
   setTimeout(() => { refs.badend.hidden = true; }, 560);
   const back = badEndReturn;
+  const hadWind = endingHadWind;
   badEndReturn = null;
+  endingHadWind = false;
   if (back) setTimeout(back, 480);
+  if (hadWind) setTimeout(() => ctx.startWind(), 560);
+});
+
+/* 首次通关后，结局页可以翻图鉴；点空白处补完打字机 */
+refs.badendGallery.addEventListener('click', () => ctx.openArchive('endings'));
+refs.badend.addEventListener('click', (e) => {
+  if (e.target.closest('button')) return;
+  if (endingSkip) endingSkip();
 });
 
 /* ---------- 键盘 ---------- */
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (isModalOpen()) closeModal();
+    if (isArchiveOpen()) closeArchive();
+    else if (isModalOpen()) closeModal();
     else if (!refs.menu.hidden) setMenuOpen(false);
     else if (store.get().ui.panelOpen) store.dispatch({ type: 'UI_PANEL', open: false });
   }
@@ -650,6 +804,7 @@ window.addEventListener('keydown', (e) => {
 
 syncAudioUI();
 renderAll(store.get());
+ctx.refreshMetaUI();
 if (isNewGame) {
   prologue.play(PROLOGUE_LINES, () => {
     ctx.quest('q-wake', '身上没有一点力气……先想办法恢复吧');

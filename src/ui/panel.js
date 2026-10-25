@@ -142,9 +142,9 @@ export function renderPanel(state) {
   const selIsItem = !!selId && state.items.includes(selId);
   if (selId && selIsItem) {
     const meta = itemOf(selId);
-    const readBtn = meta.doc ? `<button class="item-info__read" data-doc="${meta.doc}">翻阅</button>` : '';
+    const readBtn = meta.doc ? `<button class="item-info__read" data-doc="${meta.doc}">${meta.readLabel || '翻阅'}</button>` : '';
     const tableBtn = meta.table ? '<button class="item-info__read" data-table="1">查看</button>' : '';
-    const useBtn = meta.use ? `<button class="item-info__read" data-use="${meta.use}">使用</button>` : '';
+    const useBtn = meta.use ? `<button class="item-info__read" data-use="${meta.use}">${meta.useLabel || '使用'}</button>` : '';
     refs.info.hidden = false;
     refs.info.innerHTML = `
       <b>${itemName(selId, state)}${readBtn}${tableBtn}${useBtn}</b>
