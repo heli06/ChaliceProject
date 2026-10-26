@@ -1,6 +1,6 @@
 /**
  * 音效总线（HTMLAudioElement 池化）
- * 全部音频为 44100Hz 单声道 MP3，来源于 assets/audio（CC0 / 自制，见 CREDITS.md）。
+ * 音频来自 assets/audio（Lumimaker 免费音效 / CC0 / 自制，见 CREDITS.md）。
  * 首次用户交互后解锁播放，符合移动端自动播放策略。
  */
 
@@ -38,17 +38,25 @@ const SRC = {
   'blade-draw': 'blade-draw.mp3',
   'blade-stab': 'blade-stab.mp3',
   'alarm':      'alarm.mp3',
-  // 开场闪回（全部自制，见 CREDITS.md）
-  'flash-crowd': 'flash-crowd.mp3',
+  // 开场闪回：保留的合成音 + Lumimaker 免费音效（见 CREDITS.md）
   'flash-mud': 'flash-mud.mp3',
-  'flash-rain': 'flash-rain.mp3',
   'flash-breath': 'flash-breath.mp3',
-  'flash-wood': 'flash-wood.mp3',
   'flash-crack': 'flash-crack.mp3',
   'flash-armor': 'flash-armor.mp3',
-  'flash-hammer': 'flash-hammer.mp3',
   'flash-tinnitus': 'flash-tinnitus.mp3',
   'flash-heart': 'flash-heart.mp3',
+  '战场刀剑碰撞': '战场刀剑碰撞.mp3',
+  '战场阔剑撞铁': '战场阔剑撞铁.mp3',
+  '战场重拳': '战场重拳.mp3',
+  '战场重锤木': '战场重锤木.mp3',
+  '战场湿击': '战场湿击.mp3',
+  '战场人群脚步': '战场人群脚步.mp3',
+  '战场人群呼喊': '战场人群呼喊.mp3',
+  '战马马鞍响动': '战马马鞍响动.mp3',
+  '战马嘶鸣': '战马嘶鸣.mp3',
+  '木车吱呀': '木车吱呀.mp3',
+  '木车拖拽': '木车拖拽.mp3',
+  '木车震动': '木车震动.mp3',
   'bgm-explore':'bgm-explore.mp3',
   // 试听候选：选定后把正式曲目改成 bgm-camp.mp3，候选可移除
   'bgm-cathedral': 'candidates/bgm-cathedral.mp3',

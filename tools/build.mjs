@@ -20,8 +20,10 @@ const AUDIO_KEEP = [
   'lock-open', 'lock-rod', 'page-turn', 'paper-crush', 'pick-up',
   'steam', 'ui-click', 'ui-hover', 'whiteout',
   'wind', 'wind-2', 'wind-3',
-  'flash-crowd', 'flash-mud', 'flash-rain', 'flash-breath', 'flash-wood',
-  'flash-crack', 'flash-armor', 'flash-hammer', 'flash-tinnitus', 'flash-heart'
+  'flash-mud', 'flash-breath', 'flash-crack', 'flash-armor', 'flash-tinnitus', 'flash-heart',
+  '战场刀剑碰撞', '战场阔剑撞铁', '战场重拳', '战场重锤木', '战场湿击',
+  '战场人群脚步', '战场人群呼喊', '战马马鞍响动', '战马嘶鸣',
+  '木车吱呀', '木车拖拽', '木车震动'
 ];
 
 async function copyTree(src, dest) {

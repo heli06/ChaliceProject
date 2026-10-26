@@ -436,15 +436,11 @@ def main(only=None):
         "blade-stab": blade_stab(),
         # 残夜一梦：手机闹钟
         "alarm": alarm(),
-        # 开场闪回：雨 / 人群 / 泥 / 呼吸 / 木头 / 炸裂 / 铁甲 / 锤子 / 耳鸣 / 心跳
-        "flash-crowd": flash_crowd(),
+        # 开场闪回：保留的合成音；人群 / 木车 / 锤击改用 Lumimaker 免费音效
         "flash-mud": flash_mud(),
-        "flash-rain": flash_rain(),
         "flash-breath": flash_breath(),
-        "flash-wood": flash_wood(),
         "flash-crack": flash_crack(),
         "flash-armor": flash_armor(),
-        "flash-hammer": flash_hammer(),
         "flash-tinnitus": flash_tinnitus(),
         "flash-heart": flash_heart(),
     }

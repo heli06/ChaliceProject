@@ -23,6 +23,11 @@ let cracked = false;
 let taps = 0;
 let downAt = 0;
 let loops = new Map();
+let battleTimer = 0;
+let battleActive = false;
+let battleShotsEnabled = true;
+let battleShotScale = 1;
+let lastCartBeat = 0;
 
 const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
 const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
@@ -63,16 +68,76 @@ function setLoopVolume(name, volume) {
   if (a) a.volume = Math.max(0, Math.min(1, volume));
 }
 
-function setWoodRate(rate) {
-  const a = loops.get('flash-wood');
-  if (a) a.playbackRate = Math.max(0.7, Math.min(1.35, rate));
-}
-
 function sfx(name, opts = {}) {
   audio.play(name, { channel: 'flash', ...opts });
 }
 
+/* 近身战场：脚步 / 人群 / 马具做底，刀剑、重击、吼叫随机叠点 */
+const BATTLE_BASE_LOOPS = [
+  ['战场人群脚步', 0.12],
+  ['战场人群呼喊', 0.04],
+  ['战马马鞍响动', 0.05]
+];
+const BATTLE_SHOTS = [
+  { name: '战场刀剑碰撞', volume: 0.32, weight: 4 },
+  { name: '战场阔剑撞铁', volume: 0.28, weight: 3 },
+  { name: '战场重拳', volume: 0.20, weight: 2 },
+  { name: '战场重锤木', volume: 0.18, weight: 1 },
+  { name: '战场湿击', volume: 0.16, weight: 1 }
+];
+
+function pickBattleShot() {
+  const total = BATTLE_SHOTS.reduce((sum, shot) => sum + shot.weight, 0);
+  let r = Math.random() * total;
+  for (const shot of BATTLE_SHOTS) {
+    r -= shot.weight;
+    if (r <= 0) return shot;
+  }
+  return BATTLE_SHOTS[0];
+}
+
+function setBattleLevel(scale) {
+  BATTLE_BASE_LOOPS.forEach(([name, volume]) => setLoopVolume(name, volume * scale));
+}
+
+function startBattle() {
+  battleActive = true;
+  battleShotsEnabled = true;
+  battleShotScale = 1;
+  BATTLE_BASE_LOOPS.forEach(([name, volume]) => loop(name, volume));
+  sfx('战马嘶鸣', { volume: 0.22 });
+  const tick = () => {
+    if (!battleActive || !active) return;
+    if (battleShotsEnabled) {
+      const shot = pickBattleShot();
+      sfx(shot.name, { volume: shot.volume * battleShotScale });
+    }
+    battleTimer = setTimeout(tick, 320 + Math.random() * 720);
+  };
+  tick();
+}
+
+function stopLoop(name) {
+  const a = loops.get(name);
+  if (!a) return;
+  a.volume = 0;
+  setTimeout(() => {
+    a.pause();
+    a.currentTime = 0;
+    loops.delete(name);
+  }, 160);
+}
+
+function stopBattle() {
+  battleActive = false;
+  battleShotsEnabled = false;
+  clearTimeout(battleTimer);
+  battleTimer = 0;
+  BATTLE_BASE_LOOPS.forEach(([name]) => stopLoop(name));
+}
+
 function stopAudio() {
+  stopBattle();
   loops.forEach((a) => { a.pause(); a.currentTime = 0; });
   loops.clear();
   audio.cutSfx('flash', { fade: 260 });
@@ -119,8 +184,8 @@ export function play(cb) {
   root.hidden = false;
   void root.offsetWidth;
   root.classList.add('is-on');
-  loop('wind-3', 0.10);
-  loop('flash-crowd', 0.055);
+  loop('wind-3', 0.08);
+  startBattle();
   sfx('blade-draw', { volume: 0.55 });
   startMud();
 }
@@ -157,6 +222,7 @@ function startPush() {
   holding = false;
   cracked = false;
   taps = 0;
+  lastCartBeat = 0;
   clearTimers();
   clearLine('flash__line--push');
   line.innerHTML = `
@@ -170,10 +236,12 @@ function startPush() {
   stage.style.setProperty('--shake', '0px');
   hint.hidden = true;
 
-  loop('flash-rain', 0.13);
-  loop('flash-breath', 0.045);
-  loop('flash-wood', 0.10);
-  setWoodRate(0.82);
+  // 推车成为前景：战场底噪压低，随机刀剑/吼叫全部停掉
+  setBattleLevel(0.45);
+  battleShotsEnabled = false;
+  loop('木车吱呀', 0.28);
+  loop('flash-breath', 0.05);
+  sfx('木车拖拽', { volume: 0.28 });
 
   later(() => {
     if (phase === 'push') {
@@ -193,6 +261,13 @@ function tick(now) {
   if (holding) progress = Math.min(1, progress + dt / HOLD_SECONDS);
   else progress = Math.max(0, progress - dt * RELEASE_PER_SEC);
 
+  if (holding) {
+    const beat = Math.floor(progress * 4);
+    if (beat > lastCartBeat) {
+      lastCartBeat = beat;
+      sfx('木车拖拽', { volume: 0.28 + progress * 0.10 });
+    }
+  }
   if (progress >= CRACK_AT && !cracked) crack();
   applyPush();
 
@@ -203,14 +278,16 @@ function tick(now) {
 function applyPush() {
   line.style.setProperty('--p', progress.toFixed(3));
   stage.style.setProperty('--shake', `${(progress * 3).toFixed(2)}px`);
-  setWoodRate(0.82 + progress * 0.42);
+  setLoopVolume('木车吱呀', 0.27 + progress * 0.06);
 }
 
 function crack() {
   cracked = true;
   progress = Math.max(0, progress - 0.18);
   line.classList.add('is-cracked');
-  sfx('flash-crack', { volume: 0.85 });
+  // 车轴 / 木板突然受力；不再用持续升调的木头嗡鸣
+  sfx('木车震动', { volume: 0.55 });
+  sfx('flash-crack', { volume: 0.62 });
   later(() => line.classList.remove('is-cracked'), 120);
 }
 
@@ -221,7 +298,13 @@ function completePush() {
   applyPush();
   stage.style.setProperty('--shake', '0px');
   hint.hidden = true;
-  setLoopVolume('flash-rain', 0.065);
+  // 推车结束：木车、拖拽残响和推车呼吸都收掉，战场重新回到耳边
+  stopLoop('木车吱呀');
+  stopLoop('flash-breath');
+  audio.cutSfx('flash', { fade: 160 });
+  setBattleLevel(0.7);
+  battleShotsEnabled = true;
+  battleShotScale = 0.6;
   later(() => {
     clearLine('flash__line--center');
     line.textContent = '车身动了一下。';
@@ -286,10 +369,16 @@ function startHammer() {
     if (used || phase !== 'hammer' || !active) return;
     used = true;
     word.classList.add('is-slam');
-    // 第一下：湿闷的锤击（现有素材叠一层低音量泥声）
-    sfx('flash-hammer', { volume: 0.9 });
-    sfx('flash-mud', { volume: 0.32 });
-    sfx('flash-crack', { volume: 0.2 });
+    // 钝器砸头：先停掉战场和推车，再让锤击独占前景
+    stopBattle();
+    stopLoop('木车吱呀');
+    stopLoop('flash-breath');
+    audio.cutSfx('flash', { fade: 90 });
+    sfx('战场重拳', { volume: 1.0 });
+    sfx('战场重锤木', { volume: 0.62 });
+    sfx('战场湿击', { volume: 0.55 });
+    sfx('战场阔剑撞铁', { volume: 0.12 });
+    sfx('flash-crack', { volume: 0.26 });
     setTimeout(() => {
       root.classList.add('is-black');
       later(startAftermath, 220);
@@ -378,10 +467,9 @@ function startBlack() {
 function startWake() {
   phase = 'wake';
   clearTimers();
-  setLoopVolume('flash-rain', 0);
-  sfx('flash-heart', { volume: 0.5 });
-  later(() => sfx('flash-heart', { volume: 0.42 }), 900);
-  later(() => sfx('flash-heart', { volume: 0.34 }), 1800);
+  sfx('flash-heart', { volume: 0.98 });
+  later(() => sfx('flash-heart', { volume: 0.90 }), 900);
+  later(() => sfx('flash-heart', { volume: 0.80 }), 1800);
   later(() => finish(), 2600);
 }
 
