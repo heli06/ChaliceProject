@@ -65,7 +65,7 @@ def state(page):
 
 
 def run_portrait(browser):
-    print("[mobile] 竖屏标题 / 闪回 / 新独白")
+    print("[mobile] 竖屏拦截开始 → 横屏闪回 / 新独白")
     page = new_page(browser, 390, 844)
     page.goto(f"{BASE}/?reset=1&resetmeta=1", wait_until="load")
     page.wait_for_timeout(900)
@@ -75,17 +75,27 @@ def run_portrait(browser):
     shot(page, "portrait-title")
 
     page.click("#title-start")
-    page.wait_for_timeout(1300)
-    assert page.locator("#flashback").is_visible(), "竖屏闪回没出现"
+    page.wait_for_timeout(500)
+    # 竖屏点开始只弹横屏提示，停在标题页，不进闪回 / 独白
+    assert page.locator("#title").is_visible(), "竖屏点开始后标题页消失了"
+    assert page.locator(".rotate-hint").is_visible(), "竖屏点开始后没有横屏提示"
+    assert not page.locator("#flashback").is_visible(), "竖屏点开始不应该进闪回"
+    assert not page.locator("#prologue").is_visible(), "竖屏点开始不应该进独白"
+    shot(page, "portrait-blocked")
+
+    # 横过来后自动继续
+    page.set_viewport_size({"width": 844, "height": 390})
+    page.wait_for_timeout(1400)
+    assert page.locator("#title").is_hidden(), "横屏后标题页没有退场"
+    assert page.locator("#flashback").is_visible(), "横屏后没有继续进闪回"
     assert page.locator("#flash-line").inner_text().strip(), "闪回文字没开始"
-    assert page.locator("#opening-veil").is_visible(), "开场黑幕没盖住内帐"
-    shot(page, "portrait-flash")
+    shot(page, "landscape-flash")
 
     page.click("#flash-skip")
     page.wait_for_timeout(1800)
     assert page.locator("#prologue").is_visible(), "闪回后没进独白"
     assert page.locator("#prologue-lines p").count() == 5, "新独白不是 5 行"
-    shot(page, "portrait-prologue")
+    shot(page, "landscape-prologue-after-rotate")
     page.close()
 
 
@@ -139,9 +149,11 @@ def run_landscape(browser):
     assert page.locator(".slang-pop__opt").count() == 3, "黑话选项不是 3 个"
     page.locator(".slang-pop__opt", has_text="晨曦派兄弟").click()
     page.wait_for_timeout(600)
-    assert "is-solved" in kw.first.get_attribute("class")
-    assert state(page)["solved"].get("kw:老酒囊")
-    assert "kw:老酒囊" not in state(page).get("clues", [])
+    s = state(page)
+    assert s.get("slangGuesses", {}).get("老酒囊") == "晨曦派兄弟"
+    assert not s.get("slangConfirmed")
+    assert "is-solved" not in (kw.first.get_attribute("class") or "")
+    assert "kw:老酒囊" not in s.get("clues", [])
     shot(page, "landscape-slang")
     page.close()
 

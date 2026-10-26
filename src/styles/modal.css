@@ -1282,6 +1282,12 @@
   border-color: rgba(107, 138, 74, .8);
   background: rgba(140, 170, 90, .22);
 }
+.quiz__opt.is-picked {
+  color: #4a3517;
+  border-color: rgba(169, 123, 50, .8);
+  background: rgba(200, 163, 90, .18);
+  box-shadow: inset 0 0 0 1px rgba(200, 163, 90, .18);
+}
 @keyframes quiz-shake {
   0%, 100% { transform: none; }
   25% { transform: translateX(-.5cqw); }
@@ -1292,7 +1298,88 @@
   margin: 0;
   font-size: .92cqw;
   letter-spacing: .04em;
+  color: #8a6a2e;
+}
+.quiz__tip.is-right { color: #3d5226; }
+
+/* 对照表：可点的词条 / 假说 / 整表状态 */
+.slang-table__status {
+  margin: 0 0 .8em;
+  font-family: var(--font-serif);
+  font-size: 1.1em;
+  letter-spacing: .12em;
   color: #8c2a1e;
+}
+.slang-table {
+  display: flex;
+  flex-direction: column;
+  gap: .55cqh;
+  margin: 0 0 1em;
+}
+.slang-table__row {
+  display: grid;
+  grid-template-columns: minmax(6.5em, .8fr) minmax(0, 1.5fr) auto;
+  align-items: center;
+  gap: .35em .8cqw;
+  width: 100%;
+  padding: .6cqh .7cqw;
+  font: inherit;
+  font-size: max(.9cqw, 13px);
+  text-align: left;
+  color: #3b2a16;
+  background: rgba(255, 250, 235, .38);
+  border: 1px solid rgba(80, 58, 30, .22);
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.slang-table__row:hover:not(:disabled) {
+  border-color: rgba(140, 42, 30, .55);
+  background: rgba(255, 250, 235, .7);
+}
+.slang-table__row b {
+  font-weight: 600;
+  letter-spacing: .08em;
+}
+.slang-table__row span {
+  min-width: 0;
+  color: #5b4526;
+}
+.slang-table__row em {
+  font-style: normal;
+  font-size: .82em;
+  letter-spacing: .08em;
+  color: #8a6a2e;
+}
+.slang-table__row small {
+  grid-column: 1 / -1;
+  font-size: .76em;
+  color: rgba(91, 69, 38, .65);
+}
+.slang-table__row.is-filled {
+  background: rgba(200, 163, 90, .12);
+}
+.slang-table__row:disabled {
+  cursor: default;
+  opacity: .8;
+}
+.slang-table__hint {
+  margin: 0;
+  font-size: max(.8cqw, 12px);
+  line-height: 1.75;
+  color: rgba(70, 52, 28, .7);
+}
+
+.slang-editor__source,
+.slang-editor__context {
+  margin: 0 0 .65em;
+  font-size: max(.82cqw, 12px);
+  line-height: 1.7;
+  color: rgba(70, 52, 28, .65);
+}
+.slang-editor__context {
+  padding-left: .8em;
+  border-left: 2px solid rgba(200, 163, 90, .45);
+  color: #4a3a22;
 }
 .quiz__open {
   margin-top: .4em;
@@ -1424,11 +1511,16 @@
   border-color: rgba(126, 158, 78, .7);
   background: rgba(89, 110, 48, .2);
 }
+.slang-pop__opt.is-picked {
+  color: #ffe7b4;
+  border-color: rgba(200, 163, 90, .8);
+  background: rgba(200, 163, 90, .16);
+}
 .slang-pop__opt:disabled { cursor: default; }
 .slang-pop__tip {
   margin: 9px 0 0;
   font-size: 12px;
-  color: #d98d7e;
+  color: #c8a35a;
 }
 .slang-pop__answer {
   margin: 2px 0 6px;

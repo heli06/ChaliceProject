@@ -10,7 +10,7 @@
  * 只在加载时替换内存里的 state，不主动写存档；之后的正常操作照旧自动保存。
  */
 import { createInitialState } from './state.js';
-import { SLANG_ORDER, slangId } from '../data/slang.js';
+import { SLANG, SLANG_ORDER, slangId } from '../data/slang.js';
 
 /** 剧情里读过的文书：全部 */
 const READ = [
@@ -73,6 +73,8 @@ function alchemyReady() {
     read: [...READ],
     seenClues: [...CLUES],
     keywords,
+    slangGuesses: Object.fromEntries(keywords.map(w => [w, SLANG[w].answer])),
+    slangConfirmed: true,
     solved: Object.fromEntries(keywords.map(w => [slangId(w), true])),
     // 预先选中套装：打开道具栏就能直接点「使用」
     selected: 'alchemy-kit',

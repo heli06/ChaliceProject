@@ -19,6 +19,8 @@ export function createInitialState() {
     read: [],              // 已读文档 id
     seenClues: [],         // 已经点开过的线索 id（不打"新"点）
     keywords: [],          // 已收录关键词（黑话表用）
+    slangGuesses: {},      // 黑话：玩家记下的解释（未验证）
+    slangConfirmed: false, // 黑话：整张对照表是否已通读通过
     selected: null,        // 当前选中的道具 id
     slots: [null, null],   // 工作台两槽
     flags: {},             // 剧情开关：soupDrunk / candleLit / outerLit ...
@@ -60,6 +62,24 @@ function reducer(state, action) {
 
     case 'ADD_KEYWORD':
       return state.keywords.includes(action.word) ? state : { ...state, keywords: [...state.keywords, action.word] };
+
+    /* 黑话先记假说；不在这里判对错 */
+    case 'SET_SLANG_GUESS': {
+      if (state.slangConfirmed) return state;
+      if (state.slangGuesses?.[action.word] === action.guess) return state;
+      return {
+        ...state,
+        slangGuesses: { ...(state.slangGuesses || {}), [action.word]: action.guess }
+      };
+    }
+
+    /* 整表通读通过后，所有词一起确认；solved 保留给旧逻辑/正文释义 */
+    case 'CONFIRM_SLANG': {
+      if (state.slangConfirmed) return state;
+      const solved = { ...(state.solved || {}) };
+      (action.words || []).forEach((word) => { solved[`kw:${word}`] = true; });
+      return { ...state, slangConfirmed: true, solved };
+    }
 
     case 'READ_DOC':
       return state.read.includes(action.id) ? state : { ...state, read: [...state.read, action.id] };

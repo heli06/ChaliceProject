@@ -5,7 +5,10 @@
  * 约定：黑话关键词的 id 统一为 `kw:词条`，正文与答案在 data/slang.js，
  * 这里只负责"线索长什么样"：没猜对时只记下说法，猜对后写进对照表。
  */
-import { SLANG_ORDER, SLANG_COPY, slangEntry, slangSolved, slangSolvedList } from './slang.js';
+import {
+  SLANG_ORDER, SLANG_COPY, slangEntry, slangGuess, slangFilledList,
+  slangConfirmed, slangSolved
+} from './slang.js';
 
 /** 黑话对照表的 id（现在是道具，不是线索；旧档迁移也认这个 id） */
 export const SLANG_TABLE_ID = 'slang-table';
@@ -115,10 +118,15 @@ export const CLUES = {
 
 function slangClue(word, state) {
   const solved = slangSolved(state, word);
+  const guess = slangGuess(state, word);
   const entry = slangEntry(word);
   return {
     name: `黑话「${word}」`,
-    desc: solved ? (entry?.desc || '（这条还没写下解释）') : SLANG_COPY.unsolved,
+    desc: solved
+      ? (entry?.desc || '（这条还没写下解释）')
+      : guess
+        ? `你先记下的解释是「${guess}」。还没有通读对照表。`
+        : SLANG_COPY.unsolved,
     icon: 'word',
     slang: true,
     word,
@@ -126,7 +134,7 @@ function slangClue(word, state) {
   };
 }
 
-function slangSource(word, state) {
+export function slangSourceLabel(word, state) {
   const source = slangEntry(word)?.source;
   if (!source) return '';
   // 密信二还没拿到时，不提前报“密信二”这个出处
@@ -140,20 +148,23 @@ function slangSource(word, state) {
 }
 
 export function slangTableClue(state) {
-  const list = slangSolvedList(state);
+  const filled = slangFilledList(state);
   const total = SLANG_ORDER.length;
-  const complete = list.length === total;
-  const left = total - list.length;
+  const complete = slangConfirmed(state);
+  const left = total - filled.length;
   const showSources = left > 0 && left <= 3;
   const rows = SLANG_ORDER.map(w => {
-    if (list.includes(w)) return `<b>${w}</b> —— ${slangEntry(w).answer}`;
-    const source = showSources ? slangSource(w, state) : '';
+    const guess = slangGuess(state, w);
+    if (guess) {
+      return `<b>${w}</b> —— ${guess} · ${complete ? SLANG_COPY.tableConfirmed : SLANG_COPY.tableRecorded}`;
+    }
+    const source = showSources ? slangSourceLabel(w, state) : '';
     return `<b>？</b> —— ${SLANG_COPY.tablePending}${source ? ` · ${source}` : ''}`;
   });
   const tail = complete ? SLANG_COPY.tableAll : SLANG_COPY.tableLeft(left);
   return {
     name: complete ? SLANG_COPY.tableComplete : SLANG_COPY.tableIncomplete,
-    desc: `${SLANG_COPY.tableProgress(list.length, total)}<br>${rows.join('<br>')}<br>${tail}`,
+    desc: `${SLANG_COPY.tableProgress(filled.length, total)}<br>${rows.join('<br>')}<br>${tail}`,
     icon: 'word',
     table: true,
     complete

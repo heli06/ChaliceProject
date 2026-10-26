@@ -95,8 +95,9 @@ def main():
         page.locator(".slang-pop__opt", has_text="晨曦派兄弟").click()
         page.wait_for_timeout(550)
         s = state(page)
-        print("黑话已解:", s.get("solved"), "线索:", s.get("clues"))
-        assert s.get("solved", {}).get("kw:老酒囊"), "老酒囊没有解开"
+        print("黑话假说:", s.get("slangGuesses"), "确认:", s.get("slangConfirmed"), "线索:", s.get("clues"))
+        assert s.get("slangGuesses", {}).get("老酒囊") == "晨曦派兄弟", "老酒囊没有记下假说"
+        assert not s.get("slangConfirmed"), "单条选择不应该直接确认整张表"
         assert "slang-table" in s.get("items", []), "对照表没有进道具栏"
         assert "kw:老酒囊" not in s.get("clues", []), "新流程不应再生成 kw: 线索卡"
         shot(page, "05-keyword.png")

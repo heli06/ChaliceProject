@@ -2,7 +2,7 @@
  * 道具定义
  * icon 全部为内联 SVG（24×24，stroke=currentColor），零图片资源。
  */
-import { SLANG_ORDER, SLANG_COPY, slangSolvedList } from './slang.js';
+import { SLANG_ORDER, SLANG_COPY, slangFilledList, slangConfirmed } from './slang.js';
 
 const svg = (inner) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
@@ -46,12 +46,14 @@ export const ITEMS = {
   'cipher-2': { name: '密信二', desc: '保险箱里翻出来的信，通篇是营里的黑话。', icon: 'note', doc: 'cipher-2' },
   /* 黑话对照表：从前是线索，现在当道具用——它能和密信二拼在一起 */
   'slang-table': {
-    name: (state) => (slangSolvedList(state).length < SLANG_ORDER.length
-      ? SLANG_COPY.tableIncomplete
-      : SLANG_COPY.tableComplete),
+    name: (state) => (slangConfirmed(state)
+      ? SLANG_COPY.tableComplete
+      : SLANG_COPY.tableIncomplete),
     desc: (state) => {
-      const done = slangSolvedList(state).length;
-      return `${done} / ${SLANG_ORDER.length} 条已对上。点「查看」翻整张表。`;
+      const filled = slangFilledList(state).length;
+      return slangConfirmed(state)
+        ? `${filled} / ${SLANG_ORDER.length} 条已确认。点「查看」翻整张表。`
+        : `${filled} / ${SLANG_ORDER.length} 条已填。点「查看」校对。`;
     },
     icon: 'word',
     table: true

@@ -1,5 +1,6 @@
 /** 自动存档：localStorage + 防抖 + 版本校验 */
 import { SAVE_KEY, SAVE_VERSION, createInitialState } from './state.js';
+import { SLANG, SLANG_ORDER, slangId } from '../data/slang.js';
 
 let timer = null;
 
@@ -50,6 +51,21 @@ export function loadState() {
     if ((state.clues || []).includes('slang-table')) {
       state.clues = state.clues.filter(id => id !== 'slang-table');
       if (!state.items.includes('slang-table')) state.items = [...state.items, 'slang-table'];
+    }
+
+    // 旧档的 solved 是“猜对了”；新档先有 slangGuesses，整表通读后才算确认
+    if (!state.slangGuesses || typeof state.slangGuesses !== 'object') state.slangGuesses = {};
+    const oldSolved = SLANG_ORDER.filter(w => state.solved?.[slangId(w)]);
+    oldSolved.forEach((w) => {
+      if (!state.slangGuesses[w]) state.slangGuesses[w] = SLANG[w].answer;
+    });
+    if (oldSolved.length === SLANG_ORDER.length) state.slangConfirmed = true;
+    // 旧档的 kw solved 不再直接代表“已确认”，交给 slangConfirmed 统一控制
+    state.solved = Object.fromEntries(
+      Object.entries(state.solved || {}).filter(([key]) => !String(key).startsWith('kw:'))
+    );
+    if (oldSolved.length && !state.items.includes('slang-table')) {
+      state.items = [...state.items, 'slang-table'];
     }
     // 线索不再能选中 / 进槽位：清掉旧档里不合法的状态
     if (state.selected && !state.items.includes(state.selected)) state.selected = null;

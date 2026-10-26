@@ -1,4 +1,4 @@
-import { SLANG_ORDER, slangSolvedList } from './slang.js';
+import { slangAllFilled, slangConfirmed } from './slang.js';
 
 /**
  * 文档（羊皮纸阅读器内容）—— 正文严格照抄 raw/story/ 下的原始文案，不得改写
@@ -139,7 +139,7 @@ export const DOCS = {
     blocks: [
       { t: 'p', v: '（日期已模糊）' },
       { t: 'p', v: '今天真他娘的晦气。' },
-      { t: 'p', v: '本来想去南边村子换点过冬的黑麦，偏偏教廷的狗腿子也来屠村抢粮。' },
+      { t: 'p', v: '本来想去南边村子换点过冬的黑麦，偏偏皇帝的[[长毛猪]]也来屠村抢粮。' },
       { t: 'p', v: '没得谈，直接开打。那帮铁皮罐头真难对付，折了四个兄弟，才勉强把那帮狗娘养的逼退。' },
       { t: 'p', v: '仗打赢了，但村子也被那帮畜生屠光了，烧得连灰都不剩。' },
       { t: 'p', v: '事后打扫战场，在一堆烧焦的木头底下，拖出来一个女娃娃。瘦得跟个骷髅一样，满身是血，居然还有一口气吊着。' },
@@ -315,8 +315,6 @@ export const DOCS = {
       { t: 'p', v: '旧马蹄铁一百来副' },
       { t: 'p', v: '盐十斤（驮马半路受惊，撒了半斤）' },
       { t: 'p', v: '干酪两包（每天给卡娅一块，免得一下子吃完）' },
-      { t: 'p', v: '支：' },
-      { t: 'p', v: '大路上听说来了一群[[长毛猪]]。备了两车炮弹，不晓得够不够喂饱这群畜生' },
 
       { t: 'date', v: '1420年3月20日' },
       { t: 'p', v: '虽然老爷们点头让我们离开，但要是他们背信弃义，那就真[[闹耗子]]了' }
@@ -386,11 +384,24 @@ export const DOCS = {
     },
     actions: (state) => (state.clues.includes('rescue-letter')
       ? []
-      : [{ id: 'translate', label: '根据黑话对照表转译' }]),
+      : [
+        { id: 'translate', label: '根据黑话对照表转译' },
+        { id: 'table', label: '打开对照表' }
+      ]),
     act(ctx, id) {
+      if (id === 'table') {
+        ctx.openTable();
+        return false;
+      }
       if (id !== 'translate') return false;
-      if (slangSolvedList(ctx.state).length < SLANG_ORDER.length) {
-        ctx.toast('黑话对照表不完整，无法转译', 'warn', 3800);
+      if (!slangConfirmed(ctx.state)) {
+        ctx.toast(
+          slangAllFilled(ctx.state)
+            ? '黑话对照表还没通读，无法转译'
+            : '黑话对照表不完整，无法转译',
+          'warn',
+          3800
+        );
         ctx.play('denied', { volume: 0.6 });
         return false;
       }

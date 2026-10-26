@@ -1,7 +1,10 @@
 /** 模态层：羊皮纸阅读器 / 特写图 / 线索详情 */
 import { docOf, docTitle } from '../data/docs.js';
-import { clueView, slangTableClue, SLANG_TABLE_ID } from '../data/clues.js';
-import { SLANG_ORDER, SLANG_COPY, slangEntry, slangSolved, slangSolvedList } from '../data/slang.js';
+import { clueView, slangTableClue, slangSourceLabel, SLANG_TABLE_ID } from '../data/clues.js';
+import {
+  SLANG_ORDER, SLANG_COPY, slangEntry, slangSolved, slangGuess,
+  slangAllFilled, slangConfirmed, slangWrongList
+} from '../data/slang.js';
 import { iconOf } from '../data/items.js';
 import { initAlchemy, stopAlchemy } from './alchemy.js';
 import { initLock } from './lock.js';
@@ -490,6 +493,22 @@ export function openClue(id) {
 export function openTable() {
   closeSlangPop();
   const table = slangTableClue(ctx.state);
+  const confirmed = slangConfirmed(ctx.state);
+  const filled = slangAllFilled(ctx.state) ? SLANG_ORDER.length : SLANG_ORDER.filter(w => slangGuess(ctx.state, w)).length;
+  const all = filled === SLANG_ORDER.length;
+  const remaining = SLANG_ORDER.length - filled;
+  const status = confirmed ? SLANG_COPY.tableConfirmed : all ? '待译读' : `未完成 ${filled} / ${SLANG_ORDER.length}`;
+  const rows = SLANG_ORDER.map((word) => {
+    const guess = slangGuess(ctx.state, word);
+    const source = !guess && remaining <= 3 ? slangSourceLabel(word, ctx.state) : '';
+    return `<button class="slang-table__row${guess ? ' is-filled' : ''}" type="button" data-slang="${word}"${confirmed ? ' disabled' : ''}>
+      <b>${word}</b>
+      <span>${guess || SLANG_COPY.tablePending}</span>
+      <em>${confirmed ? SLANG_COPY.tableConfirmed : guess ? SLANG_COPY.tableRecorded : SLANG_COPY.tablePending}</em>
+      ${source ? `<small>${source}</small>` : ''}
+    </button>`;
+  }).join('');
+
   ctx.play('doc-open', { volume: 0.45 });
   panelEl.dataset.kind = 'reader';
   panelEl.innerHTML = `
@@ -499,24 +518,72 @@ export function openTable() {
       <div class="sheet__rule"></div>
       <div class="sheet__body">
         <p class="sheet__tag">${SLANG_COPY.tagTable}</p>
-        <p>${table.desc}</p>
+        <p class="slang-table__status">${status}</p>
+        <div class="slang-table">${rows}</div>
+        ${confirmed
+          ? `<p class="slang-table__hint">${SLANG_COPY.tableAll}</p>`
+          : `<p class="slang-table__hint">${all ? '点击词条可以修改；确认无误后通读整张表。' : '点击词条先记下解释；九条都填好后才能通读。'}</p>
+             <div class="sheet__acts">
+               <button class="btn btn--primary" type="button" data-act="read"${all ? '' : ' disabled'}>
+                 ${all ? SLANG_COPY.tableRead : SLANG_COPY.tableNeedFill(remaining)}
+               </button>
+             </div>`}
       </div>
     </div>`;
   panelEl.querySelector('.sheet__close').addEventListener('click', () => closeModal());
+
+  panelEl.querySelectorAll('[data-slang]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (confirmed) return;
+      openSlangQuiz(btn.dataset.slang, { returnToTable: true });
+    });
+  });
+
+  const readBtn = panelEl.querySelector('[data-act="read"]');
+  readBtn?.addEventListener('click', () => {
+    if (!all) {
+      ctx.toast(SLANG_COPY.tableNeedFill(remaining), 'warn', 2800);
+      return;
+    }
+    const wrong = slangWrongList(ctx.state);
+    if (!wrong.length) {
+      ctx.dispatch({ type: 'CONFIRM_SLANG', words: SLANG_ORDER });
+      ctx.play('combine-ok', { volume: 0.55 });
+      ctx.toast(SLANG_COPY.tableReadOk, 'info', 4200);
+      openTable();
+      return;
+    }
+    const tries = (Number(ctx.state.flags.slangReadTries) || 0) + 1;
+    ctx.setFlag('slangReadTries', tries);
+    let msg = SLANG_COPY.tableReadFail(wrong.length);
+    if (tries >= 2) {
+      const where = [...new Set(wrong
+        .map(w => slangSourceLabel(w, ctx.state))
+        .filter(Boolean)
+        .map(s => s.replace(/^出处：/, '')))];
+      if (where.length) msg += ` 问题可能在：${where.join('、')}。`;
+    }
+    if (tries >= 3) msg += ' 回到原文的句子里再读一遍。';
+    ctx.toast(msg, 'warn', 5600);
+    ctx.play('denied', { volume: 0.5 });
+  });
+
   modal.dataset.open = 'true';
 }
 
-/* ---------------- 黑话：三选一 ---------------- */
+/* ---------------- 黑话：记下假说 ---------------- */
 /**
- * 没解开的黑话：弹出两到三个选项让玩家猜。
- * 猜错只提示，停在原题；猜对写进对照表，并把这一条换成解密后的说明。
+ * 不即时判对错：玩家先选一个解释；整张表填完后到对照表里通读。
+ * 从对照表点进来时，选完自动回到对照表。
  */
-export function openSlangQuiz(word) {
+export function openSlangQuiz(word, { returnToTable = false } = {}) {
   closeSlangPop();
   const entry = slangEntry(word);
   if (!entry) return;
-  if (slangSolved(ctx.state, word)) { openClue(`kw:${word}`); return; }
+  if (slangConfirmed(ctx.state)) { openClue(`kw:${word}`); return; }
 
+  const guess = slangGuess(ctx.state, word);
+  const source = slangSourceLabel(word, ctx.state);
   ctx.play('doc-open', { volume: 0.45 });
   ctx.dispatch({ type: 'CLUE_SEEN', id: `kw:${word}` });
   panelEl.dataset.kind = 'reader';
@@ -526,15 +593,17 @@ export function openSlangQuiz(word) {
       <h2 class="sheet__title">黑话「${word}」</h2>
       <div class="sheet__rule"></div>
       <div class="sheet__body">
-        <p class="sheet__tag">营里的说法</p>
+        <p class="sheet__tag">${SLANG_COPY.tagRecorded}</p>
+        <p class="slang-editor__source">${source || '出处：暂未记录'}</p>
+        ${entry.context ? `<p class="slang-editor__context">${entry.context}</p>` : ''}
         <p class="quiz__ask">${SLANG_COPY.ask}</p>
         <div class="quiz__opts">
           ${entry.options.map((o, i) => `
-            <button class="quiz__opt" data-opt="${i}">
+            <button class="quiz__opt${guess === o ? ' is-picked' : ''}" data-opt="${i}" aria-pressed="${guess === o}">
               <b>${'ABCD'[i]}</b><span>${o}</span>
             </button>`).join('')}
         </div>
-        <p class="quiz__tip" hidden></p>
+        <p class="quiz__tip"${guess ? '' : ' hidden'}>${guess ? `已记下：${guess}` : ''}</p>
       </div>
     </div>`;
 
@@ -544,59 +613,36 @@ export function openSlangQuiz(word) {
   panelEl.querySelectorAll('.quiz__opt').forEach((btn) => {
     btn.addEventListener('click', () => {
       const picked = entry.options[Number(btn.dataset.opt)];
-      if (picked !== entry.answer) {
-        btn.classList.remove('is-wrong');
-        void btn.offsetWidth;
-        btn.classList.add('is-wrong');
-        ctx.play('denied', { volume: 0.55 });
-        tip.hidden = false;
-        tip.textContent = SLANG_COPY.wrong;
-        return;
+      recordSlangGuess(word, picked);
+      panelEl.querySelectorAll('.quiz__opt').forEach((b) => {
+        b.classList.toggle('is-picked', b === btn);
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
+      tip.hidden = false;
+      tip.textContent = SLANG_COPY.recorded;
+      if (returnToTable) {
+        setTimeout(() => { if (isModalOpen()) openTable(); }, 320);
+      } else {
+        setTimeout(() => { if (isModalOpen()) closeModal(); }, 1400);
       }
-      solveSlang(word, btn);
     });
   });
 
   modal.dataset.open = 'true';
 }
 
-function solveSlang(word, btn, { openClue: showClue = true } = {}) {
-  const entry = slangEntry(word);
-  if (!entry) return;
-  btn.classList.add('is-right');
-  btn.disabled = true;
-  ctx.play('combine-ok', { volume: 0.55 });
-
-  const firstSolve = !ctx.state.items.includes(SLANG_TABLE_ID);
-  ctx.dispatch({ type: 'SOLVE', id: `kw:${word}` });
-  // 旧存档里万一还在线索栏，顺手搬走
-  if (ctx.state.clues.includes(SLANG_TABLE_ID)) {
-    ctx.dispatch({ type: 'REMOVE_CLUE', id: SLANG_TABLE_ID });
+/** 记假说；第一次记录时把对照表收进道具栏，保证之后有地方改 */
+function recordSlangGuess(word, guess) {
+  ctx.dispatch({ type: 'SET_SLANG_GUESS', word, guess });
+  if (!ctx.state.items.includes(SLANG_TABLE_ID)) {
+    ctx.acquire({
+      items: [SLANG_TABLE_ID],
+      note: '你把第一个说法记进了对照表。',
+      announce: false
+    });
+    ctx.pulseDock('items');
   }
-  // 旧存档里关键字可能还在线索栏；新流程不再生成它
-  if (ctx.state.clues.includes(`kw:${word}`)) {
-    ctx.dispatch({ type: 'REMOVE_CLUE', id: `kw:${word}` });
-  }
-  ctx.pulseDock('items');
-  markSolvedWords(word);
-
-  const all = slangSolvedList(ctx.state).length === SLANG_ORDER.length;
-  const solvedText = all ? SLANG_COPY.allRight : SLANG_COPY.right(word, entry.answer);
-
-  // 旧的线索卡入口仍可兼容：猜对后翻到解密词条；文书内气泡不翻页
-  if (showClue) {
-    setTimeout(() => {
-      if (!isModalOpen()) return;
-      openClue(`kw:${word}`);
-    }, 460);
-  }
-
-  if (firstSolve) {
-    // 第一次猜对：对照表进道具栏；和"记下了"合并成一张 toast
-    ctx.acquire({ items: [SLANG_TABLE_ID], note: solvedText });
-  } else {
-    ctx.toast(solvedText, 'info', 3800);
-  }
+  ctx.play('page-turn', { volume: 0.4 });
 }
 
 /* ---------------- 富文本 ---------------- */
@@ -699,7 +745,8 @@ function openSlangPop(word, wordEl) {
   }
   closeSlangPop();
 
-  const solved = slangSolved(ctx.state, word);
+  const confirmed = slangConfirmed(ctx.state);
+  const guess = slangGuess(ctx.state, word);
   const pop = document.createElement('div');
   pop.className = 'slang-pop';
   pop.dataset.word = word;
@@ -708,16 +755,16 @@ function openSlangPop(word, wordEl) {
       <span class="slang-pop__word">「${word}」</span>
       <button class="slang-pop__close" type="button" aria-label="关闭">×</button>
     </div>
-    ${solved
+    ${confirmed
       ? `<p class="slang-pop__answer">${entry.answer}</p><p class="slang-pop__desc">${entry.desc}</p>`
       : `<p class="slang-pop__ask">${SLANG_COPY.ask}</p>
          <div class="slang-pop__opts">
            ${entry.options.map((o, i) => `
-             <button class="slang-pop__opt" type="button" data-opt="${i}">
+             <button class="slang-pop__opt${guess === o ? ' is-picked' : ''}" type="button" data-opt="${i}" aria-pressed="${guess === o}">
                <b>${'ABC'[i]}</b><span>${o}</span>
              </button>`).join('')}
          </div>
-         <p class="slang-pop__tip" hidden></p>`}
+         <p class="slang-pop__tip"${guess ? '' : ' hidden'}>${guess ? `已记下：${guess}` : ''}</p>`}
   `;
   document.body.appendChild(pop);
   slangPop = pop;
@@ -727,7 +774,7 @@ function openSlangPop(word, wordEl) {
   closeBtn.addEventListener('click', (e) => { e.stopPropagation(); closeSlangPop(); });
   pop.addEventListener('pointerdown', (e) => e.stopPropagation());
 
-  if (solved) {
+  if (confirmed) {
     const onDoc = (e) => {
       if (!pop.contains(e.target) && e.target !== wordEl) closeSlangPop();
     };
@@ -740,42 +787,15 @@ function openSlangPop(word, wordEl) {
   pop.querySelectorAll('.slang-pop__opt').forEach((opt) => {
     opt.addEventListener('click', () => {
       const picked = entry.options[Number(opt.dataset.opt)];
-      if (picked !== entry.answer) {
-        opt.classList.remove('is-wrong');
-        void opt.offsetWidth;
-        opt.classList.add('is-wrong');
-        wordEl.classList.remove('is-wrong');
-        void wordEl.offsetWidth;
-        wordEl.classList.add('is-wrong');
-        setTimeout(() => wordEl.classList.remove('is-wrong'), 420);
-        ctx.play('denied', { volume: 0.55 });
-        tip.hidden = false;
-        tip.textContent = SLANG_COPY.wrong;
-        return;
-      }
-
-      opt.classList.add('is-right');
-      opt.disabled = true;
-      solveSlang(word, opt, { openClue: false });
-      wordEl.classList.add('is-solved');
-      addGloss(wordEl, word);
-      pop.classList.add('is-done');
-      pop.innerHTML = `
-        <div class="slang-pop__head">
-          <span class="slang-pop__word">「${word}」</span>
-          <button class="slang-pop__close" type="button" aria-label="关闭">×</button>
-        </div>
-        <p class="slang-pop__answer">${entry.answer}</p>
-        <p class="slang-pop__desc">${entry.desc}</p>
-        <p class="slang-pop__done">记下了</p>
-      `;
-      const close = () => closeSlangPop();
-      pop.querySelector('.slang-pop__close').addEventListener('click', (e) => {
-        e.stopPropagation();
-        close();
+      recordSlangGuess(word, picked);
+      pop.querySelectorAll('.slang-pop__opt').forEach((b) => {
+        b.classList.toggle('is-picked', b === opt);
+        b.setAttribute('aria-pressed', String(b === opt));
       });
-      // 给出足够时间读释义；仍可点 × / 点空白提前关闭
-      setTimeout(close, 5000);
+      tip.hidden = false;
+      tip.textContent = `已记下：${picked}`;
+      ctx.play('page-turn', { volume: 0.35 });
+      setTimeout(() => closeSlangPop(), 1800);
     });
   });
 

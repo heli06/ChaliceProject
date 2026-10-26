@@ -29,7 +29,7 @@ import {
 } from './ui/parley.js';
 import { clueView } from './data/clues.js';
 import { itemName } from './data/items.js';
-import { SLANG_ORDER, SLANG_COPY, slangSolvedList } from './data/slang.js';
+import { SLANG_COPY, slangConfirmed } from './data/slang.js';
 import { docOf } from './data/docs.js';
 import { PROLOGUE_LINES } from './data/prologue.js';
 
@@ -634,8 +634,8 @@ function tryRecipe(a, b) {
   // 对照表不完整时不能硬译：先提示，不消耗任何东西
   const tablePair = (a === 'cipher-2' && b === 'slang-table')
     || (a === 'slang-table' && b === 'cipher-2');
-  if (tablePair && slangSolvedList(store.get()).length < SLANG_ORDER.length) {
-    toast('当前的黑话对照表还不完整……', 'warn', 3800);
+  if (tablePair && !slangConfirmed(store.get())) {
+    toast('黑话对照表还没通读，暂时译不动。', 'warn', 3800);
     audio.play('denied', { volume: 0.6 });
     return true;
   }
