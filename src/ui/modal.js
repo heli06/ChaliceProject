@@ -597,8 +597,6 @@ function solveSlang(word, btn, { openClue: showClue = true } = {}) {
   } else {
     ctx.toast(solvedText, 'info', 3800);
   }
-  // 第 9 条可能刚好补齐：如果密信二已经在包里，自动合成求援信
-  ctx.maybeAutoRescue?.();
 }
 
 /* ---------------- 富文本 ---------------- */

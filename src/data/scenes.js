@@ -368,6 +368,7 @@ export const SCENES = {
           // 开过也能再玩：只是不再重复发东西
           ctx.play('page-turn');
           ctx.openLock({
+            completed: ctx.flag('safeOpen'),
             tries: ctx.state.flags.safeTries || 0,
             onFail(tries) { ctx.setFlag('safeTries', tries); },
             onSolved() {
@@ -379,8 +380,6 @@ export const SCENES = {
               });
               ctx.unlockAchievement('lock');
               ctx.quest('q-decrypt', '先看看箱子里的两封信和那袋金币。');
-              // 如果黑话早就集齐，拿到密信二的这一刻自动合成求援信
-              ctx.maybeAutoRescue?.();
             }
           });
         }

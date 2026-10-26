@@ -979,8 +979,8 @@ function doRead() {
   const hour = hourFromPsi(sunA);
   const diffMin = Math.round((hour - HOUR_TARGET) * 60);
   ctx.play('brass-lock', { volume: 0.55 });
-  // 仪器读分的本事就到这里：三分钟内算压对了，再细就是刁难人
-  if (Math.abs(diffMin) <= 3) {
+  // 仪器读分的本事就到这里：±15 分钟内都算压对，再细就是刁难人
+  if (Math.abs(diffMin) <= 15) {
     finish(hour);
     return;
   }

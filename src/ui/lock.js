@@ -39,19 +39,21 @@ export function initLock(deps) {
   });
 }
 
-export function openLock({ tries = 0, onFail, onSolved } = {}) {
+export function openLock({ tries = 0, completed = false, onFail, onSolved } = {}) {
   ctx.play('doc-open', { volume: 0.5 });
   panelEl.dataset.kind = 'lock';
   active = null;
 
   const colors = Object.entries(LOCK_COLORS);
+  const HINT_PLAY = '箱盖凹槽里插着几根染色的铁棍。选一根填进格子，拼成正确的图案。';
+  const HINT_DONE = '你已经开过箱子了。想再玩一遍，可以重置。';
   const state = {
-    cells: LOCK_TARGET.map((key, i) => (LOCK_IS_GIVEN(i) ? key : null)),
+    cells: completed ? [...LOCK_TARGET] : LOCK_TARGET.map((key, i) => (LOCK_IS_GIVEN(i) ? key : null)),
     fails: tries,
     selected: null,
     undo: [],
     focus: 0,
-    done: false
+    done: !!completed
   };
 
   panelEl.innerHTML = `
@@ -65,13 +67,13 @@ export function openLock({ tries = 0, onFail, onSolved } = {}) {
           <span class="lock__hasp" aria-hidden="true"></span>
         </div>
         <div class="lock__side">
-          <p class="inspect__hint">箱盖凹槽里插着几根染色的铁棍。选一根填进格子，拼成正确的图案。</p>
-          <div class="lock__rods"></div>
+          <p class="inspect__hint">${completed ? HINT_DONE : HINT_PLAY}</p>
+          <div class="lock__rods"${completed ? ' hidden' : ''}></div>
           <p class="lock__tip" hidden></p>
           <div class="lock__actions">
-            <button class="btn btn--primary" data-act="confirm">确认完成</button>
-            <button class="btn" data-act="undo">撤销一步</button>
-            <button class="btn" data-act="reset">重新摆</button>
+            <button class="btn btn--primary" data-act="confirm"${completed ? ' hidden' : ''}>确认完成</button>
+            <button class="btn" data-act="undo"${completed ? ' hidden' : ''}>撤销一步</button>
+            <button class="btn" data-act="reset">${completed ? '重置' : '重新摆'}</button>
             <button class="btn" data-act="reveal" hidden>查看正确答案</button>
           </div>
         </div>
@@ -84,8 +86,13 @@ export function openLock({ tries = 0, onFail, onSolved } = {}) {
   const grid = panelEl.querySelector('.lock__grid');
   const rodsEl = panelEl.querySelector('.lock__rods');
   const tip = panelEl.querySelector('.lock__tip');
+  const hint = panelEl.querySelector('.inspect__hint');
+  const confirmBtn = panelEl.querySelector('[data-act="confirm"]');
+  const undoBtn = panelEl.querySelector('[data-act="undo"]');
+  const resetBtn = panelEl.querySelector('[data-act="reset"]');
   const revealBtn = panelEl.querySelector('[data-act="reveal"]');
   const cellEls = [];
+  if (completed) lockEl.classList.add('is-solved');
 
   /** 三种珠子落座的音高：红低、黄亮、黑闷 */
   const BEAD_RATE = { R: 1.0, G: 1.14, K: 0.82 };
@@ -324,7 +331,24 @@ export function openLock({ tries = 0, onFail, onSolved } = {}) {
     if (state.fails >= LOCK_REVEAL_AFTER) revealBtn.hidden = false;
   });
 
-  panelEl.querySelector('[data-act="reset"]').addEventListener('click', () => {
+  resetBtn.addEventListener('click', () => {
+    // 已开箱的满图案：点重置后恢复到可玩空盘，奖励不会再发
+    if (state.done) {
+      state.done = false;
+      state.fails = 0;
+      state.selected = null;
+      lockEl.classList.remove('is-solved');
+      clearPlayerCells();
+      hint.textContent = HINT_PLAY;
+      rodsEl.hidden = false;
+      confirmBtn.hidden = false;
+      undoBtn.hidden = false;
+      revealBtn.hidden = true;
+      resetBtn.textContent = '重新摆';
+      ctx.play('pick-up', { volume: 0.5, rate: 0.98 });
+      say('方格重新空出来，可以再摆一遍。');
+      return;
+    }
     if (state.cells.every((key, i) => LOCK_IS_GIVEN(i) || !key)) {
       say('方格本来就是空的，铁棍都还在凹槽里。');
       return;

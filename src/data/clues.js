@@ -126,14 +126,31 @@ function slangClue(word, state) {
   };
 }
 
+function slangSource(word, state) {
+  const source = slangEntry(word)?.source;
+  if (!source) return '';
+  // 密信二还没拿到时，不提前报“密信二”这个出处
+  if (source === 'cipher-2') {
+    return state?.items?.includes('cipher-2')
+      ? '出处：密信二'
+      : '你尚未获得该线索';
+  }
+  // 卡娅的日记要跟着线索名走：没解锁时是“？？的日记”
+  return `出处：${clueView(source, state).name}`;
+}
+
 export function slangTableClue(state) {
   const list = slangSolvedList(state);
   const total = SLANG_ORDER.length;
   const complete = list.length === total;
-  const rows = SLANG_ORDER.map(w => (list.includes(w)
-    ? `<b>${w}</b> —— ${slangEntry(w).answer}`
-    : `<b>？</b> —— ${SLANG_COPY.tablePending}`));
-  const tail = complete ? SLANG_COPY.tableAll : SLANG_COPY.tableLeft(total - list.length);
+  const left = total - list.length;
+  const showSources = left > 0 && left <= 3;
+  const rows = SLANG_ORDER.map(w => {
+    if (list.includes(w)) return `<b>${w}</b> —— ${slangEntry(w).answer}`;
+    const source = showSources ? slangSource(w, state) : '';
+    return `<b>？</b> —— ${SLANG_COPY.tablePending}${source ? ` · ${source}` : ''}`;
+  });
+  const tail = complete ? SLANG_COPY.tableAll : SLANG_COPY.tableLeft(left);
   return {
     name: complete ? SLANG_COPY.tableComplete : SLANG_COPY.tableIncomplete,
     desc: `${SLANG_COPY.tableProgress(list.length, total)}<br>${rows.join('<br>')}<br>${tail}`,

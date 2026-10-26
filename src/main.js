@@ -26,7 +26,7 @@ import {
   initParley, parley, advance as parleyAdvance, hideParley,
   showPortrait, hidePortrait, isParleyActive
 } from './ui/parley.js';
-import { clueView, SLANG_TABLE_ID } from './data/clues.js';
+import { clueView } from './data/clues.js';
 import { itemName } from './data/items.js';
 import { SLANG_ORDER, SLANG_COPY, slangSolvedList } from './data/slang.js';
 import { docOf } from './data/docs.js';
@@ -167,23 +167,6 @@ const ctx = {
   giveItems: (ids, opts) => ctx.acquire({ items: ids, ...(opts || {}) }),
   removeItem: (id) => store.dispatch({ type: 'REMOVE_ITEM', id }),
   addClues: (ids, opts) => ctx.acquire({ clues: ids, ...(opts || {}) }),
-
-  /**
-   * 黑话 9 条齐全 + 密信二在道具栏：自动合成求援信。
-   * 由最后一次解词 / 开箱 / 读档继续调用，不依赖工作台。
-   */
-  maybeAutoRescue() {
-    const s = store.get();
-    if (s.clues.includes('rescue-letter')) return false;
-    if (!s.items.includes('cipher-2') || !s.items.includes(SLANG_TABLE_ID)) return false;
-    if (slangSolvedList(s).length < SLANG_ORDER.length) return false;
-    this.acquire({
-      clues: ['rescue-letter'],
-      note: '黑话已经全部对上，密信二被逐词换了回来。'
-    });
-    this.pulseDock?.('clues');
-    return true;
-  },
 
   openDoc: (id) => openDoc(id),
   openShot: (src, cap) => openShot(src, cap),
@@ -403,7 +386,7 @@ const ctx = {
       { text: '泥泞的空地上，几百名衣着朴素的晨曦派士兵举着火把，围成半圆。' },
       { text: '营地边缘的木门上，悬着一具在风中摇晃的尸体——昨晚被杰特绞死的帝国探子。肃杀的血腥味还没散去。' },
       { text: '老神父走到人群前方。杰特站在最前排，背影笔挺。你站到他身侧。' },
-      { text: '沉闷的宗教仪式让你有些昏昏欲睡……' },
+      { text: '老神父高举象征着圣杯的木杯，说着些什么。沉闷的宗教仪式让你有些昏昏欲睡……' },
     ], {
       onDone: () => {
         if (store.get().scene !== 'outside' || store.get().flags.communionStarted) return;
@@ -937,8 +920,6 @@ const continueGame = () => {
   titleOpen = false;
   if (audio.isBgmOn()) audio.preload(bgmPick);
   ctx.audioLoop(store.get());
-  // 读档时如果条件早已满足，进入游戏后再补发求援信并提示
-  ctx.maybeAutoRescue();
   if (store.get().flags.communionStarted) {
     setTimeout(() => ctx.playEpilogue(), 300);
   } else if (store.get().scene === 'outside' && !store.get().flags.communionStarted) {
