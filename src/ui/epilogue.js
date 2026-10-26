@@ -100,13 +100,10 @@ export function playEpilogue({ onRestart } = {}) {
 
   function showTablet() {
     phase('tablet');
-    // 圣咏走尾声专用音效通道：等玩家第一次点击时起播，
-    // 既不受 BGM 开关影响，也能避开浏览器对定时器自动播放的拦截。
+    // 圣咏走尾声专用音效通道：石板图切入的同一帧就起播，不等待点击。
+    // 该通道不受 BGM 开关影响；goDark / showEnd 会把它收住。
     ctx.setFlag('chantOn');
-    // .epilogue 本身 pointer-events:none，监听放到 document 捕获阶段
-    document.addEventListener('pointerdown', () => {
-      ctx.play('chant', { volume: 0.5, channel: 'ending' });
-    }, { once: true, capture: true });
+    ctx.play('chant', { volume: 0.5, channel: 'ending' });
     ctx.play('hum', { volume: 0.15 });
     ctx.parley([
       { text: '这个石板中央的方形区域，正发出耀眼的强光，吸引了在场所有人的视线。' },
