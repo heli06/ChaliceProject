@@ -100,8 +100,13 @@ export function playEpilogue({ onRestart } = {}) {
 
   function showTablet() {
     phase('tablet');
-    // 圣咏在石板发光的背景图出现时就起；hum 压低，只垫一层石板嗡鸣
+    // 圣咏走尾声专用音效通道：等玩家第一次点击时起播，
+    // 既不受 BGM 开关影响，也能避开浏览器对定时器自动播放的拦截。
     ctx.setFlag('chantOn');
+    // .epilogue 本身 pointer-events:none，监听放到 document 捕获阶段
+    document.addEventListener('pointerdown', () => {
+      ctx.play('chant', { volume: 0.5, channel: 'ending' });
+    }, { once: true, capture: true });
     ctx.play('hum', { volume: 0.15 });
     ctx.parley([
       { text: '这个石板中央的方形区域，正发出耀眼的强光，吸引了在场所有人的视线。' },
@@ -139,6 +144,7 @@ export function playEpilogue({ onRestart } = {}) {
   function goDark() {
     phase('dark');
     ctx.setFlag('chantOn', false);   // 石板熄灭，圣咏跟着收住，不再一直唱
+    ctx.cutSfx('ending', { fade: 900 });
     ctx.parley([
       { text: '很眼熟的画面瞬间熄灭，眼前这块石板重新变得冰冷漆黑。' },
       { text: '神父似乎重新站了起来，声音颤抖得变了调，指着你大喊：神迹……是神迹！圣女！这是真理之主赐下的圣女！' },
@@ -170,6 +176,7 @@ export function playEpilogue({ onRestart } = {}) {
     endEl.hidden = false;
     skipBtn.hidden = true;
     ctx.setFlag('curtain');
+    ctx.cutSfx('ending', { fade: 200 });
     ctx.stopWind();
     ctx.unlockEnding('chalice');     // 主线结局进图鉴；首次通关也在这里解锁档案
     window.removeEventListener('keydown', onKey);

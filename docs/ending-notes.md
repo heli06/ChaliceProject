@@ -214,6 +214,8 @@ python tools/ending_e2e.py --shots
 - **开场黑幕**：`#opening-veil` 从标题到独白结束盖住内帐，避免先露一帧。
 - **新独白**：5 行完全替换旧独白；独白层移出 `#stage`，固定全屏、z 250，竖屏也能读；字幕期间才出现横屏提示。
 - **内帐红边**：`#wound` 整页固定层，z 2，在光点（z 5）之下；`soupDrunk` 后淡出。
+- **求援信自动合成**：黑话 9 条齐全，且 `cipher-2` 与 `slang-table` 都在道具栏时，`ctx.maybeAutoRescue()` 自动 `acquire` 求援信线索；接在最后一次解词、开箱拿到密信二、读档继续三个入口后。toast 层级提到 270，解词时开着文书也能看见。手动工作台配方保留。
+- **尾声圣咏**：`showTablet` 不再走 BGM，改用 `ending` 音效通道；在玩家第一次 `pointerdown` 时起播，绕过浏览器对定时器自动播放的拦截，BGM 关闭也能响。`goDark` / `showEnd` 用 `ctx.cutSfx('ending')` 收住。
 - **预载**：点开始预热 BGM；进内帐预热 `jet.webp` 与 `chant`；正式 BGM 80 kbps。
 - **测试脚本修正**：
   - `run_commune` 的「夜风刺骨」现在是第三句，先点过前两句再断言；

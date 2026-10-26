@@ -145,7 +145,7 @@ button {
   align-items: center;
   gap: 1cqh;
   pointer-events: none;
-  z-index: 60;
+  z-index: 270;             /* 高于模态层，解词 / 开箱时的自动合成提示才看得见 */
 }
 .toast {
   padding: .85cqw 1.8cqw;

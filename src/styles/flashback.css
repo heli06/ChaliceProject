@@ -60,26 +60,30 @@
   transition: transform 1.2s ease-in, filter 1.2s ease-in, opacity 1.2s ease-in;
 }
 
-/* 第二幕：同一行贴底，按住才顶出 */
+/* 第二幕：同一行起步于画面下方，按住才升到正中 */
 .flash__line--push {
-  --travel: 50svh;
+  --travel: 30svh;
   position: absolute;
   left: 50%;
   top: 50%;
   width: min(38em, 84vw);
   margin: 0;
+  display: grid;
+  place-items: center;
   pointer-events: none;   /* 只有 .flash__half 的文字可以按住 */
-  /* p=0 时中心落在屏幕底边（下半截被切），p=1 时升到屏幕正中 */
+  /* p=0 时中心在 80svh（整行可见），p=1 时升到屏幕正中 */
   transform: translate(-50%, calc(-50% + (1 - var(--p, 0)) * var(--travel)));
-  filter: blur(calc((1 - var(--p, 0)) * .16em));
-  opacity: calc(.35 + var(--p, 0) * .65);
+  filter: blur(calc((1 - var(--p, 0)) * .1em));
+  opacity: calc(.65 + var(--p, 0) * .35);
   transition: none;
   animation: none;
 }
 .flash__half {
+  grid-area: 1 / 1;        /* 两半叠在同一行，避免看起来像两行字 */
   display: block;
   width: fit-content;
-  margin: 0 auto;
+  max-width: 100%;
+  justify-self: center;
   pointer-events: auto;
   transition: transform .12s var(--ease-out), opacity .12s linear;
 }

@@ -379,6 +379,8 @@ export const SCENES = {
               });
               ctx.unlockAchievement('lock');
               ctx.quest('q-decrypt', '先看看箱子里的两封信和那袋金币。');
+              // 如果黑话早就集齐，拿到密信二的这一刻自动合成求援信
+              ctx.maybeAutoRescue?.();
             }
           });
         }

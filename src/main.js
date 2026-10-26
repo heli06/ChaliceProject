@@ -26,7 +26,7 @@ import {
   initParley, parley, advance as parleyAdvance, hideParley,
   showPortrait, hidePortrait, isParleyActive
 } from './ui/parley.js';
-import { clueView } from './data/clues.js';
+import { clueView, SLANG_TABLE_ID } from './data/clues.js';
 import { itemName } from './data/items.js';
 import { SLANG_ORDER, SLANG_COPY, slangSolvedList } from './data/slang.js';
 import { docOf } from './data/docs.js';
@@ -167,6 +167,23 @@ const ctx = {
   giveItems: (ids, opts) => ctx.acquire({ items: ids, ...(opts || {}) }),
   removeItem: (id) => store.dispatch({ type: 'REMOVE_ITEM', id }),
   addClues: (ids, opts) => ctx.acquire({ clues: ids, ...(opts || {}) }),
+
+  /**
+   * 黑话 9 条齐全 + 密信二在道具栏：自动合成求援信。
+   * 由最后一次解词 / 开箱 / 读档继续调用，不依赖工作台。
+   */
+  maybeAutoRescue() {
+    const s = store.get();
+    if (s.clues.includes('rescue-letter')) return false;
+    if (!s.items.includes('cipher-2') || !s.items.includes(SLANG_TABLE_ID)) return false;
+    if (slangSolvedList(s).length < SLANG_ORDER.length) return false;
+    this.acquire({
+      clues: ['rescue-letter'],
+      note: '黑话已经全部对上，密信二被逐词换了回来。'
+    });
+    this.pulseDock?.('clues');
+    return true;
+  },
 
   openDoc: (id) => openDoc(id),
   openShot: (src, cap) => openShot(src, cap),
@@ -543,8 +560,8 @@ const ctx = {
     audio.stopLoop();
     // 章末卡：一切声音收掉（圣咏是"戛然而止"，这里也硬停）
     if (state.flags.curtain) { audio.cutBgm(); return; }
-    // 尾声的圣咏只认 chant.mp3
-    if (state.flags.chantOn) { audio.bgm('chant', { volume: 0.5, fade: 900 }); return; }
+    // 尾声圣咏走 ending 音效通道，在玩家点击时起播；这里不再占 BGM
+    if (state.flags.chantOn) { audio.bgm(null); return; }
     // 杰特一进帐，BGM 就淡出退了；后面只剩风、石板和圣咏（本章不再恢复）
     if (state.flags.jettEntered) { audio.bgm(null); return; }
     // 标题页 / 开场独白期间先安静，等真正进入游戏再起
@@ -920,6 +937,8 @@ const continueGame = () => {
   titleOpen = false;
   if (audio.isBgmOn()) audio.preload(bgmPick);
   ctx.audioLoop(store.get());
+  // 读档时如果条件早已满足，进入游戏后再补发求援信并提示
+  ctx.maybeAutoRescue();
   if (store.get().flags.communionStarted) {
     setTimeout(() => ctx.playEpilogue(), 300);
   } else if (store.get().scene === 'outside' && !store.get().flags.communionStarted) {
