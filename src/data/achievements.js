@@ -1,22 +1,8 @@
 /**
- * 成就档案。结局本身也是成就，另外五条来自小游戏 / 对话 / 石板。
+ * 成就档案。
+ * 结局本身不再各占一个成就；7 个结局全部解锁后，只给一个「平行时空」。
  */
-import { ENDINGS, ENDING_ORDER } from './endings.js';
-
-const endingAchievements = Object.fromEntries(ENDING_ORDER.map((id) => [
-  `end:${id}`,
-  {
-    name: `结局 · ${ENDINGS[id].title.replace(/^【结局：|】$/g, '')}`,
-    desc: ENDINGS[id].text || (ENDINGS[id].lines || []).join(' '),
-    hint: ENDINGS[id].hint,
-    kind: 'ending',
-    ending: id
-  }
-]));
-
 export const ACHIEVEMENTS = {
-  ...endingAchievements,
-
   lock: {
     name: '铁匣的钥匙',
     desc: '拼出箱盖上的圣杯旗。',
@@ -46,16 +32,22 @@ export const ACHIEVEMENTS = {
     desc: '用强水、烛火、试金石各试一次黑石板。',
     hint: '把石板和强水、试金石各交互一次，再选中石板点外帐烛台。',
     kind: 'easter'
+  },
+  'all-endings': {
+    name: '平行时空',
+    desc: '解锁全部 7 个结局。',
+    hint: '把 7 个结局都看一遍：主线、投诚、干酪、连枷、强水、烧信、残夜一梦。',
+    kind: 'collection'
   }
 };
 
 export const ACHIEVEMENT_ORDER = [
-  ...ENDING_ORDER.map((id) => `end:${id}`),
   'lock',
   'alchemy',
   'astrolabe',
   'jett',
-  'tablet'
+  'tablet',
+  'all-endings'
 ];
 
 export const achievementOf = (id) => ACHIEVEMENTS[id] || null;

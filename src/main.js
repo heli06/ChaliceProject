@@ -17,11 +17,12 @@ import { initEpilogue, playEpilogue } from './ui/epilogue.js';
 import { initTitle, showTitle } from './ui/title.js';
 import { initFlashback } from './ui/flashback.js';
 import { initArchive, openArchive, closeArchive, isArchiveOpen } from './ui/archive.js';
-import { ENDINGS } from './data/endings.js';
+import { ENDINGS, ENDING_ORDER } from './data/endings.js';
 import {
   unlockEnding as metaUnlockEnding, unlockAchievement as metaUnlockAchievement,
-  clearMeta, firstEndingDone
+  hasEnding, hasAchievement, clearMeta, firstEndingDone
 } from './core/meta.js';
+import { initAchievementToast, showAchievementToast } from './ui/achievementToast.js';
 import {
   initParley, parley, advance as parleyAdvance, hideParley,
   showPortrait, hidePortrait, isParleyActive
@@ -56,8 +57,9 @@ const refs = {
   flashHint: $('flash-hint'), flashSkip: $('flash-skip'),
   dock: $('dock'), btnLook: $('btn-look'),
   btnSfx: $('btn-sfx'), btnBgm: $('btn-bgm'), btnMenu: $('btn-menu'),
+  topArchive: $('top-archive'), trophyWrap: $('trophy-wrap'),
   menu: $('menu'), menuSfx: $('menu-sfx'), menuBgm: $('menu-bgm'),
-  menuArchive: $('menu-archive'), menuRestart: $('menu-restart')
+  menuRestart: $('menu-restart')
 };
 
 /* ---------- 状态 ---------- */
@@ -146,12 +148,18 @@ const ctx = {
    * 一次交互的统一获得提示：叙事放前面，新道具 / 新线索放同一张 toast 的第二行。
    * toast 同时只显示一条，分开弹会互相覆盖。
    */
-  acquire({ items = [], clues = [], note = '', kind = 'info' } = {}) {
+  acquire({ items = [], clues = [], note = '', kind = 'info', announce = true } = {}) {
     const before = store.get();
     const newItems = items.filter(id => !before.items.includes(id));
     const newClues = clues.filter(id => !before.clues.includes(id));
     newItems.forEach(id => store.dispatch({ type: 'ADD_ITEM', id }));
     newClues.forEach(id => store.dispatch({ type: 'ADD_CLUE', id }));
+
+    // 叙事已经说清“拿到了什么”时，别再用“获得道具 / 线索”复述一遍
+    if (!announce) {
+      if (note) toast(note, kind, 4200);
+      return;
+    }
 
     const parts = [];
     if (newItems.length) parts.push(`获得道具：${newItems.map(id => itemName(id, store.get())).join('、')}`);
@@ -198,6 +206,13 @@ const ctx = {
         toast(n === 1
           ? '虽然硬得像石头，但饥饿感还是让你啃下了一层皮。不过和它剩下的体积相比，微不足道。'
           : '你和这块中世纪的干酪较上了劲。你的牙齿又硬生生刮下了一些碎屑。', 'info', 4800);
+        if (n === 1) {
+          this.done('q-cheese');
+          // 如果还没点蜡烛，吃干酪后接上原来的点烛目标
+          if (!store.get().flags.candleLit) {
+            this.quest('q-candle', '点一根蜡烛，准备去外面看看。');
+          }
+        }
         return;
       }
       store.dispatch({ type: 'FLAG', key: 'cheeseCount', value: 0 });
@@ -208,18 +223,20 @@ const ctx = {
     if (kind === 'acid') { this.ending({ id: 'acid' }); }
   },
 
-  /** 收藏：结局 + 成就写入独立 meta，不动游戏存档 */
+  /** 收藏：结局写入独立 meta；7 个全齐后给「平行时空」 */
   unlockEnding(id) {
     metaUnlockEnding(id);
-    metaUnlockAchievement(`end:${id}`);
+    if (ENDING_ORDER.every(hasEnding)) this.unlockAchievement('all-endings');
     this.refreshMetaUI();
   },
   unlockAchievement(id) {
+    const isNew = !hasAchievement(id);
     metaUnlockAchievement(id);
+    if (isNew) showAchievementToast(id);
     this.refreshMetaUI();
   },
   refreshMetaUI() {
-    refs.menuArchive.hidden = !firstEndingDone();
+    refs.topArchive.hidden = !firstEndingDone();
   },
 
   /** 石板：强水 / 烛火 / 试金石各试一次，三条都记上就给成就 */
@@ -659,6 +676,7 @@ refs.questHead.addEventListener('click', () => {
 
 /* ---------- 视图装配 ---------- */
 initToast(refs.toastWrap);
+initAchievementToast(refs.trophyWrap);
 initScene(refs, ctx);
 initPanel({ panel: refs.panel, grid: refs.grid, tabs: refs.tabs, slots: refs.slots, btnClear: refs.btnClear, btnCombine: refs.btnCombine, hint: refs.hint, info: refs.itemInfo }, ctx);
 initModal({ modal: refs.modal, mask: refs.mask, panel: refs.modalPanel }, ctx);
@@ -750,11 +768,11 @@ refs.menu.addEventListener('click', (e) => {
     audio.toggleBgm();
     syncAudioUI();
     audio.play('ui-click', { volume: 0.5 });
-  } else if (row === refs.menuArchive) {
-    audio.play('ui-click', { volume: 0.5 });
-    setMenuOpen(false);
-    openArchive('endings');
   }
+});
+refs.topArchive.addEventListener('click', () => {
+  audio.play('ui-click', { volume: 0.5 });
+  openArchive('endings');
 });
 document.addEventListener('pointerdown', (e) => {
   if (refs.menu.hidden) return;
@@ -871,6 +889,10 @@ window.addEventListener('keydown', (e) => {
 
 syncAudioUI();
 renderAll(store.get());
+// 旧存档如果 7 个结局已经齐了，静默补上「平行时空」
+if (ENDING_ORDER.every(hasEnding) && !hasAchievement('all-endings')) {
+  metaUnlockAchievement('all-endings');
+}
 ctx.refreshMetaUI();
 
 /* ---------- 标题页 / 开场闪回 ---------- */

@@ -67,6 +67,15 @@
 }
 .archive__close:hover { color: #fff3d0; border-color: var(--gold); }
 
+.archive__note {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 1.4cqh 0 .2cqh;
+  font-size: max(.76cqw, 11px);
+  letter-spacing: .08em;
+  color: rgba(232, 220, 192, .48);
+}
+
 .archive__body {
   position: relative;
   flex: 1 1 auto;
@@ -108,6 +117,16 @@
   border-color: rgba(200, 163, 90, .16);
   background: rgba(12, 10, 8, .55);
 }
+/* 真结局：即使未解锁也保留金边和名字 */
+.archive__card.is-true {
+  border-style: solid;
+  border-color: rgba(200, 163, 90, .68);
+  background:
+    linear-gradient(165deg, rgba(74, 53, 25, .9), rgba(22, 16, 9, .97));
+  box-shadow: inset 0 0 0 1px rgba(200, 163, 90, .16), 0 0 2.4cqw rgba(200, 163, 90, .12);
+}
+.archive__card.is-true .archive__tag { color: var(--amber); }
+.archive__card.is-true.is-locked { color: rgba(232, 220, 192, .62); }
 .archive__tag {
   display: block;
   margin-bottom: .5cqh;

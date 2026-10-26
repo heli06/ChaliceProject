@@ -59,6 +59,7 @@ export const ENDINGS = {
   }
 };
 
-export const ENDING_ORDER = ['devoured', 'cheese', 'flail', 'acid', 'burn', 'dream', 'chalice'];
+// 真结局固定排第一，即使没解锁也要让玩家看出哪个框是真结局
+export const ENDING_ORDER = ['chalice', 'devoured', 'cheese', 'flail', 'acid', 'burn', 'dream'];
 
 export const endingOf = (id) => ENDINGS[id] || null;

@@ -40,6 +40,7 @@ function ensure() {
       </div>
       <button class="archive__close" type="button" aria-label="关闭">×</button>
     </div>
+    <p class="archive__note">点击未解锁条目，可查看解锁方式</p>
     <div class="archive__body">
       <div class="archive__grid"></div>
       <div class="archive__detail" hidden>
@@ -153,12 +154,15 @@ function render() {
   const rows = activeTab === 'endings'
     ? ENDING_ORDER.map((id) => {
       const item = ENDINGS[id];
+      const isTrue = id === 'chalice';
       return {
         id,
         ok: !!meta.endings[id],
-        tag: '结局',
-        name: item.title,
-        sub: meta.endings[id] ? '已解锁' : '未解锁'
+        tag: isTrue ? '真结局' : '结局',
+        // 真结局即使没解锁也把名字露出来，让玩家知道哪个框是主线终点
+        name: isTrue && !meta.endings[id] ? '真结局' : item.title,
+        sub: meta.endings[id] ? '已解锁' : '未解锁',
+        isTrue
       };
     })
     : ACHIEVEMENT_ORDER.map((id) => {
@@ -168,14 +172,15 @@ function render() {
         ok: !!meta.achievements[id],
         tag: '成就',
         name: item.name,
-        sub: meta.achievements[id] ? '已解锁' : '未解锁'
+        sub: meta.achievements[id] ? '已解锁' : '未解锁',
+        isTrue: false
       };
     });
 
   grid.innerHTML = rows.map((row) => `
-    <button class="archive__card${row.ok ? '' : ' is-locked'}" type="button" data-id="${row.id}">
+    <button class="archive__card${row.ok ? '' : ' is-locked'}${row.isTrue ? ' is-true' : ''}" type="button" data-id="${row.id}">
       <span class="archive__tag">${row.tag}</span>
-      <b>${row.ok ? row.name : '？？？'}</b>
+      <b>${row.ok ? row.name : (row.isTrue ? row.name : '？？？')}</b>
       <small>${row.sub}</small>
       ${row.ok ? '' : '<span class="archive__lock" aria-hidden="true">锁</span>'}
     </button>`).join('');

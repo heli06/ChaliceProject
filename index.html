@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="src/styles/astrolabe.css">
 <link rel="stylesheet" href="src/styles/title.css">
 <link rel="stylesheet" href="src/styles/flashback.css">
+<link rel="stylesheet" href="src/styles/achievement.css">
 <link rel="stylesheet" href="src/styles/responsive.css">
 </head>
 <body>
@@ -67,6 +68,12 @@
         <span class="quest__title">当前目标</span>
       </button>
       <ul class="quest__list" id="quest-list"></ul>
+    </div>
+
+    <!-- 右上角：档案入口 + 成就提示。档案首次结局后才出现 -->
+    <div class="meta-cluster" id="meta-cluster">
+      <button class="meta-archive" id="top-archive" type="button" hidden>档案</button>
+      <div class="trophy-wrap" id="trophy-wrap" aria-live="polite"></div>
     </div>
   </div>
 
@@ -114,7 +121,6 @@
     <div class="menu__row menu__row--head">游戏设置</div>
     <button class="menu__row" id="menu-sfx"><span>音效</span><b data-on="1">开</b></button>
     <button class="menu__row" id="menu-bgm"><span>音乐</span><b data-on="1">开</b></button>
-    <button class="menu__row" id="menu-archive" hidden><span>档案（结局 / 成就）</span><b>›</b></button>
     <button class="menu__row menu__row--danger" id="menu-restart"><span>重新开始</span><b>›</b></button>
     <p class="menu__tip">重新开始会清空当前存档，收集记录会保留</p>
   </div>

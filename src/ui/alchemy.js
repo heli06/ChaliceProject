@@ -843,7 +843,8 @@ function finish(u, { skipped = false } = {}) {
   stopAlchemy();
   ctx.acquire({
     items: ['acid'],
-    note: '收集瓶底积下一小滴强水。手稿说：滴铁成痕，滴石起沫。'
+    note: '收集瓶底积下一小滴强水。手稿说：滴铁成痕，滴石起沫。',
+    announce: false
   });
   if (!skipped) ctx.unlockAchievement('alchemy');
   ctx.play('combine-ok', { volume: 0.65 });
