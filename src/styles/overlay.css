@@ -558,9 +558,9 @@ body.is-cutscene .toast-wrap { display: none !important; }
 
 /* ---------- 开场 ---------- */
 .prologue {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 150;
+  z-index: 250;             /* 高于竖屏“请横置手机”，独白在竖屏也能读 */
   display: grid;
   place-items: center;
   background: #050404;
@@ -571,10 +571,10 @@ body.is-cutscene .toast-wrap { display: none !important; }
 @keyframes pro-out { to { opacity: 0; } }
 
 .prologue__lines {
-  width: 54cqw;
+  width: min(46em, 85vw);
   display: flex;
   flex-direction: column;
-  gap: 2.2cqh;
+  gap: 2.2svh;
 }
 .prologue__lines p {
   margin: 0;

@@ -136,12 +136,6 @@
     </div>
   </div>
 
-  <!-- 开场 -->
-  <div class="prologue" id="prologue" hidden>
-    <button class="prologue__skip" id="prologue-skip">跳过 ›</button>
-    <div class="prologue__lines" id="prologue-lines"></div>
-  </div>
-
   <!-- 顶层：模态弹窗 -->
   <div class="modal" id="modal" data-open="false">
     <div class="modal__mask" id="modal-mask"></div>
@@ -153,6 +147,12 @@
 
   <!-- 存档提示 -->
   <div class="saved" id="saved">已存档</div>
+</div>
+
+<!-- 开场独白：放在舞台外，竖屏也能读；结束后再露出内帐 -->
+<div class="prologue" id="prologue" hidden>
+  <button class="prologue__skip" id="prologue-skip">跳过 ›</button>
+  <div class="prologue__lines" id="prologue-lines"></div>
 </div>
 
 <!-- 开场黑幕：从标题页到新独白结束，避免内帐先露一帧 -->

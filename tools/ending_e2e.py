@@ -33,6 +33,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 QC = os.path.join(ROOT, "tools", "_qc")
 os.makedirs(QC, exist_ok=True)
 shots_on = False
+MOBILE = False
 ERRORS = []
 base_url = ""
 
@@ -63,6 +64,21 @@ def shot(page, name):
 def boot(page, dev="gate"):
     page.goto(f"{base_url}/?dev={dev}", wait_until="load")
     page.wait_for_timeout(500)
+
+
+def advance(page):
+    """推进对白：桌面用原来的空白点，手机点对白文字，避免点到选项。"""
+    if not MOBILE:
+        page.mouse.click(800, 200)
+        return
+    text = page.locator(".parley__text")
+    if text.count() and text.is_visible():
+        box = text.bounding_box()
+        if box:
+            page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            return
+    vp = page.viewport_size
+    page.mouse.click(vp["width"] / 2, vp["height"] * 0.25)
 
 
 def flag(page, key):
@@ -146,7 +162,7 @@ def run_astro(page):
         if page.locator(".parley__choices:not([hidden]) .parley__choice").count():
             page.locator(".parley__choices:not([hidden]) .parley__choice").first.click()
         else:
-            page.mouse.click(800, 200)
+            advance(page)
         page.wait_for_timeout(180)
     page.wait_for_selector(".astro[data-step='sight']", timeout=8000)
     page.wait_for_timeout(500)
@@ -191,7 +207,7 @@ def run_astro(page):
     for _ in range(16):
         if page.locator(".parley").is_hidden():
             break
-        page.mouse.click(800, 200)
+        advance(page)
         page.wait_for_timeout(240)
     assert page.locator(".parley").is_hidden(), "「夜课」那段没播完"
     page.click("#edge-right")
@@ -220,7 +236,7 @@ def run_end(page):
         for _ in range(tries):
             if phase_now() == name:
                 return
-            page.mouse.click(800, 200)
+            advance(page)
             page.wait_for_timeout(260)
         assert phase_now() == name, f"没走到 {name}（当前 {phase_now()}）"
 
@@ -260,8 +276,12 @@ def run_end(page):
     assert phase_now() == "stage", f"重看没有回到开头：{phase_now()}"
     assert page.locator(".epilogue__end").is_hidden(), "重看后章末卡还挂着"
 
-    # 尾声进行到一半刷新：靠存档里的 communionStarted 自动续播，别把人晾在空营门外
+    # 尾声进行到一半刷新：现在会先到标题页，点「继续」后靠 communionStarted 续播尾声
     page.goto(f"{base_url}/", wait_until="load")
+    page.wait_for_timeout(600)
+    if page.locator("#title").is_visible():
+        page.click("#title-continue")
+        page.wait_for_timeout(500)
     page.wait_for_selector(".epilogue", timeout=8000)
     page.wait_for_timeout(300)
     assert phase_now() == "stage", f"刷新后没有续播尾声：{phase_now()}"
@@ -275,15 +295,23 @@ def run_commune(page):
     assert scene(page) == "outside", scene(page)
     page.wait_for_function(
         "(() => { const t = document.querySelector('.parley__text');"
-        " return t && t.textContent.includes('夜风刺骨'); })()",
+        " return t && t.textContent.trim().length > 0; })()",
         timeout=8000,
     )
+    # 「夜风刺骨」现在是第三句，点过前两句再截图
+    for _ in range(8):
+        if "夜风刺骨" in page.locator(".parley__text").inner_text():
+            break
+        advance(page)
+        page.wait_for_timeout(300)
+    assert "夜风刺骨" in page.locator(".parley__text").inner_text(), \
+        page.locator(".parley__text").inner_text()
     shot(page, "06-commune")
-    # 四句旁白要点过去，最后一句播完自动发动神迹
+    # 剩余旁白继续点过去，最后一句播完自动发动神迹
     for _ in range(14):
         if page.locator(".epilogue").count():
             break
-        page.mouse.click(800, 200)
+        advance(page)
         page.wait_for_timeout(320)
     page.wait_for_selector(".epilogue", timeout=45000)
     print("    过场自动接上尾声")
@@ -303,11 +331,11 @@ def run_badend(page):
         if page.locator(sel).count():
             page.locator(sel).nth(picks.pop(0) if picks else 0).click()
         else:
-            page.mouse.click(800, 200)
+            advance(page)
         page.wait_for_timeout(170)
 
     assert page.locator(".badend.is-on").is_visible(), "没进坏结局"
-    page.mouse.click(800, 200)          # 点空白补完打字机
+    advance(page)          # 点空白补完打字机
     page.wait_for_timeout(300)
     assert "附身的异端" in page.locator("#badend-title").inner_text(), page.locator("#badend-title").inner_text()
     page.wait_for_timeout(600)          # 等黑场淡完再截
@@ -338,7 +366,7 @@ def run_jett(page):
         if page.locator(sel).count():
             page.locator(sel).nth(picks.pop(0) if picks else 0).click()
         else:
-            page.mouse.click(800, 200)
+            advance(page)
         page.wait_for_timeout(170)
 
     assert page.locator(".astro[data-step]").count(), "没走到星盘"
@@ -358,17 +386,21 @@ CASES = {
 
 
 def main():
-    global base_url, shots_on
+    global base_url, shots_on, MOBILE
     ap = argparse.ArgumentParser()
     ap.add_argument("-c", "--case", default="all", choices=["all", *CASES])
     ap.add_argument("--shots", action="store_true")
+    ap.add_argument("--mobile", action="store_true", help="用手机横屏 844×390 跑")
     args = ap.parse_args()
     shots_on = args.shots
+    MOBILE = args.mobile
     base_url = f"http://127.0.0.1:{serve()}"
 
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", headless=True)
-        page = browser.new_page(viewport={"width": 1600, "height": 900})
+        page = browser.new_page(
+            viewport={"width": 844, "height": 390} if args.mobile else {"width": 1600, "height": 900}
+        )
         page.on("pageerror", lambda e: ERRORS.append(f"pageerror: {e}"))
         page.on("console", lambda m: ERRORS.append(f"console.error: {m.text}") if m.type == "error" else None)
         page.on("response", lambda r: ERRORS.append(f"HTTP {r.status}: {r.url}") if r.status >= 400 else None)

@@ -10,7 +10,7 @@
 2. **控温**：碗拖到火盆上（只架稳、不点火）→ 按住左侧皮风箱鼓风 → 火吹亮 → 温度压进反应区累计 3 秒。
 3. **捕雾**：拖收集罩去罩上升的白雾，雾凝成液滴顺软管流进收集瓶，收满 3 滴结算。
 
-结算：发 `acid`（一小滴强水）、toast 提示、关窗。右上角有「跳过」兜底，点了直接结算。
+结算：发 `acid`（一小滴强水）、toast 提示、关窗。右上角有兜底「跳过」；累计 3 次错误配比 / 超温或开台 90 秒后才淡入，点了直接结算。
 
 ## 2. 跑起来
 
@@ -207,3 +207,10 @@ python tools/alchemy_e2e.py --shots      # 顺带存图到 tools/_qc/alchemy-*.p
 - **拖拽提示**：`GOALS` 改成拖拽优先——「把罐子拖进陶碗（或点罐再点碗）」「把碗拖到火盆上」「按住收集罩拖到白雾上」；点击仍是等价备用操作。
 - **回归**：`alchemy_e2e -c skip` 先做 3 次错误配比，等 `.is-ready` 再点；`ending_e2e -c gate` 同样先制造 3 次失败。`alchemy_e2e -c main/recipe/close` 不变。
 - **坑**：跳过的 `opacity: 0` 不会让 Playwright 的 `is_visible()` 变 false，测试要读 `.is-ready` / `aria-hidden`，不要只读可见性。
+
+## 12. 开场 / 构建联动（2026-10-26）
+
+- `?dev=alchemy` 会跳过标题页、开场闪回和新独白，所以炼金回归不等待开场；这是有意的调试行为。
+- 正式 BGM 改为 `bgm-cathedral` 80 kbps；点「开始」预热 BGM，进内帐预热圣咏和 `jet.webp`。炼金回归里的 `bgm-cathedral.mp3 vol=0.11` 仍然是正常断言。
+- `dist/` 现在约 5.3MB；背景 / 立绘 / 拼图优先 WebP，fallback 已压缩；炼金台资源不受影响。
+- 最终回归：`alchemy_e2e` 的 main / recipe / skip / close 全过；`alchemy_e2e --mobile` 在 844×390 也全过（手机只测 × / Esc 关闭，遮罩路径留给桌面）；`ending_e2e -c gate` 也通过。

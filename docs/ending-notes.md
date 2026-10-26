@@ -206,3 +206,19 @@ python tools/ending_e2e.py --shots
 - **标点**：尾声「画着十字，」→「。」、「神迹」→「。」、「冰冷漆黑」→「。」。
 - **说明**：以圣杯之名的 hint 改成完整条件；杰特成就补第二问「先开箱、验金后才有真假」、第三问「两封密信都有才有 A/B/C」。
 - 回归：`ending_e2e -c all`、`alchemy_e2e`、`lock_e2e`、`smoke_test` 全过；`ending_e2e` 的 `run_badend` 先点空白补全再断言，`run_gate` 先制造 3 次炼金失败。并行的冒烟/回归会互相抢 CPU/端口，测试要串行跑。
+
+## 13. 第三轮：标题页 / 闪回 / 独白 / 红边 / 预载（2026-10-26）
+
+- **标题页**：每次启动显示；有存档「继续」，无存档「开始」；`titleOpen` 期间 `audioLoop` 静音。`?dev` 跳过标题页。
+- **开场闪回**：40 秒，标题页之后、独白之前；按住文字 3.0s 满进度、从底边升到屏幕正中，66% 打滑；「锤子」砸中后新增两句「锤子砸碎了盾后面的脑袋。」「你还没来得及喘口气，背后一凉。」；第二下复用 `blade-draw` + `blade-stab`。右上角跳过。详见 [opening-notes.md](opening-notes.md)。
+- **开场黑幕**：`#opening-veil` 从标题到独白结束盖住内帐，避免先露一帧。
+- **新独白**：5 行完全替换旧独白；独白层移出 `#stage`，固定全屏、z 250，竖屏也能读；字幕期间才出现横屏提示。
+- **内帐红边**：`#wound` 整页固定层，z 2，在光点（z 5）之下；`soupDrunk` 后淡出。
+- **预载**：点开始预热 BGM；进内帐预热 `jet.webp` 与 `chant`；正式 BGM 80 kbps。
+- **测试脚本修正**：
+  - `run_commune` 的「夜风刺骨」现在是第三句，先点过前两句再断言；
+  - `run_end` 刷新后先标题页「继续」，再等 `communionStarted` 续播；
+  - 新增 `tools/mobile_e2e.py`：竖屏标题 / 闪回 / 独白，横屏独白字号 / 红边 / 黑话 / 推车；
+  - 手机线索卡片角标隐藏，但点卡片本体直接打开，测试按这条走；
+  - `ending_e2e --mobile` 用 844×390 跑全量；推进对白改成点 `.parley__text`，不再用写死的 800,200。
+- 最终回归：`smoke_test`、`ending_e2e -c all`、`alchemy_e2e`、`lock_e2e`、`mobile_e2e`，以及 `alchemy_e2e --mobile`、`ending_e2e -c all --mobile`、`lock_e2e --mobile` 全过；串行执行。

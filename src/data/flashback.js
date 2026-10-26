@@ -20,7 +20,7 @@ export const FLASHBACK = {
     '你不知道疼痛从何而来。',
     '然后什么都没有了。'
   ],
-  hintHold: '按住这两行字，别松手。',
+  hintHold: '按住这行字，别松手。',
   hintHold2: '别松手，按住这行字。',
   hintHammer: '点它。'
 };

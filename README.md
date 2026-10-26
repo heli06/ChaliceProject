@@ -33,6 +33,8 @@ src/
   data/slang.js            黑话词表：9 个说法、三选一答案、猜对后的说明
   data/endings.js          7 个结局的标题 / 文本 / 解锁提示
   data/achievements.js     12 个成就（结局 + 三个小游戏 + 杰特全对 + 石板）
+  data/flashback.js        开场闪回文案：泥 / 推车 / 盾 / 锤子 / 黑屏三行
+  data/prologue.js         新开场独白 5 行
   ui/sceneView.js          底图切换、光点渲染、观察四周
   ui/panel.js              道具/线索网格 + 双槽位工作台（线索只读，只有道具能进槽）
   ui/modal.js              羊皮纸阅读器 / 特写图 / 线索详情 / 对照表 / 离开确认
@@ -41,15 +43,16 @@ src/
   ui/astrolabe.js          星盘：全屏铜盘，照准测高 → 转星网 → 拨规则尺读时
   ui/title.js              标题起始页：横竖屏、开始/继续/新游戏/档案/设置
   ui/flashback.js          开场闪回：40 秒文字/按住推车/点锤子/跳过
+  ui/prologue.js           新开场独白：黑底逐行浮出 / 点击继续 / 跳过
   ui/epilogue.js           尾声覆盖物：白光、黑屏代码、特写、章末卡
   ui/archive.js            档案：结局图鉴 / 成就，锁定条目可查解锁方式
   ui/toast.js              轻提示
-  styles/                  tokens / base / scene / panel / modal / overlay / astrolabe / archive / title / responsive
+  styles/                  tokens / base / scene / panel / modal / overlay / astrolabe / archive / title / flashback / responsive
 assets/
   bg/                      五张 1920×1080 场景图（WebP 优先 + JPG fallback）
   portrait/                1000×1500 立绘（正式版只取 v1/jet.webp + jet.png fallback；kaya 与 v2a/v2b 不参与）
   puzzle/                  圣杯旗特写（WebP + JPG fallback）
-  audio/                   32 个主音频（含旧 BGM、3 条尾声候选圣咏、3 阵随机风、3 个铜件音、1 个拼豆声、拔剑与闷响、手机闹钟）+ 3 首候选 BGM（candidates/，试听用）+ CREDITS.md
+  audio/                   42 个主音频（32 个基础音效 + 10 个闪回音效；含旧 BGM、3 条尾声候选圣咏、3 阵随机风、3 个铜件音、1 个拼豆声、拔剑与闷响、手机闹钟）+ 3 首候选 BGM（candidates/，试听用）+ CREDITS.md
 tools/
   prepare_assets.py        素材管线：裁水印、统一规格、去白底、裁旗帜
   optimize_images.py       把背景 / 铜镜 / 拼图另存为 WebP，原 JPG 保留作 fallback
@@ -59,15 +62,17 @@ tools/
   fetch_audio.ps1          下载 CC0 音频并统一转码为 MP3
   gen_sfx.py               合成点燃 / 白光过曝 / 石板嗡鸣 / 三阵风声 / 铜件 / 拼豆落座 / 拔剑与闷响 / 手机闹钟
   fetch_bgm_candidates.py  下载 / 转码 / 归一三首 CC0 BGM 候选到 assets/audio/candidates
-  smoke_test.py            端到端冒烟测试（Playwright + 系统 Chrome）
+  smoke_test.py            桌面端到端冒烟（Playwright + 系统 Chrome）
   serve.py                 开发服务器：no-store + 正确的 js MIME，避免改了模块还拿旧文件
   alchemy_e2e.py           炼金台回归（自带服务器，支持 -c main/recipe/skip/close）
   lock_e2e.py              拼豆保险箱回归：放/拔珠、键盘撤销、错三次揭示、开箱
   ending_e2e.py            阶段七 / 尾声回归（-c gate/jett/astro/badend/commune/end）
+  mobile_e2e.py            手机竖屏 / 横屏关键路径：标题、闪回、独白、红边、黑话、推车
   _qc/                     测试截图产出（可随时删除）
 docs/
   alchemy-notes.md         炼金台开发笔记：结构、状态、音频、踩坑、回归脚本
   ending-notes.md          第一幕 / 星盘 / 尾声 / 结局档案笔记：分支、flags、判定参数、踩坑
+  opening-notes.md         标题页 / 开场闪回 / 新独白 / 红边 / 预载 / 手机适配笔记
 ```
 
 ## 开发辅助
@@ -89,8 +94,10 @@ docs/
 ## 构建与部署
 
 ```powershell
-npm run build          # 生成 dist/；无依赖，Node 16+ 即可
-npm run optimize:images  # 重新生成背景 / 铜镜 / 拼图的 WebP
+npm run build              # 生成 dist/；无依赖，Node 16+ 即可
+npm run optimize:images    # 重新生成背景 / 铜镜 / 拼图的 WebP
+npm run compress:fallbacks # 压缩 JPG / jet.png fallback
+npm run compress:bgm       # 正式 BGM 重新编码为 80 kbps
 ```
 
 `dist/` 只包含运行时会请求的文件：`index.html`、`src/`、背景/铜镜/拼图（WebP + JPG）、`v1/jet.webp + png`、实际用到的音频、`bgm-cathedral` 和 `_headers`。`tools/`、`raw/`、`docs/`、`v2a/v2b`、`kaya`、未使用的圣咏/旧 BGM/另外两首候选都不会进包。
@@ -107,12 +114,41 @@ npm run optimize:images  # 重新生成背景 / 铜镜 / 拼图的 WebP
 ```powershell
 python tools/prepare_assets.py                    # 图片：裁水印 / 统一尺寸 / 去白底
 python tools/optimize_images.py                   # 生成 WebP，保留 JPG fallback
+python tools/compress_fallbacks.py                # 压缩 JPG / jet.png fallback
+python tools/compress_bgm.py                      # 正式 BGM 重新编码为 80 kbps
 powershell -ExecutionPolicy Bypass -File tools/fetch_audio.ps1
 python tools/gen_sfx.py
-python tools/smoke_test.py                        # 需要先起本地服务器
-python tools/alchemy_e2e.py                       # 炼金台回归，自带服务器
-python tools/ending_e2e.py                        # 第一幕 / 星盘 / 尾声回归，自带服务器
 ```
+
+## 测试
+
+桌面全量：
+
+```powershell
+$env:CHALICE_URL='http://127.0.0.1:8000/'
+python tools/smoke_test.py                        # 需要先起本地服务器；开场用 ?skipflash=1
+python tools/ending_e2e.py -c all                 # 自带服务器
+python tools/alchemy_e2e.py                       # 自带服务器
+python tools/lock_e2e.py                          # 自带服务器
+```
+
+手机关键路径与手机横屏全量：
+
+```powershell
+python tools/mobile_e2e.py --shots                # 自带服务器；390×844 竖屏 + 844×390 横屏
+python tools/alchemy_e2e.py --mobile              # 手机横屏炼金全量
+python tools/ending_e2e.py -c all --mobile        # 手机横屏第一幕/星盘/坏结局/尾声
+python tools/lock_e2e.py --mobile --no-shots      # 手机横屏拼豆全量
+```
+
+回归脚本的当前口径：
+
+- `smoke_test.py` 用 `?reset=1&skipflash=1`，避免每次等 40 秒闪回。
+- `ending_e2e.py` 的 `run_commune` 现在要等待第三句「夜风刺骨」；`run_end` 刷新后先点标题页「继续」再等尾声。
+- `mobile_e2e.py` 竖屏验证标题/闪回/独白；横屏验证独白字号、内帐红边、药汤消退、黑话气泡和「按住文字」；卡片角标在小屏隐藏，但点线索卡片本身直接打开。
+- `alchemy_e2e.py --mobile` 和 `lock_e2e.py --mobile` 用 844×390 跑完整玩法；手机炼金的遮罩关闭不测（纸页几乎铺满舞台），× / Esc 仍测。
+- `ending_e2e.py --mobile` 用 844×390 跑第一幕/星盘/坏结局/尾声；手机推进对白点 `.parley__text`，避免点到选项。
+- 串行跑，不要并行；并行会抢 CPU / 端口。
 
 ## 已完成
 
@@ -122,7 +158,9 @@ python tools/ending_e2e.py                        # 第一幕 / 星盘 / 尾声�
 - 黑话就地三选一：在文书里点中未解的词，旁边直接弹三个选项；选对后原词保留、金色划线 + 词后释义，对照表后台 +1，不再生成 9 张 `黑话「词」` 线索卡
 - 16:9 舞台 + 竖屏提示，PC 宽屏与手机横屏共用一套布局（cqw 相对单位 + 小屏字号下限）
 - 新游戏开场独白（点击任意处 / 跳过 / 回车提前结束），清档重开后会再次播放；独白期间不放 BGM，内帐真正露出来后才淡入
-- BGM：目前默认候选 `Cathedral in the Forest`（CC0，pads + 钟声），可用 `?bgm=shadows|forest|explore` 试听；杰特进帐后本章永久静音，只留风、对白和圣咏
+- BGM：默认 `Cathedral in the Forest`（CC0，pads + 钟声，80 kbps）；点「开始」预热，进内帐预热圣咏和 `jet.webp`；杰特进帐后本章永久静音，只留风、对白和圣咏。`?bgm=shadows|forest|explore` 只在 `?dev` 下可用
+- 手机适配：竖屏可看标题 / 闪回 / 独白；独白已移到舞台外，不会被「请横置手机」盖住。闪回只认文字按住，空白不触发；黑话气泡避开滚动误关
+- 发布包：`dist/` 约 5.3MB；背景 / 铜镜 / 拼图 / 立绘优先 WebP，JPG/PNG fallback 已压缩；`jet.png` 从 1.27MB 压到 260KB，正式 BGM 从 1.6MB 降到 1.34MB
 - 内帐全流程：铜镜 → 药汤 → 床边包裹 → 读日记（关键词「老酒囊」入档）→ 借油灯的火点蜡烛 → 掀帘去外帐
 - 外帐部分流程：点灯前只留烛台一个光点，点灯后圣杯旗特写、文件堆与橡木箱的交互才出现
 - 桌上文件堆：翻出杰特日记、公开信、条款草稿、惩戒令、通缉令，全部进线索栏可反复阅读

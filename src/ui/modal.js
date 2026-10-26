@@ -781,7 +781,12 @@ function openSlangPop(word, wordEl) {
   const onDoc = (e) => {
     if (!pop.contains(e.target) && e.target !== wordEl) closeSlangPop();
   };
-  const onScroll = () => closeSlangPop();
+  // 点词时浏览器可能为聚焦/滚动文书触发一次 scroll；
+  // 给刚打开的气泡 240ms 宽限，避免它在手机上刚出现就被关掉。
+  const openedAt = performance.now();
+  const onScroll = () => {
+    if (performance.now() - openedAt > 240) closeSlangPop();
+  };
   const onResize = () => closeSlangPop();
   const onKey = (e) => {
     if (e.key === 'Escape') {

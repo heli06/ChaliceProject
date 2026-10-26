@@ -61,7 +61,7 @@
 - 音效：单声道 / 44100Hz / 96kbps MP3
 - BGM：立体声 / 44100Hz，正式 `bgm-cathedral` 为 80kbps MP3；长音频只截取需要的一段并加淡入淡出（截取参数见 `tools/fetch_audio.ps1` 的 `$trims`）
 - 候选 BGM：44.1kHz 立体声 96kbps MP3，响度归一到约 -20 LUFS，方便 A/B 对比；正式包只带 80kbps 的 `bgm-cathedral`
-- 主目录约 2.5MB；`candidates/` 三首约 4.3MB
+- 主目录约 3.5MB（42 个 MP3，含 10 个闪回音效）；`candidates/` 三首约 4.1MB（`bgm-cathedral` 为 80kbps）
 
 ## 四、重新获取
 

@@ -46,6 +46,7 @@ def main():
     global shots
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-shots", action="store_true")
+    ap.add_argument("--mobile", action="store_true", help="用手机横屏 844×390 跑主线")
     args = ap.parse_args()
     shots = not args.no_shots
 
@@ -56,7 +57,9 @@ def main():
 
     with sync_playwright() as p:
         b = p.chromium.launch(channel="chrome", headless=True)
-        page = b.new_page(viewport={"width": 1600, "height": 900})
+        page = b.new_page(
+            viewport={"width": 844, "height": 390} if args.mobile else {"width": 1600, "height": 900}
+        )
         page.on("pageerror", lambda e: ERRORS.append(str(e)))
         page.on("console", lambda m: ERRORS.append(m.text) if m.type == "error" else None)
 

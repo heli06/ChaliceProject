@@ -37,6 +37,7 @@ QC = os.path.join(ROOT, "tools", "_qc")
 os.makedirs(QC, exist_ok=True)
 
 SHOTS = False
+MOBILE = False
 ERRORS = []
 
 
@@ -264,12 +265,18 @@ def case_skip(g):
 
 
 def case_close(g):
-    """× / Esc / 点遮罩 三条关闭路径，关完不能留研磨声。"""
-    for name, do in (
+    """× / Esc / 点遮罩 三条关闭路径，关完不能留研磨声。
+
+    手机横屏下炼金纸页几乎铺满舞台，遮罩点不一定可点；
+    手机只验 × / Esc，遮罩路径留给桌面。
+    """
+    checks = [
         ("x", lambda: g.page.click(".sheet__close")),
         ("esc", lambda: g.page.keyboard.press("Escape")),
-        ("mask", lambda: g.page.mouse.click(60, 450)),
-    ):
+    ]
+    if not MOBILE:
+        checks.append(("mask", lambda: g.page.mouse.click(60, 450)))
+    for name, do in checks:
         g.open()
         g.pour("salt", 1)
         g.page.click(".alchemy__pestle")
@@ -287,12 +294,14 @@ CASES = {"main": case_main, "recipe": case_recipe, "skip": case_skip, "close": c
 
 
 def main():
-    global BASE_URL, SHOTS
+    global BASE_URL, SHOTS, MOBILE
     ap = argparse.ArgumentParser()
     ap.add_argument("-c", "--case", default="all", choices=["all", *CASES])
     ap.add_argument("--shots", action="store_true", help="顺带把关键截图存到 tools/_qc/")
+    ap.add_argument("--mobile", action="store_true", help="用手机横屏 844×390 跑")
     args = ap.parse_args()
     SHOTS = args.shots
+    MOBILE = args.mobile
     BASE_URL = f"http://127.0.0.1:{serve()}"
 
     with sync_playwright() as p:
@@ -301,7 +310,9 @@ def main():
             headless=True,
             args=["--autoplay-policy=no-user-gesture-required"],
         )
-        page = browser.new_page(viewport={"width": 1600, "height": 900})
+        page = browser.new_page(
+            viewport={"width": 844, "height": 390} if args.mobile else {"width": 1600, "height": 900}
+        )
         # 记一笔谁在被播放，收尾时用来看有没有残留
         page.add_init_script("""
           window.__audioLog = [];
