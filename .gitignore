@@ -24,3 +24,4 @@ desktop.ini
 # ---- 本地缓存 / 日志 ----
 *.log
 .codebuddy/
+.workbuddy/

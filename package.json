@@ -12,5 +12,8 @@
     "compress:bgm": "python tools/compress_bgm.py",
     "assets": "python tools/prepare_assets.py",
     "sfx": "powershell -ExecutionPolicy Bypass -File tools/fetch_audio.ps1"
+  },
+  "devDependencies": {
+    "@66rpg/lumimaker": "^0.1.58"
   }
 }
