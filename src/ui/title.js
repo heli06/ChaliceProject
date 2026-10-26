@@ -9,6 +9,7 @@ let root = null;
 let handlers = {};
 let els = null;
 let firstEnding = false;
+let pendingStart = null;   // 竖屏点开始后，等用户横过来再执行
 
 function syncAudio() {
   if (!els) return;
@@ -53,8 +54,31 @@ export function initTitle(r, callbacks = {}) {
     confirmNo: r.confirmNo
   };
 
-  els.start.addEventListener('click', () => hide(() => handlers.onStart?.()));
-  els.continue.addEventListener('click', () => hide(() => handlers.onContinue?.()));
+  // 标题页是竖屏可读的，但游戏本体只支持横屏：
+  // 竖屏点开始/继续时先停在标题页，提示横屏；横过来后自动继续。
+  const startWhenLandscape = (fn) => {
+    if (!window.matchMedia('(orientation: portrait)').matches) {
+      fn();
+      return;
+    }
+    pendingStart = fn;
+    document.body.classList.add('is-title-blocked');
+  };
+
+  const orientation = window.matchMedia('(orientation: portrait)');
+  const onOrientation = () => {
+    if (!orientation.matches && pendingStart) {
+      document.body.classList.remove('is-title-blocked');
+      const fn = pendingStart;
+      pendingStart = null;
+      fn();
+    }
+  };
+  if (orientation.addEventListener) orientation.addEventListener('change', onOrientation);
+  else orientation.addListener(onOrientation);
+
+  els.start.addEventListener('click', () => startWhenLandscape(() => hide(() => handlers.onStart?.())));
+  els.continue.addEventListener('click', () => startWhenLandscape(() => hide(() => handlers.onContinue?.())));
   els.archive.addEventListener('click', () => handlers.onArchive?.());
   els.newGame.addEventListener('click', () => {
     els.confirm.hidden = false;

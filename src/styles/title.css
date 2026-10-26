@@ -121,6 +121,9 @@
 }
 .title__link:hover { color: var(--gold); }
 
+/* 竖屏点开始/继续：把全局横屏提示抬到标题页之上，先别进游戏 */
+body.is-title-blocked .rotate-hint { z-index: 310; }
+
 .title__portrait-tip {
   display: none;
   position: absolute;

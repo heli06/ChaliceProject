@@ -776,7 +776,8 @@ function openSlangPop(word, wordEl) {
         e.stopPropagation();
         close();
       });
-      setTimeout(close, 1800);
+      // 给出足够时间读释义；仍可点 × / 点空白提前关闭
+      setTimeout(close, 5000);
     });
   });
 
