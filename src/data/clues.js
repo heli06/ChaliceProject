@@ -43,8 +43,8 @@ export const CLUES = {
     doc: 'open-letter'
   },
   'white-terms': {
-    name: '白石城条款（草稿）',
-    desc: '四条律法的草稿，墨迹还没干透。',
+    name: '晨曦派教义（草稿）',
+    desc: '列了四条，文绉绉的不太好读。',
     icon: 'note',
     doc: 'white-terms'
   },
