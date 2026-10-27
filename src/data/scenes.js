@@ -261,7 +261,7 @@ export const SCENES = {
               ctx.toast('烛火晃了晃。那封带焦痕的信，凑近些说不定能看出点什么。', 'info', 3800);
               return;
             }
-            ctx.toast('烛火把整张地图照得发亮。');
+            ctx.toast('烛火照亮了整个营帐。');
             return;
           }
           if (ctx.state.selected !== 'lit-candle') {
@@ -307,7 +307,7 @@ export const SCENES = {
           const has = (id) => ctx.has(id) || ctx.state.clues.includes(id);
           ctx.openInspect({
             title: '布热涅克的包裹',
-            hint: '一个鼓鼓囊囊的皮口袋，绳结打得很死。里面的东西不像一个人的行李。',
+            hint: '一个鼓鼓囊囊的皮口袋，绳结打得很死。包裹上有血迹，像是从里面渗透出来的。',
             tip: '拿起来的会收进道具栏，能读的收进线索。',
             items: [
               // 连枷收进道具栏后就从包裹里消失，不再显示「已收下」
@@ -331,7 +331,7 @@ export const SCENES = {
                   ctx.play('paper-crush', { volume: 0.5 });
                   return '原本的木色已被黑红的干血彻底覆盖，珠子表面结着粗糙的血壳。';
                 case 'iou':
-                  ctx.addClues(['iou'], { note: '欠条收进线索了。三枚银币，赌桌上输的。', announce: false });
+                  ctx.addClues(['iou'], { note: '欠条收进线索了。', announce: false });
                   ctx.pulseDock('clues');
                   break;
                 case 'alchemy-kit-partial':
