@@ -214,8 +214,10 @@ export function playTentBriefing(ctx, { from = 'intro' } = {}) {
   if (from === 'intro') {
     ctx.clearSay();
     ctx.beginCutscene();
+    // 三问只要重新开演，就一律回到最开始：对错记录一并清掉。
+    // 中途刷新不保留进度，所以刷新后不存在"答错过就永远拿不到成就"的情况。
+    ctx.setFlag('jettPerfect', true);
     ctx.setFlag('jettEntered');        // audioLoop 看到它就把 BGM 淡掉
-    ctx.setFlag('jettPerfect', true);  // 三问全对成就的起点
     ctx.quest('q-time', '用星盘看看时辰；没有星盘就先去布热涅克的包裹找两件零件，在工作台拼起来。');
     ctx.portrait('jet');
   } else {
@@ -254,6 +256,12 @@ function playNode(ctx, id) {
       node.done?.(ctx);
     }
   });
+}
+
+/** 拼好星盘后从道具栏直接读时：读完接上夜课（跳过重复的那段问话） */
+export function resumeAfterAstrolabe(ctx) {
+  ctx.setFlag('awaitingAstrolabe', false);
+  backToJett(ctx);
 }
 
 /** 星盘收起之后：杰特交代圣餐礼，离开；玩家留在外帐自由探索 */

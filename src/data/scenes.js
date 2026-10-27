@@ -6,7 +6,7 @@
  *   onClick—— 拿到上下文 ctx（见 main.js），做判定与演出
  */
 import { clueOf, brenkName } from './clues.js';
-import { playTentBriefing } from '../ui/tentScene.js';
+import { playTentBriefing, resumeAfterAstrolabe } from '../ui/tentScene.js';
 
 /* 外帐包裹里的八件东西；全部点过一遍之后，光点转白 */
 const PARCEL_IDS = ['flail', 'beads', 'iou', 'alchemy-kit-partial', 'ledger', 'part-1', 'part-2', 'touchstone'];
@@ -172,8 +172,12 @@ export const SCENES = {
             return;
           }
 
-          // 杰特还在帐里（对白没完）时出口不可用
-          if (!ctx.flag('jettLeft')) return;
+          // 星盘读完、夜课还没说完就退出（比如刷新）：把杰特补回来，别让出口变成死键
+          if (!ctx.flag('jettLeft')) {
+            ctx.beginCutscene();
+            resumeAfterAstrolabe(ctx);
+            return;
+          }
 
           const leave = () => ctx.blackout('你掀开帘子，走进营门外的夜色……', {
             after: () => ctx.go('outside')
@@ -205,6 +209,8 @@ export const SCENES = {
       },
       {
         id: 'candlestick', x: 53.2, y: 52.6, label: '烛台',
+        // 密信一已经显形，烛台的事就算办完了，光点转白
+        tone: (s) => (s.flags.cipher1Revealed || s.clues.includes('peace-letter') ? 'done' : 'prop'),
         onClick(ctx) {
           /* 选中带焦痕的信凑近烛火：火一燎，字缝里的字才浮出来 */
           const revealed = ctx.flag('cipher1Revealed') || ctx.state.clues.includes('peace-letter');
@@ -263,7 +269,18 @@ export const SCENES = {
             ctx.setFlag('burnCount', 0);
             ctx.removeItem('cipher-2');
             ctx.dispatch({ type: 'CLEAR_SELECT' });
-            ctx.ending({ id: 'burn', onReturn: () => { ctx.setFlag('burnCount', 0); } });
+            ctx.ending({
+              id: 'burn',
+              onReturn: () => {
+                ctx.setFlag('burnCount', 0);
+                // 「回到过去」要把信一起带回来：没有密信二就做不出求援信，真结局会被锁死
+                ctx.acquire({
+                  items: ['cipher-2'],
+                  note: '回到过去：那封带焦痕的信还压在桌上。',
+                  announce: false
+                });
+              }
+            });
             return;
           }
           if (ctx.flag('outerLit')) {

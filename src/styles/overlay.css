@@ -505,6 +505,11 @@ body.is-cutscene .dock,
 body.is-cutscene .quest,
 body.is-cutscene .held,
 body.is-cutscene .toast-wrap { display: none !important; }
+/* 独白期间放行提示条：刚收进线索的提示不能被过场规则吞掉，压在对话框上方 */
+body.is-cutscene.is-monologue .toast-wrap {
+  display: flex !important;
+  bottom: 21cqh;
+}
 .stage[data-cutscene="true"] .hotspot,
 .stage[data-cutscene="true"] .scene__edge { display: none !important; }
 

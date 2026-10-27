@@ -3,6 +3,8 @@ import { SAVE_KEY, SAVE_VERSION, createInitialState } from './state.js';
 import { SLANG, SLANG_ORDER, slangId } from '../data/slang.js';
 
 let timer = null;
+/** 防抖窗口里还没落盘的那一次（关闭页面时补写） */
+let pending = null;
 
 /**
  * 旧存档里被当成道具收下的东西：
@@ -90,17 +92,37 @@ export function loadState() {
   }
 }
 
+function writePending() {
+  clearTimeout(timer);
+  timer = null;
+  const job = pending;
+  pending = null;
+  if (!job) return;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(job.state));
+    job.onSaved && job.onSaved();
+  } catch { /* 存储满或隐私模式，静默失败 */ }
+}
+
 /** 防抖写入，任何动作后调用即可 */
 export function saveSoon(state, onSaved) {
+  pending = { state, onSaved };
   clearTimeout(timer);
-  timer = setTimeout(() => {
-    try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-      onSaved && onSaved();
-    } catch { /* 存储满或隐私模式，静默失败 */ }
-  }, 220);
+  timer = setTimeout(writePending, 220);
+}
+
+/**
+ * 立刻落盘：关闭页面 / 切到后台时，把防抖窗口里的最后一步补上。
+ * 由 main.js 挂在 pagehide 与 visibilitychange 上。
+ */
+export function flushSave() {
+  if (pending) writePending();
 }
 
 export function clearSave() {
+  // 连同待写的一起丢掉，免得清档后又被一个迟到的防抖写回来
+  clearTimeout(timer);
+  timer = null;
+  pending = null;
   try { localStorage.removeItem(SAVE_KEY); } catch { /* noop */ }
 }

@@ -23,6 +23,15 @@ const gap = (state, lines) => {
   return [].concat(lines).map(v => ({ t: 'ghost', v, hidden: !revealed }));
 };
 
+/**
+ * 文书约定：
+ *  - `clue` 表示"读完它就拿到这条线索"。afterRead（main.js）在合上文书时
+ *    会 ADD_CLUE + CLUE_SEEN，所以这类线索进栏时不会打"新"点。
+ *    以后若想做"读完了、但故意留红点提醒再看"的线索，别挂在这里，
+ *    改在剧情里显式 ctx.acquire。
+ *  - `onLastPage(ctx)` 只在翻到最后一页时触发；夹带东西要自己用 flag 防重。
+ *  - `title` 若随剧情改口（日记、账本），在 docTitle() 里加分支，别改这里。
+ */
 export const DOCS = {
   /* 床边的便条：不写标题，落款说明是谁写的 */
   'note-jet': {

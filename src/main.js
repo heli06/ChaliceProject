@@ -4,7 +4,7 @@
  * 剧本只调用 ctx 的方法，不直接触碰 DOM。
  */
 import { createStore, createInitialState } from './core/state.js';
-import { loadState, saveSoon, clearSave } from './core/save.js';
+import { loadState, saveSoon, flushSave, clearSave } from './core/save.js';
 import { applyDevJump } from './core/devJump.js';
 import * as audio from './core/audio.js';
 import { initScene, renderScene, flashHotspots } from './ui/sceneView.js';
@@ -16,6 +16,7 @@ import { initPrologue } from './ui/prologue.js';
 import { initEpilogue, playEpilogue } from './ui/epilogue.js';
 import { initTitle, showTitle } from './ui/title.js';
 import { initFlashback } from './ui/flashback.js';
+import { resumeAfterAstrolabe } from './ui/tentScene.js';
 import { initArchive, openArchive, closeArchive, isArchiveOpen } from './ui/archive.js';
 import { ENDINGS, ENDING_ORDER } from './data/endings.js';
 import {
@@ -196,7 +197,20 @@ const ctx = {
   useItem(kind) {
     if (kind === 'alchemy') { openAlchemy(); return; }
     if (kind === 'astrolabe') {
-      if (!store.get().flags.timeRead) {
+      const s = store.get();
+      // 杰特已经要看星盘、当时手里却没有：拼好之后可以直接从道具栏读，
+      // 读完接上夜课，不用再回去点一次出口。
+      if (!s.flags.timeRead && s.flags.awaitingAstrolabe) {
+        this.startWind();
+        openAstrolabe({
+          onSolved: () => {
+            this.beginCutscene();
+            resumeAfterAstrolabe(this);
+          }
+        });
+        return;
+      }
+      if (!s.flags.timeRead) {
         toast('现在还用不上。', 'warn', 2400);
         audio.play('denied', { volume: 0.5 });
         return;
@@ -486,7 +500,7 @@ const ctx = {
     store.dispatch({ type: 'UI_PANEL', open: false });
   },
   endCutscene() {
-    document.body.classList.remove('is-cutscene');
+    document.body.classList.remove('is-cutscene', 'is-monologue');
     delete refs.stage.dataset.cutscene;
   },
 
@@ -567,9 +581,16 @@ const ctx = {
     if (!lines || !lines.length) return;
     const flag = `mono-${id}`;
     if (store.get().flags[flag]) return;
-    this.setFlag(flag);
     this.beginCutscene();
-    this.parley(lines.map((text) => ({ text })), { onDone: () => this.endCutscene() });
+    // 独白期间放行提示条（CSS 只放开这个类），刚收进线索的提示不能吞掉
+    document.body.classList.add('is-monologue');
+    this.parley(lines.map((text) => ({ text })), {
+      onDone: () => {
+        document.body.classList.remove('is-monologue');
+        this.setFlag(flag);   // 播完才记：中途退出还能再来一次
+        this.endCutscene();
+      }
+    });
   },
 
   /** 关键词收录（黑话）：先只记下说法，去线索栏猜它指什么 */
@@ -735,6 +756,12 @@ store.subscribe((state) => {
     refs.saved.classList.add('show');
     setTimeout(() => refs.saved.classList.remove('show'), 900);
   });
+});
+
+// 关页面 / 切后台：把防抖窗口里还没写的那一步补上
+window.addEventListener('pagehide', flushSave);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushSave();
 });
 
 /* ---------- 常驻栏 ---------- */
@@ -985,10 +1012,17 @@ const continueGame = () => {
   titleOpen = false;
   if (audio.isBgmOn()) audio.preload(bgmPick);
   ctx.audioLoop(store.get());
-  if (store.get().flags.communionStarted) {
+  const s = store.get();
+  if (s.flags.communionStarted) {
     setTimeout(() => ctx.playEpilogue(), 300);
-  } else if (store.get().scene === 'outside' && !store.get().flags.communionStarted) {
+  } else if (s.scene === 'outside' && !s.flags.communionStarted) {
     setTimeout(() => ctx.enterCommune(), 300);
+  } else if (s.flags.timeRead && !s.flags.jettLeft) {
+    // 星盘读完、夜课没说完就退出：回来时把杰特补上，否则 jettLeft 永远置不上，出口变死键
+    setTimeout(() => {
+      ctx.beginCutscene();
+      resumeAfterAstrolabe(ctx);
+    }, 320);
   }
 };
 
