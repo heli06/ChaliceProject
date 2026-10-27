@@ -3,6 +3,7 @@
  * icon 全部为内联 SVG（24×24，stroke=currentColor），零图片资源。
  */
 import { SLANG_ORDER, SLANG_COPY, slangFilledList, slangConfirmed } from './slang.js';
+import { firstEndingDone } from '../core/meta.js';
 
 const svg = (inner) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
@@ -31,7 +32,15 @@ export const ITEMS = {
   candle:      { name: '蜡烛', desc: '半截粗蜡烛，蜡身还带着包裹里的干酪味。可以引火。', icon: 'candle' },
   'lit-candle':{ name: '燃烧的蜡烛', desc: '火苗缩得很小，但还能撑一会儿。', icon: 'lit-candle' },
   bowl:        { name: '陶碗', desc: '盛过药汤的粗陶碗，看起来应该能耐受高温。', icon: 'bowl' },
-  cheese:      { name: '半块干酪', desc: '硬得能当砖头使，但确实是吃的。', icon: 'cheese', use: 'cheese', useLabel: '食用' },
+  cheese:      {
+    name: '半块干酪',
+    desc: '硬得能当砖头使，但确实是吃的。',
+    icon: 'cheese',
+    use: 'cheese',
+    useLabel: '食用',
+    // 一周目只让尝一口，吃过就收起来；通关过一次之后才允许连吃三次
+    useWhen: (state) => firstEndingDone() || !state.flags.cheeseEaten
+  },
   tablet:      {
     name: '神秘黑石板',
     desc: '比巴掌略大的黑色石板，手感冰凉。',
@@ -71,9 +80,7 @@ export const ITEMS = {
   flail:       {
     name: '带血的断连枷',
     desc: '木柄劈裂，铁刺和断链上结满了黑褐色的干血痂，一股血腥与生铁锈味。',
-    icon: 'flail',
-    use: 'flail',
-    useLabel: '自尽'
+    icon: 'flail'
   },
   beads:       { name: '木念珠', desc: '一串磨得发亮的木珠，缺了两颗。绳结打得很外行。', icon: 'beads' },
   'alchemy-kit-partial': { name: '不完整的炼金套装', desc: '炼金药剂、石杵，还有一只裂了口的收集瓶。缺一个能加热的容器。', icon: 'kit' }

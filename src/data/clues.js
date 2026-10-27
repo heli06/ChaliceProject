@@ -13,6 +13,10 @@ import {
 /** 黑话对照表的 id（现在是道具，不是线索；旧档迁移也认这个 id） */
 export const SLANG_TABLE_ID = 'slang-table';
 
+/** 杰特提到「布热涅克的包裹」之前，营里没人知道那包东西是谁的 */
+export const brenkName = (state, what) =>
+  (state?.flags?.knowsBrenk ? `布热涅克的${what}` : `不知何人的${what}`);
+
 const svg = (inner) =>
   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
 
@@ -86,7 +90,7 @@ export const CLUES = {
     doc: 'iou'
   },
   'ledger': {
-    name: '布热涅克的账本',
+    name: (state) => brenkName(state, '账本'),
     desc: '一本物资流水账，字里行间全是行话。',
     icon: 'note',
     doc: 'ledger'

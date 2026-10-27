@@ -95,6 +95,13 @@
   box-shadow: 0 0 1.6cqw .5cqw rgba(188, 215, 230, .3);
 }
 
+/* 已经处理完的光点（开过的箱子 / 翻空的包裹）：纯白，呼吸放慢 */
+.hotspot[data-tone="done"] .hotspot__dot {
+  background: radial-gradient(circle, #ffffff 0%, #e6e9ec 46%, rgba(230, 233, 236, 0) 74%);
+  box-shadow: 0 0 1.3cqw .35cqw rgba(236, 240, 244, .22);
+  animation-duration: 4.6s;
+}
+
 @keyframes breathe {
   0%, 100% { opacity: .55; transform: scale(.86); }
   50%      { opacity: 1;   transform: scale(1.08); }

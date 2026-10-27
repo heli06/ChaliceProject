@@ -5,8 +5,17 @@
  *   when   —— 返回 false 时光点不渲染（默认渲染）
  *   onClick—— 拿到上下文 ctx（见 main.js），做判定与演出
  */
-import { clueOf } from './clues.js';
+import { clueOf, brenkName } from './clues.js';
 import { playTentBriefing } from '../ui/tentScene.js';
+
+/* 外帐包裹里的八件东西；全部点过一遍之后，光点转白 */
+const PARCEL_IDS = ['flail', 'beads', 'iou', 'alchemy-kit-partial', 'ledger', 'part-1', 'part-2', 'touchstone'];
+const parcelSeen = (s, id) => !!s.flags[`parcelSeen-${id}`]
+  || s.items.includes(id)
+  || s.clues.includes(id)
+  || ((id === 'part-1' || id === 'part-2') && s.items.includes('astrolabe'))
+  || (id === 'touchstone' && s.items.includes('touchstone-marked'));
+const parcelAllSeen = (s) => PARCEL_IDS.every(id => parcelSeen(s, id));
 
 export const SCENES = {
   /* ================= 内帐 ================= */
@@ -43,6 +52,8 @@ export const SCENES = {
       },
       {
         id: 'note', x: 27.8, y: 65.8, label: '纸条', tone: 'clue',
+        // 便条收进线索栏后，床边就不用再留一个光点了
+        when: (s) => !s.clues.includes('note'),
         onClick(ctx) {
           ctx.openDoc('note-jet');
         }
@@ -256,11 +267,6 @@ export const SCENES = {
             return;
           }
           if (ctx.flag('outerLit')) {
-            // 手里拿着带焦痕的信却没选中：给一句不点破的提示
-            if (ctx.has('cipher-1') && !revealed) {
-              ctx.toast('烛火晃了晃。那封带焦痕的信，凑近些说不定能看出点什么。', 'info', 3800);
-              return;
-            }
             ctx.toast('烛火照亮了整个营帐。');
             return;
           }
@@ -296,7 +302,10 @@ export const SCENES = {
         }
       },
       {
-        id: 'bench-parcel', x: 43.5, y: 85.5, label: '布热涅克的包裹',
+        id: 'bench-parcel', x: 43.5, y: 85.5,
+        label: (s) => brenkName(s, '包裹'),
+        // 包里的东西全点过一遍，光点转白
+        tone: (s) => (parcelAllSeen(s) ? 'done' : 'prop'),
         when: (s) => !!s.flags.outerLit,
         onClick(ctx) {
           if (!ctx.flag('outerLit')) {
@@ -305,8 +314,9 @@ export const SCENES = {
             return;
           }
           const has = (id) => ctx.has(id) || ctx.state.clues.includes(id);
+          let beadsSeen = false;
           ctx.openInspect({
-            title: '布热涅克的包裹',
+            title: brenkName(ctx.state, '包裹'),
             hint: '一个鼓鼓囊囊的皮口袋，绳结打得很死。包裹上有血迹，像是从里面渗透出来的。',
             tip: '拿起来的会收进道具栏，能读的收进线索。',
             items: [
@@ -315,12 +325,19 @@ export const SCENES = {
               { id: 'beads', label: '木念珠', icon: 'beads', taken: has('beads') },
               { id: 'iou', label: '一张折起来的欠条', icon: 'note', taken: has('iou') },
               { id: 'alchemy-kit-partial', label: '炼金工具箱', icon: 'kit', taken: has('alchemy-kit-partial') },
-              { id: 'ledger', label: '布热涅克的账本', icon: 'note', taken: has('ledger') },
+              { id: 'ledger', label: brenkName(ctx.state, '账本'), icon: 'note', taken: has('ledger') },
               { id: 'part-1', label: '奇怪的零件一', icon: 'parts', taken: has('part-1') || ctx.has('astrolabe') },
               { id: 'part-2', label: '奇怪的零件二', icon: 'astrolabe', taken: has('part-2') || ctx.has('astrolabe') },
               { id: 'touchstone', label: '试金石', icon: 'touchstone', taken: ctx.has('touchstone') || ctx.has('touchstone-marked') }
             ],
+            // 看过木念珠、合上包裹之后，那段回忆才浮上来
+            onClose() {
+              if (beadsSeen) ctx.monologue('beads');
+            },
             onPick(it) {
+              // 记下"点过这件东西"，八件齐了光点转白
+              ctx.setFlag(`parcelSeen-${it.id}`);
+              if (it.id === 'beads') beadsSeen = true;
               switch (it.id) {
                 /* 连枷 / 木念珠只做查看：包里的旧物，看完留在原处（文案直接铺在框里，不弹 toast） */
                 case 'flail':
@@ -337,11 +354,9 @@ export const SCENES = {
                 case 'alchemy-kit-partial':
                   ctx.acquire({
                     items: ['alchemy-kit-partial'],
-                    clues: ['alchemy-manuscript'],
-                    note: '套装收进道具栏，压在里面的一叠手稿收进线索。',
+                    note: '套装收进道具栏。石杵、药瓶、收集瓶，一件件归了位。',
                     announce: false
                   });
-                  ctx.pulseDock('clues');
                   break;
                 case 'ledger':
                   ctx.addClues(['ledger'], { note: '账本收进线索了。里头的字得慢慢看。', announce: false });
@@ -370,7 +385,19 @@ export const SCENES = {
       {
         id: 'safe', x: 86.1, y: 53.4, label: '包铁皮的橡木箱',
         when: (s) => !!s.flags.outerLit,
+        // 开过之后光点转白
+        tone: (s) => (s.flags.safeOpen ? 'done' : 'prop'),
         onClick(ctx) {
+          // 拿着断连枷去砸箱子：不是拼豆，是一记把自己送走的蛮力
+          if (ctx.state.selected === 'flail') {
+            ctx.confirm('你的身体现在还很虚弱，确定要这样做吗？', {
+              title: '用连枷砸开箱子？',
+              yes: '砸',
+              no: '算了',
+              onYes: () => ctx.ending({ id: 'flail' })
+            });
+            return;
+          }
           // 开过也能再玩：只是不再重复发东西
           ctx.play('page-turn');
           ctx.openLock({

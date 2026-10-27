@@ -147,7 +147,9 @@ export function renderPanel(state) {
     const meta = itemOf(selId);
     const readBtn = meta.doc ? `<button class="item-info__read" data-doc="${meta.doc}">${meta.readLabel || '翻阅'}</button>` : '';
     const tableBtn = meta.table ? '<button class="item-info__read" data-table="1">查看</button>' : '';
-    const useBtn = meta.use ? `<button class="item-info__read" data-use="${meta.use}">${meta.useLabel || '使用'}</button>` : '';
+    // useWhen：有些道具的动作只用一次（例如一周目的干酪），过后不再给按钮
+    const canUse = !meta.useWhen || meta.useWhen(state);
+    const useBtn = meta.use && canUse ? `<button class="item-info__read" data-use="${meta.use}">${meta.useLabel || '使用'}</button>` : '';
     refs.info.hidden = false;
     refs.info.innerHTML = `
       <b>${itemName(selId, state)}${readBtn}${tableBtn}${useBtn}</b>

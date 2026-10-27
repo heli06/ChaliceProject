@@ -189,6 +189,8 @@ const NODES = {
     ],
     done(ctx) {
       ctx.setFlag('astrolabeAsked');
+      // 杰特刚提到「布热涅克的包裹」，账本/包裹从此改口
+      ctx.setFlag('knowsBrenk');
       if (ctx.flag('jettPerfect')) ctx.unlockAchievement('jett');
       ctx.portrait(null);
 

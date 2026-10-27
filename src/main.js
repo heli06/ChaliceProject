@@ -32,6 +32,7 @@ import { itemName } from './data/items.js';
 import { SLANG_COPY, slangConfirmed } from './data/slang.js';
 import { docOf } from './data/docs.js';
 import { PROLOGUE_LINES } from './data/prologue.js';
+import { MONOLOGUES } from './data/monologues.js';
 
 /* ---------- DOM ---------- */
 const $ = (id) => document.getElementById(id);
@@ -204,6 +205,19 @@ const ctx = {
       return;
     }
     if (kind === 'cheese') {
+      // 一周目只让尝一口，吃过按钮就收起来；通关过一次之后才允许连吃三次
+      if (!firstEndingDone()) {
+        if (store.get().flags.cheeseEaten) return;
+        this.setFlag('cheeseEaten');
+        audio.play('paper-crush', { volume: 0.35 });
+        toast('虽然硬得像石头，但饥饿感还是让你啃下了一层皮。不过和它剩下的体积相比，微不足道。', 'info', 4800);
+        this.done('q-cheese');
+        // 如果还没点蜡烛，吃干酪后接上原来的点烛目标
+        if (!store.get().flags.candleLit) {
+          this.quest('q-candle', '点一根蜡烛，准备去外面看看。');
+        }
+        return;
+      }
       const n = (Number(store.get().flags.cheeseCount) || 0) + 1;
       if (n < 3) {
         store.dispatch({ type: 'FLAG', key: 'cheeseCount', value: n });
@@ -213,7 +227,6 @@ const ctx = {
           : '你和这块中世纪的干酪较上了劲。你的牙齿又硬生生刮下了一些碎屑。', 'info', 4800);
         if (n === 1) {
           this.done('q-cheese');
-          // 如果还没点蜡烛，吃干酪后接上原来的点烛目标
           if (!store.get().flags.candleLit) {
             this.quest('q-candle', '点一根蜡烛，准备去外面看看。');
           }
@@ -224,8 +237,14 @@ const ctx = {
       this.ending({ id: 'cheese' });
       return;
     }
-    if (kind === 'flail') { this.ending({ id: 'flail' }); return; }
-    if (kind === 'acid') { this.ending({ id: 'acid' }); }
+    if (kind === 'acid') {
+      this.confirm('这似乎是很危险的物质，确定要这样做吗？', {
+        title: '品尝强水？',
+        yes: '尝一口',
+        no: '算了',
+        onYes: () => this.ending({ id: 'acid' })
+      });
+    }
   },
 
   /** 收藏：结局写入独立 meta；7 个全齐后给「平行时空」 */
@@ -531,11 +550,26 @@ const ctx = {
     const doc = docOf(id);
     if (doc && doc.clue) {
       this.acquire({ clues: [doc.clue] });
-      audio.play('combine-ok', { volume: 0.35 });
+      // 刚读完的东西进线索栏，不该再打"新"点
+      store.dispatch({ type: 'CLUE_SEEN', id: doc.clue });
     }
     if (id === 'kaya-diary' && !s.flags.diaryRead) {
       this.setFlag('diaryRead');
     }
+    // 内心独白：合上纸页之后才浮上来的那几句
+    if (id === 'note-jet') setTimeout(() => this.monologue('note-jet'), 300);
+    else if (id === 'kaya-diary' && s.flags.kayaDiaryEnd) setTimeout(() => this.monologue('kaya-diary'), 300);
+  },
+
+  /** 内心独白：用对白框说几句带括号的心里话，一辈子只响一次 */
+  monologue(id) {
+    const lines = MONOLOGUES[id];
+    if (!lines || !lines.length) return;
+    const flag = `mono-${id}`;
+    if (store.get().flags[flag]) return;
+    this.setFlag(flag);
+    this.beginCutscene();
+    this.parley(lines.map((text) => ({ text })), { onDone: () => this.endCutscene() });
   },
 
   /** 关键词收录（黑话）：先只记下说法，去线索栏猜它指什么 */

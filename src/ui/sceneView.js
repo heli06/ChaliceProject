@@ -83,9 +83,12 @@ function renderHotspots(state, scene) {
     existing.delete(h.id);
     node.style.left = h.x + '%';
     node.style.top = h.y + '%';
-    node.dataset.tone = h.tone || 'prop';
-    node.querySelector('.hotspot__label').textContent = h.label;
-    node.setAttribute('aria-label', h.label);
+    // 名字 / 色调都可能随剧情改口（例如包裹在知道失主前叫「不知何人的包裹」）
+    const label = typeof h.label === 'function' ? h.label(state) : h.label;
+    const tone = typeof h.tone === 'function' ? h.tone(state) : h.tone;
+    node.dataset.tone = tone || 'prop';
+    node.querySelector('.hotspot__label').textContent = label;
+    node.setAttribute('aria-label', label);
   });
   // 移除本场景不再需要的节点
   existing.forEach(n => n.remove());

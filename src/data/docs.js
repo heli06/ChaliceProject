@@ -130,7 +130,12 @@ export const DOCS = {
       { t: 'p', v: '那个铁衣人回去了。他们直接把我们谈判的人砍了。杰特在吼，大喊着让所有的车往左边推。' },
       { t: 'p', v: '大叔一把抓起地上的连枷，推了我一把，大声喊我别写了，去推车轮。' },
       { t: 'p', v: '如果今天我们都要死在这里，主啊，至少让我砸碎那个红狼的脑袋。' }
-    ]
+    ],
+    // 翻到最后一页：合上之后会浮起一句独白（见 main.js 的 afterRead）
+    onLastPage(ctx) {
+      if (ctx.flag('kayaDiaryEnd')) return;
+      ctx.setFlag('kayaDiaryEnd');
+    }
   },
 
   /* 杰特的日记：原文照抄；[] 内为删除线 */
@@ -320,7 +325,17 @@ export const DOCS = {
       { t: 'date', v: '1420年3月20日' },
       { t: 'p', v: '虽然老爷们点头让我们离开，但要是他们背信弃义，那就真[[闹耗子]]了' }
     ],
-    clue: 'ledger'
+    clue: 'ledger',
+    // 翻到最后一页：夹在账本里的炼金术手稿掉出来
+    onLastPage(ctx) {
+      if (ctx.flag('ledgerEnd')) return;
+      ctx.setFlag('ledgerEnd');
+      if (ctx.state.clues.includes('alchemy-manuscript')) return;
+      ctx.dispatch({ type: 'ADD_CLUE', id: 'alchemy-manuscript' });
+      ctx.pulseDock('clues');
+      ctx.play('paper-crush', { volume: 0.6 });
+      ctx.toast('账本最后一页夹着一叠写满配方的散页，边角被药水烧出小洞。', 'info', 3800);
+    }
   },
 
   'alchemy-manuscript': {
@@ -444,5 +459,6 @@ export function docTitle(id, state) {
   const doc = docOf(id);
   if (!doc) return '';
   if (id === 'kaya-diary' && !state.flags.kayaNameRevealed) return '？？的日记';
+  if (id === 'ledger' && !state.flags.knowsBrenk) return '不知何人的账本';
   return doc.title;
 }

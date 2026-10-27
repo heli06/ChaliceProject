@@ -15,6 +15,7 @@ export { openLock } from './lock.js';
 let modal, mask, panelEl, ctx;
 let currentDoc = null;
 let pageState = null;   // { body, pager, pages, index }
+let inspectOnClose = null;   // 翻检容器（包裹）合上后的收尾回调
 
 export function initModal(r, context) {
   modal = r.modal;
@@ -47,6 +48,10 @@ export function closeModal(opts) {
   const docId = currentDoc;
   currentDoc = null;
   if (docId) ctx.afterRead(docId);
+  // 包裹这类容器：等纸页收回去再说话，别和关闭动画抢
+  const onInspectClose = inspectOnClose;
+  inspectOnClose = null;
+  if (onInspectClose) setTimeout(onInspectClose, 220);
   setTimeout(() => { if (!isModalOpen()) panelEl.innerHTML = ''; }, 360);
 }
 
@@ -54,6 +59,7 @@ export function closeModal(opts) {
 export function openDoc(id) {
   const doc = docOf(id);
   if (!doc) return;
+  inspectOnClose = null;
   currentDoc = id;
   ctx.play('doc-open');
   panelEl.dataset.kind = 'reader';
@@ -380,8 +386,9 @@ function turnPage(dir) {
 }
 
 /* ---------------- 翻检物件（包裹、抽屉这类没有特写图的容器） ---------------- */
-export function openInspect({ title, hint = '', tip = '', items = [], onPick }) {
+export function openInspect({ title, hint = '', tip = '', items = [], onPick, onClose }) {
   closeSlangPop();
+  inspectOnClose = onClose || null;
   ctx.play('doc-open', { volume: 0.5 });
   panelEl.dataset.kind = 'inspect';
   panelEl.innerHTML = `
@@ -435,6 +442,7 @@ export function openInspect({ title, hint = '', tip = '', items = [], onPick }) 
 /* ---------------- 特写图 ---------------- */
 export function openShot(src, caption = '') {
   closeSlangPop();
+  inspectOnClose = null;
   ctx.play('doc-open', { volume: 0.5 });
   const fallback = /\.webp$/i.test(src) ? src.replace(/\.webp$/i, '.jpg') : '';
   panelEl.dataset.kind = 'shot';
@@ -458,6 +466,7 @@ export function openShot(src, caption = '') {
 /* ---------------- 线索详情 ---------------- */
 export function openClue(id) {
   closeSlangPop();
+  inspectOnClose = null;
   const clue = clueView(id, ctx.state);
   // 有正文的线索直接翻原文，不拿简介顶替
   if (clue.doc) { openDoc(clue.doc); return; }
@@ -492,6 +501,7 @@ export function openClue(id) {
 /* ---------------- 黑话对照表（道具上的「查看」） ---------------- */
 export function openTable() {
   closeSlangPop();
+  inspectOnClose = null;
   const table = slangTableClue(ctx.state);
   const confirmed = slangConfirmed(ctx.state);
   const filled = slangAllFilled(ctx.state) ? SLANG_ORDER.length : SLANG_ORDER.filter(w => slangGuess(ctx.state, w)).length;
