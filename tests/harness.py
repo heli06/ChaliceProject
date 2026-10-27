@@ -103,7 +103,7 @@ def _init(page, st, meta):
         )
 
 
-def open_page(browser, st=None, meta=None, qs="", viewport=(1600, 900), touch=False, mobile=False):
+def open_page(browser, st=None, meta=None, qs="", viewport=(1600, 900), touch=False, mobile=False, init_script=None):
     """开一个独立 context；返回 (context, page, errors)。"""
     ctx = browser.new_context(
         viewport={"width": viewport[0], "height": viewport[1]},
@@ -130,6 +130,8 @@ def open_page(browser, st=None, meta=None, qs="", viewport=(1600, 900), touch=Fa
         else None,
     )
     _init(page, st, meta)
+    if init_script:
+        page.add_init_script(init_script)
     page.goto(BASE + qs, wait_until="load")
     page.wait_for_timeout(800)
     return ctx, page, errs

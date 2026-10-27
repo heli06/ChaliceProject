@@ -29,6 +29,113 @@ def test_title_and_prologue_first_run(browser):
         ctx.close()
 
 
+STORAGE_BLOCKED = """
+  Storage.prototype.getItem = function(){ throw new DOMException('storage blocked', 'SecurityError'); };
+  Storage.prototype.setItem = function(){ throw new DOMException('storage blocked', 'SecurityError'); };
+"""
+
+
+def test_storage_blocked_boot(browser):
+    # 平台 iframe / 隐私模式禁用 localStorage 时，至少标题页要能起来
+    ctx, page, errs = open_page(browser, qs="?reset=1&resetmeta=1", init_script=STORAGE_BLOCKED)
+    try:
+        page.wait_for_selector("#title", state="visible", timeout=5000)
+        assert page.locator("#title-start").is_visible(), "存储被禁时标题页没有渲染"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
+def test_restart_preserves_signed_query(browser):
+    # 平台播放页的查询串带签名：重开只能改 hash，不能把查询串冲掉
+    st = make_state(scene="outer", flags={"outerLit": True})
+    ctx, page, errs = open_page(browser, st=st, qs="?auth_key=demo&signature=demo")
+    try:
+        enter(page)
+        page.click("#btn-menu")
+        page.wait_for_timeout(250)
+        page.click("#menu-restart")
+        page.wait_for_timeout(150)
+        page.click("#menu-restart")
+        page.wait_for_timeout(2200)
+        assert "auth_key=demo" in page.url and "signature=demo" in page.url, page.url
+        assert "#autostart" not in page.url, page.url
+        assert page.locator("#title").is_hidden(), "重开后没有直接进入开场"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
+def test_chant_solo(browser):
+    # 圣咏期间只留 ending 通道；UI/hum 被挡，退出后 UI 音效恢复
+    ctx, page, errs = open_page(browser, qs="?dev=ending", init_script="window.__CHALICE_TEST__ = true")
+    try:
+        deadline = time.time() + 10
+        st = None
+        while time.time() < deadline:
+            st = page.evaluate("() => window.__audioDebug?.state() || null")
+            if st and st.get("solo"):
+                break
+            page.mouse.click(800, 450)
+            page.wait_for_timeout(400)
+        assert st and st.get("solo") == "ending", f"圣咏独占层没有生效: {st}"
+        assert any(x["channel"] == "ending" and not x["paused"] for x in st["live"]), f"圣咏没有在播: {st}"
+
+        page.evaluate("() => window.__audioDebug.playSfx('ui-click')")
+        page.evaluate("() => window.__audioDebug.playSfx('hum')")
+        page.wait_for_timeout(300)
+        st2 = page.evaluate("() => window.__audioDebug.state()")
+        assert all(x["channel"] == "ending" for x in st2["live"]), f"独占期间混进了别的音效: {st2}"
+        assert any(x["channel"] == "ending" and not x["paused"] for x in st2["live"]), f"圣咏被音效打断: {st2}"
+
+        page.click(".epilogue__skip")
+        page.wait_for_timeout(600)
+        st3 = page.evaluate("() => window.__audioDebug.state()")
+        assert not st3.get("solo"), f"退出尾声后独占层没有清掉: {st3}"
+        page.evaluate("() => window.__audioDebug.playSfx('hum')")
+        page.wait_for_timeout(120)
+        st4 = page.evaluate("() => window.__audioDebug.state()")
+        assert any(x["channel"] == "" for x in st4["live"]), f"退出独占后普通音效没有恢复: {st4}"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
+def test_audio_resume_after_sfx(browser):
+    # 模拟平台把 BGM 暂停：音效后应恢复同一首；关掉音乐后不该被音效拉回来
+    st = make_state(scene="inner")
+    ctx, page, errs = open_page(browser, st=st, init_script="window.__CHALICE_TEST__ = true")
+    try:
+        enter(page)
+        page.wait_for_function("() => window.__audioDebug && window.__audioDebug.state().name", timeout=6000)
+        if page.evaluate("() => window.__audioDebug.state().paused"):
+            page.click("#btn-menu")
+            page.wait_for_timeout(350)
+            page.click("#btn-menu")
+            page.wait_for_timeout(200)
+        before = page.evaluate("() => window.__audioDebug.state()")
+        assert not before["paused"], f"BGM 没有先播起来: {before}"
+
+        page.evaluate("() => window.__audioDebug.pauseBgm()")
+        page.evaluate("() => window.__audioDebug.playSfx('ui-click')")
+        page.wait_for_timeout(500)
+        after = page.evaluate("() => window.__audioDebug.state()")
+        assert after["paused"] is False, f"音效后 BGM 没有恢复: {after}"
+        assert after["t"] >= before["t"] - 0.05, f"BGM 被重置而不是续播: {before} -> {after}"
+
+        page.click("#btn-bgm")
+        page.wait_for_timeout(250)
+        page.evaluate("() => window.__audioDebug.pauseBgm()")
+        page.evaluate("() => window.__audioDebug.playSfx('ui-click')")
+        page.wait_for_timeout(350)
+        off = page.evaluate("() => window.__audioDebug.state()")
+        assert off["on"] is False, f"音乐开关没有关掉: {off}"
+        assert off["node"] is False or off["paused"] is True, f"关掉音乐后又被音效拉起来了: {off}"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
 def test_inner_core(browser):
     st = make_state(scene="inner")
     ctx, page, errs = open_page(browser, st=st)
@@ -439,9 +546,9 @@ def test_alchemy_skip_with_achievement(browser):
     ctx, page, errs = open_page(browser, meta=meta, qs="?dev=alchemy")
     try:
         # dev 关已经把完整套装预选中了，直接点信息栏的「使用」
-        page.evaluate("() => document.querySelector('[data-use=\"alchemy\"]')?.click()")
-        page.wait_for_timeout(900)
-        assert page.locator(".alchemy").is_visible(), "炼金台没有打开"
+        page.wait_for_selector('[data-use="alchemy"]', timeout=4000)
+        page.click('[data-use="alchemy"]')
+        page.locator(".alchemy").wait_for(state="visible", timeout=5000)
         assert page.locator(".alchemy__skip.is-ready").is_visible(), "有成就却没有立刻显示跳过"
         page.click('[data-act="skip"]')
         page.wait_for_timeout(1000)
@@ -455,9 +562,9 @@ def test_alchemy_skip_with_achievement(browser):
     # 第一次玩：跳过不立即可见，仍然要等 3 次失败 / 90 秒
     ctx, page, errs = open_page(browser, qs="?dev=alchemy")
     try:
-        page.evaluate("() => document.querySelector('[data-use=\"alchemy\"]')?.click()")
-        page.wait_for_timeout(900)
-        assert page.locator(".alchemy").is_visible(), "炼金台没有打开"
+        page.wait_for_selector('[data-use="alchemy"]', timeout=4000)
+        page.click('[data-use="alchemy"]')
+        page.locator(".alchemy").wait_for(state="visible", timeout=5000)
         assert page.locator(".alchemy__skip.is-ready").count() == 0, "第一次玩不该立刻显示跳过"
         assert_clean(errs)
     finally:

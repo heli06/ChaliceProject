@@ -28,3 +28,6 @@ desktop.ini
 
 # 宣传素材（本地维护，不入库）
 promo/
+
+# 平台登录 / 作品记录
+.lumimaker/

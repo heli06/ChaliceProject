@@ -36,6 +36,7 @@ function clearTimers() {
 
 export function playEpilogue({ onRestart } = {}) {
   if (!ctx) return;
+  ctx.audioSoloEnd();
   clearTimers();
   document.querySelector('.epilogue')?.remove();
   ctx.beginCutscene();
@@ -102,10 +103,10 @@ export function playEpilogue({ onRestart } = {}) {
   function showTablet() {
     phase('tablet');
     // 圣咏走尾声专用音效通道：石板图切入的同一帧就起播，不等待点击。
-    // 该通道不受 BGM 开关影响；goDark / showEnd 会把它收住。
+    // 独占层会挡掉 UI 音效 / hum，并阻止 BGM 恢复，避免平台抢音频通道。
+    ctx.audioSolo('ending');
     ctx.setFlag(FLAG.chantOn);
     ctx.play('chant', { volume: 0.5, channel: 'ending' });
-    ctx.play('hum', { volume: 0.15 });
     ctx.parley([
       { text: '这个石板中央的方形区域，正发出耀眼的强光，吸引了在场所有人的视线。' },
       { text: '一段宏大、圣洁、完全不属于这个世界的圣咏合唱，从石板中炸响。' },
@@ -141,8 +142,9 @@ export function playEpilogue({ onRestart } = {}) {
 
   function goDark() {
     phase('dark');
-    ctx.setFlag(FLAG.chantOn, false);   // 石板熄灭，圣咏跟着收住，不再一直唱
     ctx.cutSfx('ending', { fade: 900 });
+    ctx.audioSoloEnd();
+    ctx.setFlag(FLAG.chantOn, false);   // 石板熄灭，圣咏跟着收住，不再一直唱
     ctx.parley([
       { text: '很眼熟的画面瞬间熄灭，眼前这块石板重新变得冰冷漆黑。' },
       { text: '神父似乎重新站了起来，声音颤抖得变了调，指着你大喊：神迹……是神迹！圣女！这是真理之主赐下的圣女！' },
@@ -162,6 +164,7 @@ export function playEpilogue({ onRestart } = {}) {
 
   function blackout() {
     phase('black');
+    ctx.audioSoloEnd();
     ctx.setFlag(FLAG.chantOn, false);
     ctx.cutBgm();                 // 戛然而止
     at(2500, showEnd);
@@ -174,6 +177,9 @@ export function playEpilogue({ onRestart } = {}) {
     endEl.hidden = false;
     skipBtn.hidden = true;
     ctx.setFlag(FLAG.curtain);
+    ctx.audioSoloEnd();
+    if (ctx.flag(FLAG.chantOn)) ctx.setFlag(FLAG.chantOn, false);
+    ctx.cutBgm();
     ctx.cutSfx('ending', { fade: 200 });
     ctx.stopWind();
     ctx.unlockEnding('chalice');     // 主线结局进图鉴；首次通关也在这里解锁档案
@@ -187,6 +193,7 @@ export function playEpilogue({ onRestart } = {}) {
 
   endEl.querySelector('[data-act="replay"]').addEventListener('click', (e) => {
     e.stopPropagation();
+    ctx.audioSoloEnd();
     if (ctx.flag(FLAG.chantOn)) ctx.setFlag(FLAG.chantOn, false);
     if (ctx.flag(FLAG.curtain)) ctx.setFlag(FLAG.curtain, false);
     playEpilogue({ onRestart });

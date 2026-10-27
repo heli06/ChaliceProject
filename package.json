@@ -1,6 +1,8 @@
 {
-  "name": "chalice-chapter1",
-  "version": "0.1.0",
+  "name": "《以圣杯之名：残夜》",
+  "slug": "chalice-chapter1",
+  "version": "1.0.3",
+  "data_ver": "1",
   "private": true,
   "type": "module",
   "description": "《以圣杯之名：残夜》序章 —— 原生 HTML/CSS/JS 文字解谜",

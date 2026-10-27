@@ -73,8 +73,10 @@ if (params.get('reset') === '1') clearSave();
 const saved = loadState();
 // ?dev=alchemy：跳过前置剧情，直接把炼金台摆到面前
 const jumped = applyDevJump(params.get('dev'));
-// ?autostart=1：清档重开后跳过标题页，直接进开场
-const autostart = params.get('autostart') === '1';
+// 清档重开用 hash 传递“跳过标题页”：只改片段，不碰平台播放页的签名查询串
+const hashAutostart = location.hash === '#autostart';
+// ?autostart=1 仍兼容手动链接；hash 是游戏自己重开用的
+const autostart = params.get('autostart') === '1' || hashAutostart;
 
 // 老玩家没有 seen 记录：通关过就说明开场两段都看过，补上标记，
 // 免得更新后第一次重开又把「跳过」藏起来。
@@ -136,6 +138,8 @@ const ctx = {
   loop: audio.loop,
   stopLoop: audio.stopLoop,
   muteScene: audio.setSceneMuted,
+  audioSolo: audio.enterSolo,
+  audioSoloEnd: audio.exitSolo,
   toast,
 
   /** 有新东西进栏时，让对应的常驻按钮闪一下，提示去哪儿看 */
@@ -562,7 +566,8 @@ const ctx = {
   playEpilogue() {
     this.clearSay();
     playEpilogue({
-      onRestart: () => { clearSave(); location.replace(location.pathname); }
+      // 只刷新当前页，保留平台播放页的签名查询串；回到标题页
+      onRestart: () => { clearSave(); location.reload(); }
     });
   },
 
@@ -866,7 +871,13 @@ document.addEventListener('pointerdown', (e) => {
 /** 清档重开：刷新整页拿一份干净状态，但跳过标题页直接进开场 */
 function restartGame() {
   clearSave();
-  location.replace(`${location.pathname}?autostart=1`);
+  // 只动 hash：保留平台播放页的查询串和签名，hash 不参与服务端校验
+  try {
+    history.replaceState(null, '', '#autostart');
+  } catch {
+    location.hash = 'autostart';
+  }
+  location.reload();
 }
 let restartArmed = false;
 let restartTimer = null;
@@ -1098,10 +1109,15 @@ initTitle({
 // 跳关（?dev=）优先，不经过标题页
 if (!jumped) {
   if (autostart) {
-    // 重新开始后直接进游戏：清掉参数，免得刷新时又跳过一次标题页
-    params.delete('autostart');
-    const qs = params.toString();
-    history.replaceState(null, '', location.pathname + (qs ? `?${qs}` : ''));
+    if (params.get('autostart') === '1') {
+      // 手动链接的 ?autostart=1：清掉参数，免得刷新时又跳过一次标题页
+      params.delete('autostart');
+      const qs = params.toString();
+      history.replaceState(null, '', location.pathname + (qs ? `?${qs}` : ''));
+    } else {
+      // 游戏自己重开：只清 hash，原样保留平台播放页的查询串（含签名）
+      history.replaceState(null, '', location.pathname + location.search);
+    }
     if (saved) continueGame();
     else startGame();
   } else {

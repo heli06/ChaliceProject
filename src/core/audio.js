@@ -75,7 +75,10 @@ const SRC = {
 const cache = new Map();   // name -> Audio（循环用）
 const SFX_KEY = 'chalice.sfx';
 const BGM_KEY = 'chalice.bgm';
-const readOn = (key) => localStorage.getItem(key) !== '0';
+const readOn = (key) => {
+  // 平台 iframe / 隐私模式可能禁用 localStorage：默认开，别让音频模块把整页带崩
+  try { return localStorage.getItem(key) !== '0'; } catch { return true; }
+};
 
 let unlocked = false;
 let sfxOn = readOn(SFX_KEY);   // 音效 / 环境音
@@ -107,6 +110,7 @@ export function unlockAudio() {
   const v = a.volume;
   a.volume = 0;
   a.play().then(() => { a.pause(); a.currentTime = 0; a.volume = v; }).catch(() => {});
+  resumeBgm();
 }
 
 /* ---------------- 自动播放被拦截：等第一次用户手势再拉起来 ---------------- */
@@ -147,8 +151,30 @@ function safePlay(node, kind) {
 /** 正在播的一次性音效：node -> channel，播完自动移除，供 cutSfx 定点清理 */
 const live = new Map();
 
+/** 圣咏等过场只留给一个通道：期间其他音效/BGM 恢复一律让路 */
+let soloChannel = null;
+
+export function enterSolo(channel) {
+  soloChannel = channel || null;
+  if (!soloChannel) return;
+  // 停掉正在播的其他一次性音效，以及场景底噪 / 标题环境音；BGM 交由 bgm() 守卫
+  [...live].forEach(([node, ch]) => {
+    if (ch === soloChannel) return;
+    live.delete(node);
+    try { node.pause(); node.currentTime = 0; } catch { /* noop */ }
+  });
+  stopLoop();
+  stopAmbience({ fade: 0 });
+}
+
+export function exitSolo() {
+  soloChannel = null;
+}
+
 export function play(name, { volume = 0.7, rate = 1, channel = '' } = {}) {
   if (!sfxOn || !SRC[name]) return;
+  // 独占通道之外的声音直接不放
+  if (soloChannel && channel !== soloChannel) return;
   const node = el(name).cloneNode();
   node.volume = Math.max(0, Math.min(1, volume));
   node.playbackRate = rate;
@@ -157,6 +183,8 @@ export function play(name, { volume = 0.7, rate = 1, channel = '' } = {}) {
   node.addEventListener('ended', drop);
   node.addEventListener('error', drop);
   node.play().catch(drop);
+  // 同一个手势里先把被音效抢走的 BGM 拉回来；异步暂停再由 pause 监听兜底
+  resumeBgm();
 }
 
 /**
@@ -227,6 +255,7 @@ function fadeLoop(node, target, dur = 460) {
 }
 
 export function loop(name, { volume = 0.28 } = {}) {
+  if (soloChannel) return;
   loopWant = { name, volume };
   if (sceneMuted) return;
   if (loopName === name && loopNode && !loopNode.paused) return;
@@ -236,6 +265,7 @@ export function loop(name, { volume = 0.28 } = {}) {
   node.loop = true;
   node.volume = 0;
   safePlay(node, 'loop');
+  resumeBgm();
   loopNode = node;
   loopName = name;
   fadeLoop(node, volume);
@@ -255,7 +285,7 @@ let ambienceName = null;
 let ambienceRamp = null;
 
 export function ambience(name, { volume = 0.06, fade = 2400 } = {}) {
-  if (!SRC[name]) return;
+  if (soloChannel || !SRC[name]) return;
   if (ambienceName === name && ambienceNode && !ambienceNode.paused) return;
   stopAmbience({ fade: 0 });
   if (!sfxOn) return;
@@ -263,6 +293,7 @@ export function ambience(name, { volume = 0.06, fade = 2400 } = {}) {
   node.loop = true;
   node.volume = 0;
   safePlay(node, 'ambience');
+  resumeBgm();
   ambienceNode = node;
   ambienceName = name;
 
@@ -307,6 +338,31 @@ export function stopAmbience({ fade = 1200 } = {}) {
 let bgmNode = null;
 let bgmName = null;
 let bgmRamp = null;
+let bgmResumeTimer = null;
+let bgmResumeAt = 0;
+
+/** BGM 被音效 / 平台抢占暂停后，从原位置拉回来；用户关掉音乐或已切歌时不动 */
+export function resumeBgm() {
+  if (soloChannel) return;
+  if (!bgmOn || !bgmName || !bgmNode || !bgmNode.paused) return;
+  safePlay(bgmNode, 'bgm');
+}
+
+/** 监听 BGM 的 pause：平台常在新音效开始时把旧媒体暂停，稍后再试一次 */
+function watchBgm(node) {
+  if (node.__bgmWatched) return;
+  node.__bgmWatched = true;
+  node.addEventListener('pause', () => {
+    if (!bgmOn || !bgmName || bgmNode !== node) return;
+    clearTimeout(bgmResumeTimer);
+    bgmResumeTimer = setTimeout(() => {
+      if (!bgmOn || !bgmName || bgmNode !== node || !node.paused) return;
+      if (Date.now() - bgmResumeAt < 500) return;
+      bgmResumeAt = Date.now();
+      resumeBgm();
+    }, 90);
+  });
+}
 
 /** 音量渐变（用定时器改 volume，简单但足够顺滑） */
 function rampTo(node, target, duration, onDone) {
@@ -327,8 +383,16 @@ function rampTo(node, target, duration, onDone) {
  * 同一首重复调用不会重播，可放心在每次渲染时调用。
  */
 export function bgm(name, { volume = 0.16, fade = 1800 } = {}) {
-  if (bgmName === name) return;
+  // 圣咏独占期间不切 BGM、也不让 audioLoop 把它停掉或恢复；当前曲目保持原状
+  if (soloChannel) return;
+  if (bgmName === name) {
+    // 同名不代表还在播：平台可能刚被音效抢了音频会话
+    if (name && bgmOn && bgmNode && bgmNode.paused) resumeBgm();
+    return;
+  }
   bgmName = name;
+  bgmResumeAt = 0;
+  clearTimeout(bgmResumeTimer);
 
   // 旧曲淡出
   if (bgmNode) {
@@ -343,9 +407,10 @@ export function bgm(name, { volume = 0.16, fade = 1800 } = {}) {
   const node = el(name).cloneNode();
   node.loop = true;
   node.volume = 0;
+  bgmNode = node;
+  watchBgm(node);
   // 刷新后没有用户手势，浏览器会拒绝播放：记下来，首次点击时补上
   safePlay(node, 'bgm');
-  bgmNode = node;
   rampTo(node, volume, fade);
 }
 
@@ -369,7 +434,8 @@ export function isBgmOn() { return bgmOn; }
 /** 音效开关：关掉时同时停掉底噪，重新打开会接着放 */
 export function toggleSfx() {
   sfxOn = !sfxOn;
-  localStorage.setItem(SFX_KEY, sfxOn ? '1' : '0');
+  // 存储被禁只影响“记住开关”，不影响本次操作
+  try { localStorage.setItem(SFX_KEY, sfxOn ? '1' : '0'); } catch { /* noop */ }
   if (!sfxOn) cutSfx(null, { fade: 0 });
   const want = loopWant;
   killLoop();
@@ -380,7 +446,7 @@ export function toggleSfx() {
 /** 音乐开关：关掉时暂停当前曲目，重新打开会淡入恢复 */
 export function toggleBgm() {
   bgmOn = !bgmOn;
-  localStorage.setItem(BGM_KEY, bgmOn ? '1' : '0');
+  try { localStorage.setItem(BGM_KEY, bgmOn ? '1' : '0'); } catch { /* noop */ }
   if (!bgmOn) {
     if (bgmNode) {
       clearInterval(bgmRamp);
@@ -394,4 +460,29 @@ export function toggleBgm() {
     bgm(want);
   }
   return bgmOn;
+}
+
+/* 平台/音效抢占后，用户再次点击或回到页面时把 BGM 拉回来。
+   click 用冒泡，让“关音乐”按钮先改 bgmOn，再轮到恢复检查。 */
+document.addEventListener('click', resumeBgm);
+window.addEventListener('focus', resumeBgm);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) resumeBgm();
+});
+
+/* 仅测试页注入：模拟平台暂停 BGM / 触发音效，生产环境不暴露 */
+if (typeof window !== 'undefined' && window.__CHALICE_TEST__) {
+  window.__audioDebug = {
+    state: () => ({
+      on: bgmOn,
+      name: bgmName,
+      node: !!bgmNode,
+      paused: !bgmNode || bgmNode.paused,
+      t: bgmNode?.currentTime || 0,
+      solo: soloChannel,
+      live: [...live].map(([node, channel]) => ({ channel, paused: !!node.paused }))
+    }),
+    pauseBgm: () => { if (bgmNode) bgmNode.pause(); },
+    playSfx: (name = 'ui-click') => play(name)
+  };
 }

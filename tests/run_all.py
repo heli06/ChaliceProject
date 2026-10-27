@@ -15,6 +15,10 @@ from harness import launch, serve
 
 TESTS = [
     ("title_prologue", test_flows.test_title_and_prologue_first_run),
+    ("storage_blocked", test_flows.test_storage_blocked_boot),
+    ("restart_query", test_flows.test_restart_preserves_signed_query),
+    ("audio_resume", test_flows.test_audio_resume_after_sfx),
+    ("chant_solo", test_flows.test_chant_solo),
     ("inner_core", test_flows.test_inner_core),
     ("outer_light_lock_table", test_flows.test_outer_light_lock_and_table),
     ("astrolabe_resume", test_flows.test_astrolabe_resume_after_craft),
