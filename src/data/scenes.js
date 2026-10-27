@@ -7,6 +7,8 @@
  */
 import { clueOf, brenkName } from './clues.js';
 import { playTentBriefing, resumeAfterAstrolabe } from '../ui/tentScene.js';
+import { FLAG } from '../core/flags.js';
+import { QUEST } from './quests.js';
 
 /* 外帐包裹里的八件东西；全部点过一遍之后，光点转白 */
 const PARCEL_IDS = ['flail', 'beads', 'iou', 'alchemy-kit-partial', 'ledger', 'part-1', 'part-2', 'touchstone'];
@@ -28,7 +30,7 @@ export const SCENES = {
       right: {
         label: '掀开帘子去外帐',
         onClick(ctx) {
-          if (!ctx.flag('candleLit')) {
+          if (!ctx.flag(FLAG.candleLit)) {
             ctx.toast('外面很暗，先点燃蜡烛吧。先点击蜡烛选中，再点击油灯即可。', 'warn');
             ctx.play('denied');
             return;
@@ -44,8 +46,8 @@ export const SCENES = {
         onClick(ctx) {
           ctx.play('page-turn');
           ctx.openShot('assets/portrait/mirror.webp', '铜镜里是一张陌生的脸');
-          if (!ctx.flag('mirrorSeen')) {
-            ctx.setFlag('mirrorSeen');
+          if (!ctx.flag(FLAG.mirrorSeen)) {
+            ctx.setFlag(FLAG.mirrorSeen);
             ctx.toast('镜子里是个瘦削的姑娘，眼白发灰。这不是我的脸。');
           }
         }
@@ -62,12 +64,12 @@ export const SCENES = {
         id: 'soup', x: 34.4, y: 61.5, label: '药汤',
         when: (s) => !s.flags.soupDrunk,
         onClick(ctx) {
-          if (ctx.flag('soupDrunk')) {
+          if (ctx.flag(FLAG.soupDrunk)) {
             ctx.toast('碗已经见底了。');
             return;
           }
           ctx.play('pick-up');
-          ctx.setFlag('soupDrunk');
+          ctx.setFlag(FLAG.soupDrunk);
           ctx.giveItems(['bowl'], {
             note: '药汤又苦又涩，一股铁锈味。喉咙烧得发烫，可四肢总算能动了。'
           });
@@ -79,17 +81,17 @@ export const SCENES = {
         id: 'parcel', x: 52.4, y: 69.7, label: '床边的包裹',
         when: (s) => !s.flags.parcelTaken,
         onClick(ctx) {
-          if (!ctx.flag('soupDrunk')) {
+          if (!ctx.flag(FLAG.soupDrunk)) {
             ctx.toast('浑身像散了架，够不到床边那个包裹。', 'warn');
             ctx.play('denied');
             return;
           }
-          if (ctx.flag('parcelTaken')) {
+          if (ctx.flag(FLAG.parcelTaken)) {
             ctx.toast('包裹已经翻空了。');
             return;
           }
           ctx.play('paper-crush');
-          ctx.setFlag('parcelTaken');
+          ctx.setFlag(FLAG.parcelTaken);
           /* 本子只做线索：同一件东西不在道具栏占两份 */
           ctx.acquire({
             items: ['candle', 'cheese', 'tablet'],
@@ -106,7 +108,7 @@ export const SCENES = {
         id: 'lamp', x: 30.3, y: 55.6, label: '油灯',
         when: (s) => !s.flags.candleLit,
         onClick(ctx) {
-          if (ctx.flag('candleLit')) {
+          if (ctx.flag(FLAG.candleLit)) {
             ctx.toast('灯芯烧得正稳，帐子里亮堂多了。');
             return;
           }
@@ -125,7 +127,7 @@ export const SCENES = {
           ctx.giveItems(['lit-candle'], {
             note: '你把烛芯凑进油灯的火里，等蜡油化开，火苗才立住。帐子里的暗处一点点退开了。'
           });
-          ctx.setFlag('candleLit');
+          ctx.setFlag(FLAG.candleLit);
           ctx.done('q-cheese');   // 玩家选择先点蜡烛：清掉干酪教学，避免留下僵尸任务
           ctx.done('q-candle');
           ctx.quest('q-outer', '掀开帘子，去外帐看看。');
@@ -149,11 +151,11 @@ export const SCENES = {
           const missing = [];
           if (!ctx.state.clues.includes('peace-letter')) missing.push('和谈信');
           if (!ctx.state.clues.includes('rescue-letter')) missing.push('求援信');
-          if (!ctx.flag('goldVerified')) missing.push('验金');
+          if (!ctx.flag(FLAG.goldVerified)) missing.push('验金');
 
           // 星盘还没拼出来：放回外帐找零件，拼好后从这里续上
-          if (!ctx.flag('timeRead')) {
-            if (ctx.flag('awaitingAstrolabe')) {
+          if (!ctx.flag(FLAG.timeRead)) {
+            if (ctx.flag(FLAG.awaitingAstrolabe)) {
               if (ctx.has('astrolabe')) playTentBriefing(ctx, { from: 'final' });
               else ctx.toast('星盘还没拼出来。零件在布热涅克的包裹里。', 'warn', 3400);
               return;
@@ -173,7 +175,7 @@ export const SCENES = {
           }
 
           // 星盘读完、夜课还没说完就退出（比如刷新）：把杰特补回来，别让出口变成死键
-          if (!ctx.flag('jettLeft')) {
+          if (!ctx.flag(FLAG.jettLeft)) {
             ctx.beginCutscene();
             resumeAfterAstrolabe(ctx);
             return;
@@ -213,9 +215,9 @@ export const SCENES = {
         tone: (s) => (s.flags.cipher1Revealed || s.clues.includes('peace-letter') ? 'done' : 'prop'),
         onClick(ctx) {
           /* 选中带焦痕的信凑近烛火：火一燎，字缝里的字才浮出来 */
-          const revealed = ctx.flag('cipher1Revealed') || ctx.state.clues.includes('peace-letter');
+          const revealed = ctx.flag(FLAG.cipher1Revealed) || ctx.state.clues.includes('peace-letter');
           if (ctx.state.selected === 'cipher-1') {
-            if (!ctx.flag('outerLit')) {
+            if (!ctx.flag(FLAG.outerLit)) {
               ctx.toast('蜡烛还没点上，凑过去也看不清。', 'warn');
               ctx.play('denied');
               return;
@@ -226,8 +228,8 @@ export const SCENES = {
               return;
             }
             ctx.play('fire-ignite');
-            ctx.setFlag('cipher1Revealed');
-            ctx.setFlag('cipher1Fresh');
+            ctx.setFlag(FLAG.cipher1Revealed);
+            ctx.setFlag(FLAG.cipher1Fresh);
             ctx.addClues(['peace-letter'], {
               note: '火光贴着纸面一晃，字缝里浮出成行的字。'
             });
@@ -238,7 +240,7 @@ export const SCENES = {
           }
           /* 石板：凑近烛火烤很久，依然冰凉 */
           if (ctx.state.selected === 'tablet') {
-            if (!ctx.flag('outerLit')) {
+            if (!ctx.flag(FLAG.outerLit)) {
               ctx.toast('蜡烛还没点上，凑过去也烤不着。', 'warn');
               ctx.play('denied');
               return;
@@ -251,14 +253,14 @@ export const SCENES = {
           }
           /* 密信二：烧文件彩蛋，第 3 次连信一起烧掉 */
           if (ctx.state.selected === 'cipher-2') {
-            if (!ctx.flag('outerLit')) {
+            if (!ctx.flag(FLAG.outerLit)) {
               ctx.toast('蜡烛还没点上，凑过去也烧不着。', 'warn');
               ctx.play('denied');
               return;
             }
             const n = (Number(ctx.state.flags.burnCount) || 0) + 1;
             if (n < 3) {
-              ctx.setFlag('burnCount', n);
+              ctx.setFlag(FLAG.burnCount, n);
               ctx.play('fire-ignite', { volume: 0.45 });
               ctx.toast(n === 1
                 ? '虽然有些文件是这么解密的，但这份不是。'
@@ -266,13 +268,13 @@ export const SCENES = {
               ctx.dispatch({ type: 'CLEAR_SELECT' });
               return;
             }
-            ctx.setFlag('burnCount', 0);
+            ctx.setFlag(FLAG.burnCount, 0);
             ctx.removeItem('cipher-2');
             ctx.dispatch({ type: 'CLEAR_SELECT' });
             ctx.ending({
               id: 'burn',
               onReturn: () => {
-                ctx.setFlag('burnCount', 0);
+                ctx.setFlag(FLAG.burnCount, 0);
                 // 「回到过去」要把信一起带回来：没有密信二就做不出求援信，真结局会被锁死
                 ctx.acquire({
                   items: ['cipher-2'],
@@ -283,7 +285,7 @@ export const SCENES = {
             });
             return;
           }
-          if (ctx.flag('outerLit')) {
+          if (ctx.flag(FLAG.outerLit)) {
             ctx.toast('烛火照亮了整个营帐。');
             return;
           }
@@ -296,7 +298,7 @@ export const SCENES = {
           }
           ctx.play('fire-ignite');
           ctx.removeItem('lit-candle');
-          ctx.setFlag('outerLit');
+          ctx.setFlag(FLAG.outerLit);
           ctx.done('q-search');
           ctx.toast('蜡烛稳稳立在烛台上。外帐亮了起来。', 'info', 3000);
         }
@@ -305,13 +307,13 @@ export const SCENES = {
         id: 'papers', x: 45.8, y: 64.1, label: '乱糟糟的文件',
         when: (s) => !!s.flags.outerLit && !s.flags.papersTaken,
         onClick(ctx) {
-          if (!ctx.flag('outerLit')) {
+          if (!ctx.flag(FLAG.outerLit)) {
             ctx.toast('光线太暗，桌上的字看不清。得先弄个亮。', 'warn');
             ctx.play('denied');
             return;
           }
           ctx.play('paper-crush');
-          ctx.setFlag('papersTaken');
+          ctx.setFlag(FLAG.papersTaken);
           const ids = ['jet-diary', 'open-letter', 'white-terms', 'punitive-order', 'wanted'];
           ctx.addClues(ids, { announce: false });
           ctx.pulseDock('clues');
@@ -325,7 +327,7 @@ export const SCENES = {
         tone: (s) => (parcelAllSeen(s) ? 'done' : 'prop'),
         when: (s) => !!s.flags.outerLit,
         onClick(ctx) {
-          if (!ctx.flag('outerLit')) {
+          if (!ctx.flag(FLAG.outerLit)) {
             ctx.toast('光线太暗，看不清包裹里的东西。', 'warn');
             ctx.play('denied');
             return;
@@ -393,6 +395,17 @@ export const SCENES = {
                       : '零件收进道具栏了。两个奇怪的零件……或许能拼在一起？',
                     announce: false
                   });
+                  // 两个零件都到手、还没拼：
+                  //  - 杰特还没开口 → 早期的“试试拼起来”
+                  //  - 杰特已经在等 → 把他的“去包裹找”改成“在工作台拼起来”
+                  if (ctx.has('part-1') && ctx.has('part-2') && !ctx.has('astrolabe')) {
+                    if (ctx.flag(FLAG.awaitingAstrolabe)) {
+                      ctx.done(QUEST.parts.id);
+                      ctx.quest(QUEST.partsBoth.id, QUEST.partsBoth.text);
+                    } else {
+                      ctx.quest(QUEST.tryParts.id, QUEST.tryParts.text);
+                    }
+                  }
                   break;
                 case 'touchstone':
                   ctx.giveItems(['touchstone'], {
@@ -424,12 +437,12 @@ export const SCENES = {
           // 开过也能再玩：只是不再重复发东西
           ctx.play('page-turn');
           ctx.openLock({
-            completed: ctx.flag('safeOpen'),
+            completed: ctx.flag(FLAG.safeOpen),
             tries: ctx.state.flags.safeTries || 0,
-            onFail(tries) { ctx.setFlag('safeTries', tries); },
+            onFail(tries) { ctx.setFlag(FLAG.safeTries, tries); },
             onSolved() {
-              if (ctx.flag('safeOpen')) return;
-              ctx.setFlag('safeOpen');
+              if (ctx.flag(FLAG.safeOpen)) return;
+              ctx.setFlag(FLAG.safeOpen);
               ctx.acquire({
                 items: ['cipher-1', 'cipher-2', 'gold-coin'],
                 note: '「咔哒」一声，箱盖弹开了。里面是两封信，和一袋金币。',

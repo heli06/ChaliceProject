@@ -1,0 +1,451 @@
+# -*- coding: utf-8 -*-
+"""核心流程回归：标题/独白、内帐、外帐、星盘、黑话表、小屏纸页。"""
+import time
+
+from harness import (
+    assert_clean, close_panel, close_sheet, enter, make_meta, make_state,
+    open_page, open_panel, saved, select_item,
+)
+
+
+def test_title_and_prologue_first_run(browser):
+    ctx, page, errs = open_page(browser, qs="?reset=1&resetmeta=1")
+    try:
+        assert page.locator("#title").is_visible(), "标题页没有出现"
+        page.click("#title-start")
+        page.wait_for_timeout(900)
+        assert page.locator("#flashback").is_visible(), "点开始后没有进入闪回"
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(1600)
+        assert page.locator("#prologue").is_visible(), "闪回结束后没有进入独白"
+        assert page.locator("#prologue-skip").is_hidden(), "首次游玩不该显示独白跳过"
+        assert page.locator("#prologue-lines p").count() == 5, "独白行数不对"
+        # 让它自然播完（约 8.3s），确认能进内帐
+        page.wait_for_timeout(9000)
+        assert saved(page).get("scene") == "inner", "独白结束后没有进入内帐"
+        assert page.locator(".scene[data-scene='inner']").count() == 1, "内帐场景没有渲染"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
+def test_inner_core(browser):
+    st = make_state(scene="inner")
+    ctx, page, errs = open_page(browser, st=st)
+    try:
+        enter(page)
+        # 药汤
+        page.click('.hotspot[data-id="soup"]')
+        page.wait_for_timeout(500)
+        s = saved(page)
+        assert "bowl" in s["items"], "药汤没有给出陶碗"
+        assert s["flags"].get("soupDrunk"), "soupDrunk 未置位"
+        # 床边包裹
+        page.click('.hotspot[data-id="parcel"]')
+        page.wait_for_timeout(500)
+        s = saved(page)
+        assert {"candle", "cheese", "tablet"} <= set(s["items"]), "包裹掉落不全"
+        assert "kaya-diary" in s["clues"], "日记没有进线索栏"
+        # 干酪一周目只能吃一次
+        open_panel(page)
+        select_item(page, "半块干酪")
+        page.evaluate("() => document.querySelector('[data-use=\"cheese\"]')?.click()")
+        page.wait_for_timeout(500)
+        s = saved(page)
+        assert s["flags"].get("cheeseEaten"), "干酪没有记录一周目已吃"
+        # 取消选中再选回来，按钮应该已经消失
+        select_item(page, "半块干酪")
+        assert page.locator('[data-use="cheese"]').count() == 0, "一周目干酪仍可再次食用"
+        close_panel(page)
+        # 便条：读完 → 线索 + 独白 + 光点消失
+        page.click('.hotspot[data-id="note"]')
+        page.wait_for_timeout(500)
+        close_sheet(page)
+        page.wait_for_timeout(800)
+        s = saved(page)
+        assert "note" in s["clues"], "便条没有进线索栏"
+        assert page.locator(".hotspot[data-id='note']").count() == 0, "读完便条后光点还在"
+        assert page.locator(".parley").is_visible(), "便条独白没有出现"
+        for _ in range(8):
+            if not page.locator(".parley").is_visible():
+                break
+            page.keyboard.press("Space")
+            page.wait_for_timeout(350)
+        assert saved(page)["flags"].get("mono-note-jet"), "便条独白标记没有写入"
+        assert "is-monologue" not in (page.get_attribute("body", "class") or ""), "独白结束后类没清掉"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
+def test_outer_light_lock_and_table(browser):
+    st = make_state(
+        scene="outer",
+        items=["lit-candle", "slang-table"],
+        flags={"candleLit": True},
+        selected="lit-candle",
+        slangGuesses={},
+    )
+    meta = make_meta(achievements={"lock": True}, seen={"flashback": True, "prologue": True})
+    ctx, page, errs = open_page(browser, st=st, meta=meta)
+    try:
+        enter(page)
+        assert saved(page)["scene"] == "outer"
+        assert not saved(page)["flags"].get("outerLit"), "种子档 outerLit 不该是亮的"
+        page.click('.hotspot[data-id="candlestick"]')
+        page.wait_for_timeout(900)
+        s = saved(page)
+        assert s["flags"].get("outerLit"), "点烛台后 outerLit 没有置位"
+        assert "lit-candle" not in s["items"], "点烛台后蜡烛没有被消耗"
+        # 拼豆：直接开箱（成就凭据）
+        page.click('.hotspot[data-id="safe"]')
+        page.wait_for_timeout(600)
+        assert page.locator('[data-act="open"]').is_visible(), "有成就却没有直接开箱入口"
+        page.click('[data-act="open"]')
+        page.wait_for_timeout(1400)
+        s = saved(page)
+        assert s["flags"].get("safeOpen"), "直接开箱没有置 safeOpen"
+        assert {"cipher-1", "cipher-2", "gold-coin"} <= set(s["items"]), "箱子掉落不全"
+        # 黑话对照表
+        open_panel(page)
+        page.evaluate(
+            "() => { const c=[...document.querySelectorAll('.card')].find(x=>x.textContent.includes('黑话对照表')); if(c)c.click(); }"
+        )
+        page.wait_for_timeout(300)
+        page.evaluate("() => document.querySelector('[data-table=\"1\"]')?.click()")
+        page.wait_for_timeout(500)
+        assert page.locator(".slang-table__row").count() == 9, "黑话表不是 9 行"
+        close_sheet(page)
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
+def test_astrolabe_resume_after_craft(browser):
+    st = make_state(
+        scene="outer",
+        items=["astrolabe"],
+        flags={"outerLit": True, "awaitingAstrolabe": True, "jettEntered": True},
+        quests=[
+            {"id": "q-time", "text": "用星盘看看时辰。", "done": False},
+            {"id": "q-parts", "text": "拼装星盘：去布热涅克的包裹找两件零件，在工作台拼起来。", "done": False},
+        ],
+    )
+    meta = make_meta(achievements={"astrolabe": True}, seen={"flashback": True, "prologue": True})
+    ctx, page, errs = open_page(browser, st=st, meta=meta)
+    try:
+        enter(page)
+        open_panel(page)
+        select_item(page, "星盘")
+        page.wait_for_selector('[data-use="astrolabe"]', timeout=4000)
+        page.click('[data-use="astrolabe"]')
+        page.locator(".astro").wait_for(state="visible", timeout=5000)
+        assert page.locator(".astro__skip").count() == 1, "星盘跳过按钮不存在"
+        page.evaluate("() => document.querySelector('.astro__skip')?.click()")
+        page.wait_for_timeout(1000)
+        s = saved(page)
+        assert s["flags"].get("timeRead"), "跳过星盘后 timeRead 没有置位"
+        # 夜课对白：一路空格到 jettLeft
+        deadline = time.time() + 18
+        while time.time() < deadline:
+            s = saved(page)
+            if s["flags"].get("jettLeft"):
+                break
+            page.keyboard.press("Space")
+            page.wait_for_timeout(400)
+        s = saved(page)
+        assert s["flags"].get("jettLeft"), "夜课没有走完，jettLeft 未置位"
+        assert "is-cutscene" not in (page.get_attribute("body", "class") or ""), "过场类没有清掉"
+        assert all(q["done"] for q in s["quests"] if q["id"] in ("q-time", "q-parts")), "读完星盘后任务没有收掉"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
+def _wait_badend(page, timeout=15000):
+    end = time.time() + timeout / 1000
+    while time.time() < end:
+        if page.locator("#badend-back").is_visible():
+            page.wait_for_timeout(100)
+            return
+        page.wait_for_timeout(200)
+    raise AssertionError("结局页的「回到过去」一直没出现")
+
+
+def test_astrolabe_quests(browser):
+    # 1. 两个零件到手 → 早期“尝试拼装”任务出现（只有一个零件时不出现）
+    ctx, page, errs = open_page(
+        browser, st=make_state(scene="outer", flags={"outerLit": True})
+    )
+    try:
+        enter(page)
+        page.click('.hotspot[data-id="bench-parcel"]')
+        page.wait_for_timeout(600)
+        page.click('.inspect__row[data-id="part-1"]')
+        page.wait_for_timeout(400)
+        assert "尝试拼装" not in page.locator("#quest-list").inner_text(), "只拿到一个零件就出了拼装任务"
+        page.click('.inspect__row[data-id="part-2"]')
+        page.wait_for_timeout(400)
+        assert "尝试拼装零件一和零件二" in page.locator("#quest-list").inner_text(), "两个零件到手后没有拼装任务"
+        close_sheet(page)
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+    # 2. 杰特开口 → 早期任务让位；拼好后变成“用星盘看看时辰”
+    st = make_state(
+        scene="outer",
+        items=["part-1", "part-2"],
+        flags={"outerLit": True, "jettEntered": True, "awaitingAstrolabe": True},
+        quests=[{"id": "q-try-parts", "text": "尝试拼装零件一和零件二。", "done": False}],
+    )
+    ctx, page, errs = open_page(browser, st=st)
+    try:
+        enter(page)
+        qtext = page.locator("#quest-list").inner_text()
+        assert "拼装星盘" in qtext, f"杰特开口后没有拼装星盘任务: {qtext}"
+        assert "尝试拼装" not in qtext, f"早期任务没有被挤掉: {qtext}"
+        open_panel(page)
+        select_item(page, "奇怪的零件一")
+        page.click('.slot[data-slot="0"]')
+        page.wait_for_timeout(250)
+        select_item(page, "奇怪的零件二")
+        page.click('.slot[data-slot="1"]')
+        page.wait_for_timeout(250)
+        page.click("#btn-combine")
+        page.wait_for_timeout(700)
+        s = saved(page)
+        assert "astrolabe" in s["items"], "零件没有合成星盘"
+        qtext = page.locator("#quest-list").inner_text()
+        assert "用星盘看看时辰" in qtext, f"拼好后没有切换到读星盘任务: {qtext}"
+        assert "拼装星盘" not in qtext, f"拼好后拼装任务没有收掉: {qtext}"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+    # 3. 旧档已经读过星盘：继续游戏时清掉遗留任务
+    st = make_state(
+        scene="outer",
+        flags={"outerLit": True, "timeRead": True, "jettLeft": True},
+        quests=[
+            {"id": "q-time", "text": "用星盘看看时辰。", "done": False},
+            {"id": "q-parts", "text": "拼装星盘：去布热涅克的包裹找两件零件，在工作台拼起来。", "done": False},
+            {"id": "q-try-parts", "text": "尝试拼装零件一和零件二。", "done": False},
+        ],
+    )
+    ctx, page, errs = open_page(browser, st=st)
+    try:
+        enter(page)
+        assert page.locator("#quest").is_hidden(), "读过星盘的旧档还挂着星盘任务"
+        qs = saved(page)["quests"]
+        assert all(q["done"] for q in qs if q["id"] in ("q-time", "q-parts", "q-try-parts"))
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
+def test_bad_endings_and_burn_return(browser):
+    # 连枷砸箱（连枷要从包裹里拿：旧档迁移会把直接种进 items 的 flail 洗掉）
+    ctx, page, errs = open_page(
+        browser,
+        st=make_state(scene="outer", flags={"outerLit": True}),
+    )
+    try:
+        enter(page)
+        page.click('.hotspot[data-id="bench-parcel"]')
+        page.wait_for_timeout(600)
+        page.click('.inspect__row[data-id="flail"]')
+        page.wait_for_timeout(400)
+        close_sheet(page)
+        open_panel(page)
+        select_item(page, "连枷")
+        close_panel(page)
+        page.click('.hotspot[data-id="safe"]')
+        page.wait_for_timeout(500)
+        assert page.locator('[data-act="yes"]').is_visible(), "连枷砸箱没有二次确认"
+        page.click('[data-act="yes"]')
+        _wait_badend(page)
+        assert "蛮力" in page.locator("#badend-title").inner_text(), "连枷结局标题不对"
+        page.click("#badend-back")
+        page.wait_for_timeout(800)
+        assert page.locator("#badend").is_hidden(), "连枷结局退出失败"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+    # 强水
+    ctx, page, errs = open_page(browser, st=make_state(scene="outer", items=["acid"], flags={"outerLit": True}))
+    try:
+        enter(page)
+        open_panel(page)
+        page.evaluate(
+            "() => { const c=[...document.querySelectorAll('.card')].find(x=>x.textContent.includes('强水')); if(c)c.click(); }"
+        )
+        page.wait_for_timeout(300)
+        page.evaluate("() => document.querySelector('[data-use=\"acid\"]')?.click()")
+        page.wait_for_timeout(500)
+        assert page.locator('[data-act="yes"]').is_visible(), "强水没有二次确认"
+        page.click('[data-act="yes"]')
+        _wait_badend(page)
+        assert "强水" in page.locator("#badend-title").inner_text(), "强水结局标题不对"
+        page.click("#badend-back")
+        page.wait_for_timeout(600)
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+    # 烧信第三次 → 回档补信（前两次会 CLEAR_SELECT，直接种到第 2 次）
+    st = make_state(
+        scene="outer",
+        items=["cipher-2"],
+        selected="cipher-2",
+        flags={"outerLit": True, "candleLit": True, "burnCount": 2},
+    )
+    ctx, page, errs = open_page(browser, st=st)
+    try:
+        enter(page)
+        page.click('.hotspot[data-id="candlestick"]')
+        page.wait_for_timeout(500)
+        _wait_badend(page)
+        assert "玩火" in page.locator("#badend-title").inner_text(), "烧信结局标题不对"
+        page.click("#badend-back")
+        page.wait_for_timeout(900)
+        assert "cipher-2" in saved(page)["items"], "回到过去后密信二没有补回来"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
+def test_night_lesson_refresh(browser):
+    st = make_state(
+        scene="outer",
+        flags={"outerLit": True, "timeRead": True, "jettEntered": True, "jettLeft": False},
+    )
+    ctx, page, errs = open_page(browser, st=st)
+    try:
+        enter(page)
+        page.wait_for_timeout(1000)
+        assert page.locator(".parley").is_visible(), "夜课窗口刷新后没有补播对白"
+        deadline = time.time() + 18
+        while time.time() < deadline:
+            if saved(page)["flags"].get("jettLeft"):
+                break
+            page.keyboard.press("Space")
+            page.wait_for_timeout(400)
+        assert saved(page)["flags"].get("jettLeft"), "补播后夜课没有走完"
+        assert "is-cutscene" not in (page.get_attribute("body", "class") or ""), "补播后过场类没有清掉"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
+def test_archive_after_first_ending(browser):
+    meta = make_meta(first_ending=True)
+    meta["endings"] = {"flail": True}
+    ctx, page, errs = open_page(browser, meta=meta)
+    try:
+        assert page.locator("#title-archive").is_visible(), "首通后标题页没有档案入口"
+        page.click("#title-archive")
+        page.wait_for_timeout(700)
+        assert page.locator(".archive__grid").is_visible(), "档案没有打开"
+        assert page.locator(".archive__card").count() >= 6, "档案卡片数量不对"
+        page.click(".archive__close")
+        page.wait_for_timeout(500)
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
+def test_alchemy_skip_with_achievement(browser):
+    # 玩过（有成就）→ 一进炉就有跳过；跳过拿强水，但不重复给成就
+    meta = make_meta(achievements={"alchemy": True}, seen={"flashback": True, "prologue": True})
+    ctx, page, errs = open_page(browser, meta=meta, qs="?dev=alchemy")
+    try:
+        # dev 关已经把完整套装预选中了，直接点信息栏的「使用」
+        page.evaluate("() => document.querySelector('[data-use=\"alchemy\"]')?.click()")
+        page.wait_for_timeout(900)
+        assert page.locator(".alchemy").is_visible(), "炼金台没有打开"
+        assert page.locator(".alchemy__skip.is-ready").is_visible(), "有成就却没有立刻显示跳过"
+        page.click('[data-act="skip"]')
+        page.wait_for_timeout(1000)
+        s = saved(page)
+        assert "acid" in s["items"], "跳过炼金没有给强水"
+        assert not page.locator(".alchemy").is_visible(), "跳过炼金后台面没有关"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+    # 第一次玩：跳过不立即可见，仍然要等 3 次失败 / 90 秒
+    ctx, page, errs = open_page(browser, qs="?dev=alchemy")
+    try:
+        page.evaluate("() => document.querySelector('[data-use=\"alchemy\"]')?.click()")
+        page.wait_for_timeout(900)
+        assert page.locator(".alchemy").is_visible(), "炼金台没有打开"
+        assert page.locator(".alchemy__skip.is-ready").count() == 0, "第一次玩不该立刻显示跳过"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
+def test_compact_lock_and_table(browser):
+    st = make_state(scene="outer", items=["slang-table"], flags={"outerLit": True})
+    meta = make_meta(achievements={"lock": True}, seen={"flashback": True, "prologue": True})
+    ctx, page, errs = open_page(browser, st=st, meta=meta, viewport=(640, 280), touch=True, mobile=True)
+    try:
+        enter(page)
+        page.click('.hotspot[data-id="safe"]')
+        page.wait_for_timeout(700)
+        lock = page.evaluate(
+            """() => {
+              const l = document.querySelector('.lock');
+              const b = document.querySelector('.sheet__body');
+              const s = document.querySelector('.sheet').getBoundingClientRect();
+              return { dir: getComputedStyle(l).flexDirection, overflow: getComputedStyle(b).overflowY,
+                       ch: b.clientHeight, sh: b.scrollHeight, grid: document.querySelector('.lock__grid').getBoundingClientRect().height,
+                       sheetBottom: Math.round(s.bottom) };
+            }"""
+        )
+        assert lock["dir"] == "column", f"小屏拼豆没有纵向排布: {lock}"
+        assert lock["overflow"] == "auto", f"小屏拼豆正文层不可滚: {lock}"
+        assert lock["grid"] > 50, f"小屏拼豆盘面被压没了: {lock}"
+        close_sheet(page)
+        open_panel(page)
+        page.evaluate(
+            "() => { const c=[...document.querySelectorAll('.card')].find(x=>x.textContent.includes('黑话对照表')); if(c)c.click(); }"
+        )
+        page.wait_for_timeout(300)
+        page.evaluate("() => document.querySelector('[data-table=\"1\"]')?.click()")
+        page.wait_for_timeout(500)
+        table = page.evaluate(
+            """() => {
+              const t = document.querySelector('.slang-table');
+              const b = document.querySelector('.sheet__body');
+              return { h: Math.round(t.getBoundingClientRect().height),
+                       scrollH: b.scrollHeight, clientH: b.clientHeight,
+                       overflow: getComputedStyle(b).overflowY };
+            }"""
+        )
+        assert table["h"] > 20, f"小屏黑话表没有高度: {table}"
+        assert table["overflow"] == "auto" and table["scrollH"] >= table["clientH"], f"小屏黑话表不可滚: {table}"
+        # 翻检包裹：正文层 + 列表仍可滚，关闭按钮在纸页内
+        close_sheet(page)
+        close_panel(page)
+        # 选中状态还会留一层 held 浮层，直接触发光点，绕开命中遮挡
+        page.evaluate("() => document.querySelector('.hotspot[data-id=\"bench-parcel\"]')?.click()")
+        page.wait_for_timeout(600)
+        inspect = page.evaluate(
+            """() => {
+              const l = document.querySelector('.inspect__list');
+              const s = document.querySelector('.sheet').getBoundingClientRect();
+              const c = document.querySelector('.sheet__close').getBoundingClientRect();
+              return { sh: l.scrollHeight, ch: l.clientHeight, overflow: getComputedStyle(l).overflowY,
+                       closeIn: c.top >= s.top && c.bottom <= s.bottom,
+                       sheetBottom: Math.round(s.bottom) };
+            }"""
+        )
+        assert inspect["overflow"] == "auto" and inspect["sh"] > inspect["ch"], f"小屏包裹列表不可滚: {inspect}"
+        assert inspect["closeIn"], f"小屏包裹关闭按钮不在纸页内: {inspect}"
+        close_sheet(page)
+        assert_clean(errs)
+    finally:
+        ctx.close()

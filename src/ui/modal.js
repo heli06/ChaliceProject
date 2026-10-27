@@ -8,6 +8,8 @@ import {
 import { iconOf } from '../data/items.js';
 import { initAlchemy, stopAlchemy } from './alchemy.js';
 import { initLock } from './lock.js';
+import { sheetShell } from './sheet.js';
+import { FLAG } from '../core/flags.js';
 // 炼金台在自己的模块里接管面板，这里只把入口转出去
 export { openAlchemy } from './alchemy.js';
 export { openLock } from './lock.js';
@@ -391,11 +393,11 @@ export function openInspect({ title, hint = '', tip = '', items = [], onPick, on
   inspectOnClose = onClose || null;
   ctx.play('doc-open', { volume: 0.5 });
   panelEl.dataset.kind = 'inspect';
-  panelEl.innerHTML = `
-    <div class="sheet" data-single="true">
-      <button class="sheet__close" aria-label="关闭">×</button>
-      ${title ? `<h2 class="sheet__title">${title}</h2>` : ''}
-      <div class="sheet__rule"></div>
+  panelEl.innerHTML = sheetShell({
+    title,
+    dataSingle: true,
+    className: 'sheet--inspect',
+    body: `
       ${hint ? `<p class="inspect__hint">${hint}</p>` : ''}
       ${tip ? `<p class="inspect__tip">${tip}</p>` : ''}
       <ul class="inspect__list">
@@ -406,8 +408,8 @@ export function openInspect({ title, hint = '', tip = '', items = [], onPick, on
             <span class="inspect__state">${it.taken ? '已收下' : '查看'}</span>
           </li>`).join('')}
       </ul>
-      <p class="inspect__note" hidden></p>
-    </div>`;
+      <p class="inspect__note" hidden></p>`
+  });
 
   panelEl.querySelector('.sheet__close').addEventListener('click', () => closeModal());
 
@@ -581,7 +583,7 @@ export function openTable() {
       return;
     }
     const tries = (Number(ctx.state.flags.slangReadTries) || 0) + 1;
-    ctx.setFlag('slangReadTries', tries);
+    ctx.setFlag(FLAG.slangReadTries, tries);
     let msg = SLANG_COPY.tableReadFail(wrong.length);
     if (tries >= 2) {
       const where = [...new Set(wrong

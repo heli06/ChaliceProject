@@ -60,10 +60,11 @@ export function openLock({ tries = 0, completed = false, onFail, onSolved } = {}
   };
 
   panelEl.innerHTML = `
-    <div class="sheet${hasAchievement('lock') ? ' sheet--lock-seen' : ''}" data-single="true">
+    <div class="sheet sheet--lock${hasAchievement('lock') ? ' sheet--lock-seen' : ''}" data-single="true">
       <button class="sheet__close" aria-label="关闭">×</button>
       <h2 class="sheet__title">包铁皮的橡木箱</h2>
       <div class="sheet__rule"></div>
+      <div class="sheet__body">
       <div class="lock">
         <div class="lock__lid">
           <div class="lock__grid" style="--cols:${LOCK_COLS}" role="grid" aria-label="箱盖上的拼豆方格"></div>
@@ -81,6 +82,7 @@ export function openLock({ tries = 0, completed = false, onFail, onSolved } = {}
             <button class="btn" data-act="reveal" hidden>查看正确答案</button>
           </div>
         </div>
+      </div>
       </div>
     </div>`;
 

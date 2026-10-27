@@ -281,9 +281,11 @@
 .flash__skip:hover { color: rgba(242, 237, 226, .8); border-color: rgba(242, 237, 226, .35); }
 
 @keyframes flash-jitter {
-  0% { transform: translate(0, 0); }
-  50% { transform: translate(calc(.055 * var(--fx-u)), calc(-.055 * var(--fx-u))); }
-  100% { transform: translate(0, 0); }
+  /* 用独立的 translate 属性，不要覆盖推车行本身的 transform：
+     那一层 transform 负责居中 + --p 位移，被覆盖会让整行瞬间跳到屏幕边缘 */
+  0% { translate: 0 0; }
+  50% { translate: calc(.055 * var(--fx-u)) calc(-.055 * var(--fx-u)); }
+  100% { translate: 0 0; }
 }
 @keyframes flash-dust {
   0% { transform: translate(0, 6%); opacity: .55; }

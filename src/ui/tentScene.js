@@ -10,6 +10,8 @@
  *
  * 对白用 parley；选项浮在框上方，鼠标点或键盘 1-3。
  */
+import { FLAG } from '../core/flags.js';
+import { QUEST } from '../data/quests.js';
 
 const BOTH_LETTERS = (ctx) => {
   const clues = ctx.state.clues;
@@ -65,7 +67,7 @@ const NODES = {
   /* 遗产与金币 → 第二问（没开箱子 / 没验金 / 验过金，三种走法） */
   coin: {
     lines: (ctx) => {
-      if (!ctx.flag('safeOpen')) {
+      if (!ctx.flag(FLAG.safeOpen)) {
         return [
           { who: '杰特', text: '他的东西等会儿你帮忙收拾下。有用的就留下来吧。' },
           { who: '杰特', text: '看来你没开我的箱子……但其实也没什么不能给你看的。自己开锁看看吧，对了解当前形势有好处。' }
@@ -78,8 +80,8 @@ const NODES = {
       ];
     },
     choices: (ctx) => {
-      if (!ctx.flag('safeOpen')) return null;
-      if (!ctx.flag('goldVerified')) {
+      if (!ctx.flag(FLAG.safeOpen)) return null;
+      if (!ctx.flag(FLAG.goldVerified)) {
         return [{ text: '不知道是真的假的。', next: 'q2unknown' }];
       }
       return [
@@ -88,7 +90,7 @@ const NODES = {
       ];
     },
     // 没开箱 = 这轮问不到金币，不算全对
-    wrong: (ctx) => !ctx.flag('safeOpen'),
+    wrong: (ctx) => !ctx.flag(FLAG.safeOpen),
     next: 'plan'
   },
 
@@ -188,27 +190,35 @@ const NODES = {
       }
     ],
     done(ctx) {
-      ctx.setFlag('astrolabeAsked');
+      ctx.setFlag(FLAG.astrolabeAsked);
       // 杰特刚提到「布热涅克的包裹」，账本/包裹从此改口
-      ctx.setFlag('knowsBrenk');
-      if (ctx.flag('jettPerfect')) ctx.unlockAchievement('jett');
+      ctx.setFlag(FLAG.knowsBrenk);
+      if (ctx.flag(FLAG.jettPerfect)) ctx.unlockAchievement('jett');
       ctx.portrait(null);
+
+      // 杰特这边一开口，早期“尝试拼装”的提示就让位给正式的拼装/读盘任务
+      ctx.done(QUEST.tryParts.id);
 
       if (!ctx.has('astrolabe')) {
         // 不补台词：上一句已经点明包裹里有；回外帐自己找零件拼
-        ctx.setFlag('awaitingAstrolabe');
+        ctx.setFlag(FLAG.awaitingAstrolabe);
+        const both = ctx.has('part-1') && ctx.has('part-2');
+        const q = both ? QUEST.partsBoth : QUEST.parts;
+        ctx.quest(q.id, q.text);
         ctx.endCutscene();
         return;
       }
 
-      ctx.setFlag('awaitingAstrolabe', false);
+      ctx.setFlag(FLAG.awaitingAstrolabe, false);
+      ctx.done(QUEST.parts.id);
+      ctx.quest(QUEST.time.id, QUEST.time.text);
       ctx.openAstrolabe({ onSolved: () => backToJett(ctx) });
     }
   }
 };
 
 export function playTentBriefing(ctx, { from = 'intro' } = {}) {
-  if (ctx.flag('timeRead')) return;
+  if (ctx.flag(FLAG.timeRead)) return;
 
   ctx.startWind();
   if (from === 'intro') {
@@ -216,9 +226,8 @@ export function playTentBriefing(ctx, { from = 'intro' } = {}) {
     ctx.beginCutscene();
     // 三问只要重新开演，就一律回到最开始：对错记录一并清掉。
     // 中途刷新不保留进度，所以刷新后不存在"答错过就永远拿不到成就"的情况。
-    ctx.setFlag('jettPerfect', true);
-    ctx.setFlag('jettEntered');        // audioLoop 看到它就把 BGM 淡掉
-    ctx.quest('q-time', '用星盘看看时辰；没有星盘就先去布热涅克的包裹找两件零件，在工作台拼起来。');
+    ctx.setFlag(FLAG.jettPerfect, true);
+    ctx.setFlag(FLAG.jettEntered);        // audioLoop 看到它就把 BGM 淡掉
     ctx.portrait('jet');
   } else {
     // 从「缺星盘」或坏结局回来：立绘被收过，重新挂上
@@ -233,13 +242,13 @@ function playNode(ctx, id) {
   if (!node) return;
 
   const wrong = typeof node.wrong === 'function' ? node.wrong(ctx) : node.wrong;
-  if (wrong) ctx.setFlag('jettPerfect', false);
+  if (wrong) ctx.setFlag(FLAG.jettPerfect, false);
 
   const rawLines = typeof node.lines === 'function' ? node.lines(ctx) : node.lines;
   // 玩家名字从「你」变成「卡娅」的那一句起，顺手把日记标题也解锁
   const lines = rawLines.map((line) => (
     line.who === '卡娅' && !line.onShow
-      ? { ...line, onShow: () => ctx.setFlag('kayaNameRevealed') }
+      ? { ...line, onShow: () => ctx.setFlag(FLAG.kayaNameRevealed) }
       : line
   ));
   const choices = typeof node.choices === 'function' ? node.choices(ctx) : node.choices;
@@ -260,12 +269,15 @@ function playNode(ctx, id) {
 
 /** 拼好星盘后从道具栏直接读时：读完接上夜课（跳过重复的那段问话） */
 export function resumeAfterAstrolabe(ctx) {
-  ctx.setFlag('awaitingAstrolabe', false);
+  ctx.setFlag(FLAG.awaitingAstrolabe, false);
   backToJett(ctx);
 }
 
 /** 星盘收起之后：杰特交代圣餐礼，离开；玩家留在外帐自由探索 */
 function backToJett(ctx) {
+  // 星盘已经读完：拼装/读盘任务到此结束，只留圣餐礼的自由探索目标
+  ctx.done(QUEST.time.id);
+  ctx.done(QUEST.parts.id);
   ctx.quest('q-communion', '还有些时间：可以自由探索，或者出去参加圣餐礼。');
   ctx.portrait('jet');
 
@@ -275,7 +287,7 @@ function backToJett(ctx) {
     { who: '杰特', text: '真理之主多给我们留了些时间。出发前还来得及办一场圣餐礼。你身体还没好透，先在这里歇着。等准备好了，我让人来喊你。' }
   ], {
     onDone() {
-      ctx.setFlag('jettLeft');
+      ctx.setFlag(FLAG.jettLeft);
       ctx.portrait(null);
       ctx.play('page-turn');
       ctx.endCutscene();

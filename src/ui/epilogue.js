@@ -15,6 +15,7 @@
  * 代码/手机都裁在 tablet.jpg 的白色屏幕四边形里（见 overlay.css 的 clip-path），
  * 不是浮在画面中央。
  */
+import { FLAG } from '../core/flags.js';
 
 let ctx = null;
 let timers = [];
@@ -41,8 +42,8 @@ export function playEpilogue({ onRestart } = {}) {
   ctx.startWind();
   ctx.hideParley();
   ctx.portrait(null);
-  ctx.setFlag('chantOn', false);
-  ctx.setFlag('curtain', false);
+  ctx.setFlag(FLAG.chantOn, false);
+  ctx.setFlag(FLAG.curtain, false);
 
   const stage = document.getElementById('stage');
   const root = document.createElement('div');
@@ -102,7 +103,7 @@ export function playEpilogue({ onRestart } = {}) {
     phase('tablet');
     // 圣咏走尾声专用音效通道：石板图切入的同一帧就起播，不等待点击。
     // 该通道不受 BGM 开关影响；goDark / showEnd 会把它收住。
-    ctx.setFlag('chantOn');
+    ctx.setFlag(FLAG.chantOn);
     ctx.play('chant', { volume: 0.5, channel: 'ending' });
     ctx.play('hum', { volume: 0.15 });
     ctx.parley([
@@ -140,7 +141,7 @@ export function playEpilogue({ onRestart } = {}) {
 
   function goDark() {
     phase('dark');
-    ctx.setFlag('chantOn', false);   // 石板熄灭，圣咏跟着收住，不再一直唱
+    ctx.setFlag(FLAG.chantOn, false);   // 石板熄灭，圣咏跟着收住，不再一直唱
     ctx.cutSfx('ending', { fade: 900 });
     ctx.parley([
       { text: '很眼熟的画面瞬间熄灭，眼前这块石板重新变得冰冷漆黑。' },
@@ -161,7 +162,7 @@ export function playEpilogue({ onRestart } = {}) {
 
   function blackout() {
     phase('black');
-    ctx.setFlag('chantOn', false);
+    ctx.setFlag(FLAG.chantOn, false);
     ctx.cutBgm();                 // 戛然而止
     at(2500, showEnd);
   }
@@ -172,7 +173,7 @@ export function playEpilogue({ onRestart } = {}) {
     phase('end');
     endEl.hidden = false;
     skipBtn.hidden = true;
-    ctx.setFlag('curtain');
+    ctx.setFlag(FLAG.curtain);
     ctx.cutSfx('ending', { fade: 200 });
     ctx.stopWind();
     ctx.unlockEnding('chalice');     // 主线结局进图鉴；首次通关也在这里解锁档案
@@ -186,8 +187,8 @@ export function playEpilogue({ onRestart } = {}) {
 
   endEl.querySelector('[data-act="replay"]').addEventListener('click', (e) => {
     e.stopPropagation();
-    if (ctx.flag('chantOn')) ctx.setFlag('chantOn', false);
-    if (ctx.flag('curtain')) ctx.setFlag('curtain', false);
+    if (ctx.flag(FLAG.chantOn)) ctx.setFlag(FLAG.chantOn, false);
+    if (ctx.flag(FLAG.curtain)) ctx.setFlag(FLAG.curtain, false);
     playEpilogue({ onRestart });
   });
   endEl.querySelector('[data-act="archive"]').addEventListener('click', (e) => {

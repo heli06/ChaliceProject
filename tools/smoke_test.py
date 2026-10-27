@@ -47,7 +47,11 @@ def main():
             page.wait_for_timeout(1200)
         shot(page, "00-prologue.png")
         if page.locator("#prologue").is_visible():
-            page.click("#prologue-skip")
+            # 首次游玩故意不给跳过按钮：等独白自然退场
+            if page.locator("#prologue-skip").is_visible():
+                page.click("#prologue-skip")
+            else:
+                page.wait_for_timeout(9000)
             page.wait_for_timeout(1400)
         shot(page, "01-inner.png")
 

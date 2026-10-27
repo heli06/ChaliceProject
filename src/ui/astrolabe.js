@@ -15,6 +15,7 @@
  * 右上角留了「跳过」：万一有 bug 或玩不动，直接记下 timeRead，不卡关。
  */
 import { hasAchievement } from '../core/meta.js';
+import { FLAG } from '../core/flags.js';
 
 let ctx = null;
 let root = null;
@@ -630,7 +631,7 @@ function close({ solved = false, skipped = false } = {}) {
   setTimeout(() => el.remove(), 480);
   if (solved) {
     if (!replayMode) {
-      ctx.setFlag('timeRead');
+      ctx.setFlag(FLAG.timeRead);
       ctx.done('q-time');
       if (!skipped) ctx.unlockAchievement('astrolabe');
     }
@@ -1030,7 +1031,7 @@ function finish(hour) {
   S.done = true;
   say('');
   if (!replayMode) {
-    ctx.setFlag('timeRead');
+    ctx.setFlag(FLAG.timeRead);
     ctx.done('q-time');
   }
   const readout = root.querySelector('#astro-readout');

@@ -332,16 +332,19 @@
     max-height: 92cqh;
   }
 
-  .lock {
-    --cell: min(3.2cqw, 5cqh);
+  .sheet[data-single="true"].sheet--lock .sheet__body {
     flex: 1 1 auto;
     min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: .3cqw;
+  }
+
+  .lock {
+    --cell: min(3.2cqw, 5cqh);
     flex-direction: column;
     align-items: stretch;
     gap: 1.2cqh;
-    padding-right: .3cqw;
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
 
   .lock__lid {

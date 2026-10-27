@@ -1,4 +1,5 @@
 import { slangAllFilled, slangConfirmed } from './slang.js';
+import { FLAG } from '../core/flags.js';
 
 /**
  * 文档（羊皮纸阅读器内容）—— 正文严格照抄 raw/story/ 下的原始文案，不得改写
@@ -142,8 +143,8 @@ export const DOCS = {
     ],
     // 翻到最后一页：合上之后会浮起一句独白（见 main.js 的 afterRead）
     onLastPage(ctx) {
-      if (ctx.flag('kayaDiaryEnd')) return;
-      ctx.setFlag('kayaDiaryEnd');
+      if (ctx.flag(FLAG.kayaDiaryEnd)) return;
+      ctx.setFlag(FLAG.kayaDiaryEnd);
     }
   },
 
@@ -197,8 +198,8 @@ export const DOCS = {
     ],
     // 翻到最后一页时，夹在里面的便条会掉出来
     onLastPage(ctx) {
-      if (ctx.flag('smithNoteFound')) return;
-      ctx.setFlag('smithNoteFound');
+      if (ctx.flag(FLAG.smithNoteFound)) return;
+      ctx.setFlag(FLAG.smithNoteFound);
       ctx.dispatch({ type: 'ADD_CLUE', id: 'smith-note' });
       ctx.play('paper-crush', { volume: 0.6 });
       ctx.toast('日记最后一页夹着一张折起来的便条，纸角沾着铁灰。', 'info', 3600);
@@ -337,13 +338,13 @@ export const DOCS = {
     clue: 'ledger',
     // 翻到最后一页：夹在账本里的炼金术手稿掉出来
     onLastPage(ctx) {
-      if (ctx.flag('ledgerEnd')) return;
-      ctx.setFlag('ledgerEnd');
+      if (ctx.flag(FLAG.ledgerEnd)) return;
+      ctx.setFlag(FLAG.ledgerEnd);
       if (ctx.state.clues.includes('alchemy-manuscript')) return;
       ctx.dispatch({ type: 'ADD_CLUE', id: 'alchemy-manuscript' });
       ctx.pulseDock('clues');
       ctx.play('paper-crush', { volume: 0.6 });
-      ctx.toast('账本最后一页夹着一叠写满配方的散页，边角被药水烧出小洞。', 'info', 3800);
+      ctx.toast('账本里夹着一叠写满配方的散页，边角被药水烧出小洞。', 'info', 3800);
     }
   },
 
@@ -354,7 +355,7 @@ export const DOCS = {
       { t: 'p', v: '取硝石与绿矾，按三比一混匀，研细末，置陶甑中以文火缓蒸。待白雾升腾，须速收集罩覆其上。罩中遇冷凝露，顺导管入收集瓶，切莫迟滞，否则气散雾尽。' },
       { t: 'p', v: '所得之水滴铁成痕，滴石起沫。切勿沾手。' },
       { t: 'rule', v: '' },
-      { t: 'p', v: '旁注：试金石上的划痕，用它一洗便知真假。' }
+      { t: 'p', v: '旁注：先用金币在试金石上留下划痕，再用强水检验，假币的划痕会溶解。' }
     ],
     clue: 'alchemy-manuscript'
   },
@@ -381,11 +382,11 @@ export const DOCS = {
       ...gap(state, '事关全城安危，阅后即焚。')
     ],
     /* 刚燎过的那一次打开，夹层逐行浮现 */
-    revealFlag: 'cipher1Fresh',
+    revealFlag: FLAG.cipher1Fresh,
     onOpen(ctx) {
       // 已经显形了就不用再拿"焦痕、怪味道"当钩子
-      if (cipherRevealed(ctx.state) || ctx.flag('cipher1Hint')) return;
-      ctx.setFlag('cipher1Hint');
+      if (cipherRevealed(ctx.state) || ctx.flag(FLAG.cipher1Hint)) return;
+      ctx.setFlag(FLAG.cipher1Hint);
       ctx.toast('信纸有些许焦痕，闻着还有些奇怪的味道。', 'info', 4200);
     }
   },
@@ -403,8 +404,8 @@ export const DOCS = {
       { t: 'p', v: '1420年3月27日' }
     ],
     onOpen(ctx) {
-      if (ctx.flag('cipher2Hint')) return;
-      ctx.setFlag('cipher2Hint');
+      if (ctx.flag(FLAG.cipher2Hint)) return;
+      ctx.setFlag(FLAG.cipher2Hint);
       ctx.toast('锁在保险箱里的信，不会只写这点家长里短。通篇都是营里的黑话。', 'info', 4200);
     },
     actions: (state) => (state.clues.includes('rescue-letter')

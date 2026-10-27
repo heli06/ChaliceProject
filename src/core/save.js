@@ -7,6 +7,14 @@ let timer = null;
 let pending = null;
 
 /**
+ * 存档迁移约定：
+ *  - 新增 flag 不需要升版本：loadState 会和 createInitialState 合并，缺字段自动补。
+ *  - 改名 / 删除 flag 或道具 id 时，先像下面的 LEGACY_* 一样把旧值搬过来，
+ *    再升 SAVE_VERSION；只升版本、不写迁移，旧档会被当成损坏直接重开。
+ *  - 迁移只做“旧 → 新”，不要反向写回旧 key。
+ */
+
+/**
  * 旧存档里被当成道具收下的东西：
  *  - flail / beads 现在只作为包里的旧物查看，不再入库
  *  - diary 现在只留在线索栏，道具栏不再保留一份

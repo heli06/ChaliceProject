@@ -11,6 +11,7 @@ import { initScene, renderScene, flashHotspots } from './ui/sceneView.js';
 import { initPanel, renderPanel } from './ui/panel.js';
 import { initModal, openDoc, openShot, openClue, openInspect, openSlangQuiz, openLock, openAlchemy, openTable, closeModal, isModalOpen } from './ui/modal.js';
 import { initAstrolabe, openAstrolabe } from './ui/astrolabe.js';
+import { QUEST } from './data/quests.js';
 import { initToast, toast } from './ui/toast.js';
 import { initPrologue } from './ui/prologue.js';
 import { initEpilogue, playEpilogue } from './ui/epilogue.js';
@@ -34,6 +35,7 @@ import { SLANG_COPY, slangConfirmed } from './data/slang.js';
 import { docOf } from './data/docs.js';
 import { PROLOGUE_LINES } from './data/prologue.js';
 import { MONOLOGUES } from './data/monologues.js';
+import { FLAG } from './core/flags.js';
 
 /* ---------- DOM ---------- */
 const $ = (id) => document.getElementById(id);
@@ -229,7 +231,7 @@ const ctx = {
       // 一周目只让尝一口，吃过按钮就收起来；通关过一次之后才允许连吃三次
       if (!firstEndingDone()) {
         if (store.get().flags.cheeseEaten) return;
-        this.setFlag('cheeseEaten');
+        this.setFlag(FLAG.cheeseEaten);
         audio.play('paper-crush', { volume: 0.35 });
         toast('虽然硬得像石头，但饥饿感还是让你啃下了一层皮。不过和它剩下的体积相比，微不足道。', 'info', 4800);
         this.done('q-cheese');
@@ -241,7 +243,7 @@ const ctx = {
       }
       const n = (Number(store.get().flags.cheeseCount) || 0) + 1;
       if (n < 3) {
-        store.dispatch({ type: 'FLAG', key: 'cheeseCount', value: n });
+        store.dispatch({ type: 'FLAG', key: FLAG.cheeseCount, value: n });
         audio.play('paper-crush', { volume: 0.35 });
         toast(n === 1
           ? '虽然硬得像石头，但饥饿感还是让你啃下了一层皮。不过和它剩下的体积相比，微不足道。'
@@ -254,7 +256,7 @@ const ctx = {
         }
         return;
       }
-      store.dispatch({ type: 'FLAG', key: 'cheeseCount', value: 0 });
+      store.dispatch({ type: 'FLAG', key: FLAG.cheeseCount, value: 0 });
       this.ending({ id: 'cheese' });
       return;
     }
@@ -437,7 +439,7 @@ const ctx = {
 
   /** 第二幕：营门外的圣餐礼。过场，点击推进到石板浮起 */
   enterCommune() {
-    if (this.flag('communionStarted')) return;
+    if (this.flag(FLAG.communionStarted)) return;
     this.beginCutscene();
     this.startWind();
     this.done('q-communion');
@@ -452,7 +454,7 @@ const ctx = {
     ], {
       onDone: () => {
         if (store.get().scene !== 'outside' || store.get().flags.communionStarted) return;
-        this.setFlag('communionStarted');
+        this.setFlag(FLAG.communionStarted);
         this.playEpilogue();
       }
     });
@@ -575,7 +577,7 @@ const ctx = {
       store.dispatch({ type: 'CLUE_SEEN', id: doc.clue });
     }
     if (id === 'kaya-diary' && !s.flags.diaryRead) {
-      this.setFlag('diaryRead');
+      this.setFlag(FLAG.diaryRead);
     }
     // 内心独白：合上纸页之后才浮上来的那几句
     if (id === 'note-jet') setTimeout(() => this.monologue('note-jet'), 300);
@@ -673,7 +675,7 @@ const RECIPES = [
     a: 'touchstone-marked', b: 'acid',
     consume: ['acid'],
     done: 'q-decrypt',
-    flag: 'goldVerified',
+    flag: FLAG.goldVerified,
     msg: '强水淋上去，划痕冒了个泡就没了，石头本身却一点没动。这袋金币是劣货，甚至不是金币。'
   }
 ];
@@ -710,6 +712,13 @@ function tryRecipe(a, b) {
   if (!hit) return false;
   (hit.consume || []).forEach(id => ctx.removeItem(id));
   ctx.acquire({ items: hit.out || [], clues: hit.clues || [], note: hit.msg || '成了。' });
+  // 拼出星盘：早期的“尝试拼装”和杰特的“拼装星盘”都结束；
+  // 如果杰特已经在等，直接接上“用星盘看看时辰”
+  if ((hit.out || []).includes('astrolabe')) {
+    ctx.done(QUEST.tryParts.id);
+    ctx.done(QUEST.parts.id);
+    if (ctx.flag(FLAG.awaitingAstrolabe)) ctx.quest(QUEST.time.id, QUEST.time.text);
+  }
   if (hit.done) ctx.done(hit.done);
   if (hit.flag) ctx.setFlag(hit.flag);
   store.dispatch({ type: 'CLEAR_SLOTS' });
@@ -1015,11 +1024,43 @@ const startGame = () => {
   else flashback.play(playPrologue);
 };
 
+/** 旧档 / 刷新后：按星盘进度补齐或收掉相关任务 */
+function syncAstrolabeQuests() {
+  const s = store.get();
+  const items = s.items || [];
+  const both = items.includes('part-1') && items.includes('part-2');
+  if (s.flags.timeRead) {
+    ctx.done(QUEST.time.id);
+    ctx.done(QUEST.parts.id);
+    ctx.done(QUEST.tryParts.id);
+    return;
+  }
+  if (s.flags.awaitingAstrolabe) {
+    ctx.done(QUEST.tryParts.id);
+    ctx.done(QUEST.time.id);
+    if (items.includes('astrolabe')) {
+      ctx.done(QUEST.parts.id);
+      ctx.quest(QUEST.time.id, QUEST.time.text);
+    } else {
+      const q = both ? QUEST.partsBoth : QUEST.parts;
+      ctx.quest(q.id, q.text);
+    }
+    return;
+  }
+  // 还没到杰特问星盘：清掉旧版本可能留下的正式任务，只保留早期尝试
+  ctx.done(QUEST.time.id);
+  ctx.done(QUEST.parts.id);
+  if (both && !items.includes('astrolabe')) {
+    ctx.quest(QUEST.tryParts.id, QUEST.tryParts.text);
+  }
+}
+
 const continueGame = () => {
   titleOpen = false;
   if (audio.isBgmOn()) audio.preload(bgmPick);
   ctx.audioLoop(store.get());
   const s = store.get();
+  syncAstrolabeQuests();
   if (s.flags.communionStarted) {
     setTimeout(() => ctx.playEpilogue(), 300);
   } else if (s.scene === 'outside' && !s.flags.communionStarted) {
