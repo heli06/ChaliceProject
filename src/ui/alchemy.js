@@ -12,6 +12,7 @@
  */
 import { ART } from './alchemyArt.js';
 import { createFx } from './alchemyFx.js';
+import { hasAchievement } from '../core/meta.js';
 
 let ctx = null;
 let panelEl = null;
@@ -295,9 +296,10 @@ function mount(u) {
   paintHeat(u);
   paintFill(u);
   measure(u);
-  // 不开炉、不操作也会在 90 秒后给一条退路
+  // 玩过一遍（成就为凭）就直接给退路；第一次仍然 90 秒后兜底
   clearTimeout(u.skipTimer);
-  u.skipTimer = setTimeout(() => showSkip(u), 90000);
+  if (hasAchievement('alchemy')) showSkip(u);
+  else u.skipTimer = setTimeout(() => showSkip(u), 90000);
   fx = createFx(u.el.fx);
   fx.resize(u.geo.stageW, u.geo.stageH);
   paintBlow(u);

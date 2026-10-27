@@ -14,6 +14,8 @@
  * 时环：0 点在下、6 点左、12 点上、18 点右（顺时针），指针指到哪就是几点。
  * 右上角留了「跳过」：万一有 bug 或玩不动，直接记下 timeRead，不卡关。
  */
+import { hasAchievement } from '../core/meta.js';
+
 let ctx = null;
 let root = null;
 let solvedCb = null;
@@ -599,7 +601,9 @@ export function openAstrolabe({ onSolved, replay = false } = {}) {
   ctx.play('brass-ring', { volume: 0.35 });
   armHint();
   if (!replayMode) {
-    S.skipTimer = setTimeout(showSkip, 90000);
+    // 玩过一遍（成就为凭）就直接给跳过；第一次仍然 90 秒兜底
+    if (hasAchievement('astrolabe')) showSkip();
+    else S.skipTimer = setTimeout(showSkip, 90000);
   }
 }
 

@@ -16,6 +16,7 @@ import {
   LOCK_COLS, LOCK_ROWS, LOCK_TARGET, LOCK_COLORS,
   LOCK_LEFT, LOCK_IS_GIVEN, LOCK_REVEAL_AFTER
 } from '../data/lock.js';
+import { hasAchievement } from '../core/meta.js';
 
 let ctx = null;
 let panelEl = null;
@@ -47,6 +48,8 @@ export function openLock({ tries = 0, completed = false, onFail, onSolved } = {}
   const colors = Object.entries(LOCK_COLORS);
   const HINT_PLAY = '箱盖凹槽里插着几根染色的铁棍。选一根填进格子，拼成正确的图案。';
   const HINT_DONE = '你已经开过箱子了。想再玩一遍，可以重置。';
+  // 之前解开过（成就作凭据）：这一周目直接给一个开箱入口，不用再拼一遍
+  const canSkip = !completed && hasAchievement('lock');
   const state = {
     cells: completed ? [...LOCK_TARGET] : LOCK_TARGET.map((key, i) => (LOCK_IS_GIVEN(i) ? key : null)),
     fails: tries,
@@ -74,6 +77,7 @@ export function openLock({ tries = 0, completed = false, onFail, onSolved } = {}
             <button class="btn btn--primary" data-act="confirm"${completed ? ' hidden' : ''}>确认完成</button>
             <button class="btn" data-act="undo"${completed ? ' hidden' : ''}>撤销一步</button>
             <button class="btn" data-act="reset">${completed ? '重置' : '重新摆'}</button>
+            <button class="btn" data-act="open"${canSkip ? '' : ' hidden'}>直接开箱</button>
             <button class="btn" data-act="reveal" hidden>查看正确答案</button>
           </div>
         </div>
@@ -237,6 +241,28 @@ export function openLock({ tries = 0, completed = false, onFail, onSolved } = {}
     syncAll();
   }
 
+  /** 锁舌弹开：成功动画 → 收起面板 → 通知场景发东西 */
+  function solveNow() {
+    if (state.done) return;
+    state.done = true;
+    lockEl.classList.add('is-solved');
+    cellEls.forEach((el, i) => {
+      if (!state.cells[i]) return;
+      const row = Math.floor(i / LOCK_COLS);
+      const col = i % LOCK_COLS;
+      el.style.setProperty('--d', String(Math.abs(col - 4) + Math.abs(row - 3)));
+      el.classList.add('is-open');
+    });
+    // 不再展示箱内：锁舌弹开、珠子亮一遍，收起面板，
+    // 由场景层用一句 toast 交代「里面是什么、收进了哪里」
+    ctx.play('lock-open', { volume: 0.6 });
+    say('锁舌弹开了。', 'ok');
+    setTimeout(() => {
+      closeModal();
+      onSolved?.();
+    }, 900);
+  }
+
   /* ---------- 事件 ---------- */
   rodsEl.addEventListener('click', (e) => {
     const btn = e.target.closest('.lock__rod');
@@ -287,29 +313,22 @@ export function openLock({ tries = 0, completed = false, onFail, onSolved } = {}
 
   panelEl.querySelector('[data-act="undo"]').addEventListener('click', doUndo);
 
+  // 玩过一遍的玩家：直接把正确图案摆上，走同一套开箱流程
+  panelEl.querySelector('[data-act="open"]')?.addEventListener('click', () => {
+    if (state.done) return;
+    state.cells = [...LOCK_TARGET];
+    state.undo = [];
+    syncAll();
+    solveNow();
+  });
+
   panelEl.querySelector('[data-act="confirm"]').addEventListener('click', () => {
     if (state.done) return;
     if (state.cells.some((key) => !key)) { say('还有格子空着，请填满图案。'); return; }
     const wrong = [];
     state.cells.forEach((key, i) => { if (key !== LOCK_TARGET[i]) wrong.push(i); });
     if (!wrong.length) {
-      state.done = true;
-      lockEl.classList.add('is-solved');
-      cellEls.forEach((el, i) => {
-        if (!state.cells[i]) return;
-        const row = Math.floor(i / LOCK_COLS);
-        const col = i % LOCK_COLS;
-        el.style.setProperty('--d', String(Math.abs(col - 4) + Math.abs(row - 3)));
-        el.classList.add('is-open');
-      });
-      // 不再展示箱内：锁舌弹开、珠子亮一遍，收起面板，
-      // 由场景层用一句 toast 交代「里面是什么、收进了哪里」
-      ctx.play('lock-open', { volume: 0.6 });
-      say('锁舌弹开了。', 'ok');
-      setTimeout(() => {
-        closeModal();
-        onSolved?.();
-      }, 900);
+      solveNow();
       return;
     }
 
