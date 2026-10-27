@@ -82,13 +82,14 @@ export const SLANG_COPY = {
   tagRecorded: '黑话 · 已记下',
   tagSolved: '黑话 · 已确认',
   tagTable: '黑话 · 对照表',
-  ask: '先记下你的判断。不用急着确定对错，之后在对照表里通读。',
+  ask: '请判断这个词语的含义。不用怕选错，可以在【道具-黑话对照表】重新判断',
   wrong: '不对，再想想。真相也许在这里，也许在别处。',
   unsolved: '这是营里的黑话。点一下，先记下你的判断。',
   retryBtn: '改一改它指什么',
   tableIncomplete: '不完整的黑话对照表',
   tableComplete: '完整的黑话对照表',
   tablePending: '未填',
+  tableLocked: '还没在文书里遇到过这个词。',
   tableRecorded: '已记下',
   tableConfirmed: '已确认',
   tableAll: '九条黑话都确认了。营里的话，现在难不住你。',
@@ -111,6 +112,9 @@ export const slangId = (word) => `kw:${word}`;
 /** 玩家先记下的解释；不等于正确答案 */
 export const slangGuess = (state, word) => state?.slangGuesses?.[word] || null;
 export const slangFilled = (state, word) => !!slangGuess(state, word);
+/** 在原文里点过词，或已经记下解释；用于对照表是否允许露出词名 */
+export const slangEncountered = (state, word) =>
+  !!slangGuess(state, word) || !!(state?.seenClues || []).includes(slangId(word));
 export const slangFilledList = (state) => SLANG_ORDER.filter(w => slangFilled(state, w));
 export const slangAllFilled = (state) => slangFilledList(state).length === SLANG_ORDER.length;
 

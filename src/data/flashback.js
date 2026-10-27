@@ -10,6 +10,9 @@ export const FLASHBACK = {
     '车得推回去。'
   ],
   push: '车得推回去。',
+  pushDone: '车堵住了缺口。',
+  charge: '马蹄声压到车阵前。',
+  horseDown: '战马一头栽进泥里。',
   shield: '对面有个人从死马底下爬出来，举着一面红底的盾。半只灰狼，露着牙。',
   shieldRed: '红底的盾',
   seen: '你见过这面盾。',

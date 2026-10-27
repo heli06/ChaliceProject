@@ -1316,6 +1316,41 @@
   gap: .55cqh;
   margin: 0 0 1em;
 }
+
+/* 对照表：纸页固定高度，九条词条单独滚动，底部通读按钮固定留在纸页内 */
+.sheet[data-single="true"].sheet--slang-table {
+  height: 84cqh;
+  max-height: 84cqh;
+}
+.sheet[data-single="true"].sheet--slang-table .sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.sheet--slang-table .slang-table {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin-bottom: .8em;
+  padding-right: .45em;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(80, 58, 30, .3) transparent;
+  overscroll-behavior: contain;
+}
+.sheet--slang-table .slang-table__row {
+  flex: 0 0 auto;
+}
+.sheet--slang-table .sheet__tag,
+.sheet--slang-table .slang-table__status,
+.sheet--slang-table .slang-table__hint,
+.sheet--slang-table .sheet__acts {
+  flex: 0 0 auto;
+}
+.sheet--slang-table .sheet__acts {
+  margin-top: .8em;
+}
 .slang-table__row {
   display: grid;
   grid-template-columns: minmax(6.5em, .8fr) minmax(0, 1.5fr) auto;
@@ -1350,13 +1385,16 @@
   letter-spacing: .08em;
   color: #8a6a2e;
 }
-.slang-table__row small {
-  grid-column: 1 / -1;
-  font-size: .76em;
-  color: rgba(91, 69, 38, .65);
-}
 .slang-table__row.is-filled {
   background: rgba(200, 163, 90, .12);
+}
+.slang-table__row.is-unknown {
+  color: rgba(70, 52, 28, .72);
+  border-style: dashed;
+}
+.slang-table__row.is-unknown b {
+  color: #8a6a2e;
+  letter-spacing: 0;
 }
 .slang-table__row:disabled {
   cursor: default;

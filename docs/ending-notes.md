@@ -236,6 +236,7 @@ python tools/ending_e2e.py --shots
 ## 14. 黑话对照表：先假说，整表通读（2026-10-27）
 
 - **状态**：`state.slangGuesses` 存每条假说；`state.slangConfirmed` 是整表通读结果。单条只显示「未填 / 已记下」，不显示对错；九条填满后整表为「待译读」，通读通过后全部变「已确认」。
+- **未遇到不剧透**：`slangEncountered` 认 `slangGuesses` 或 `seenClues['kw:词']`；没在原文点过的词在对照表显示「？」，点击只 toast「还没在文书里遇到过这个词」，不会打开编辑框暴露词名。遇到但未选解释时词名可见、状态仍为「未填」。
 - **不再即时判定**：点词选解释后只记入对照表，不显示正确/错误；第一次记录时把 `slang-table` 收进道具栏，避免猜错后没地方改。
 - **编辑入口**：`openTable()` 的每一行可点击，进入 `openSlangQuiz(word, { returnToTable: true })`；编辑框内嵌 `SLANG[word].source` 和 `context`。原文里的词也仍可点，作为快捷编辑入口；主入口是对照表。
 - **通读**：九条填满后「通读对照表」；失败只给错误数量，第二次附出处文档，第三次提示回原文，不标具体错词。通过后 dispatch `CONFIRM_SLANG`，并给所有 `kw:` 写 solved（供正文释义和旧逻辑）。

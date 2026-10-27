@@ -212,5 +212,5 @@ python tools/alchemy_e2e.py --shots      # 顺带存图到 tools/_qc/alchemy-*.p
 
 - `?dev=alchemy` 会跳过标题页、开场闪回和新独白，所以炼金回归不等待开场；这是有意的调试行为。
 - 正式 BGM 改为 `bgm-cathedral` 80 kbps；点「开始」预热 BGM，进内帐预热圣咏和 `jet.webp`。炼金回归里的 `bgm-cathedral.mp3 vol=0.11` 仍然是正常断言。
-- `dist/` 现在约 6.4MB；背景 / 立绘 / 拼图优先 WebP，fallback 已压缩；炼金台资源不受影响；新增的闪回音效来自 Lumimaker 免费音效库。
+- `dist/` 现在约 6.7MB；背景 / 立绘 / 拼图优先 WebP，fallback 已压缩；炼金台资源不受影响；新增的闪回音效来自 Lumimaker 免费音效库与 SFXMint CC0 弓箭。
 - 最终回归：`alchemy_e2e` 的 main / recipe / skip / close 全过；`alchemy_e2e --mobile` 在 844×390 也全过（手机只测 × / Esc 关闭，遮罩路径留给桌面）；`ending_e2e -c gate` 也通过。

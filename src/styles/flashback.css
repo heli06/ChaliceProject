@@ -31,11 +31,70 @@
 .flash__stage {
   position: absolute;
   inset: 0;
+  z-index: 1;
   display: grid;
   place-items: center;
   padding: max(4svh, env(safe-area-inset-top)) 4vw max(4svh, env(safe-area-inset-bottom));
   transform: translateX(var(--shake, 0px));
 }
+
+/* 闪回的极简视觉标点：尘土、硝烟、枪火、红边 */
+.flash__fx {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.flash__dust,
+.flash__smoke,
+.flash__flash,
+.flash__danger {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.flash__dust {
+  background:
+    radial-gradient(ellipse at 18% 76%, rgba(160, 112, 62, .18), transparent 22%),
+    radial-gradient(ellipse at 78% 78%, rgba(146, 95, 45, .14), transparent 20%),
+    radial-gradient(ellipse at 50% 90%, rgba(112, 76, 38, .12), transparent 30%);
+  filter: blur(2px);
+  transform: translateY(5%);
+}
+.flash.is-charge .flash__dust {
+  opacity: 1;
+  animation: flash-dust 4.8s linear infinite;
+}
+
+.flash__flash {
+  background:
+    radial-gradient(ellipse at 50% 46%, rgba(255, 236, 175, .84), rgba(213, 117, 38, .28) 24%, transparent 58%);
+  mix-blend-mode: screen;
+}
+.flash.is-fire .flash__flash {
+  animation: flash-fire .48s ease-out both;
+}
+
+.flash__smoke {
+  background:
+    radial-gradient(ellipse at 48% 52%, rgba(196, 190, 174, .2), transparent 48%),
+    linear-gradient(180deg, transparent 30%, rgba(126, 118, 103, .12) 58%, transparent 88%);
+  filter: blur(8px);
+}
+.flash.is-smoke .flash__smoke {
+  animation: flash-smoke 2.4s ease-out both;
+}
+
+.flash__danger {
+  background:
+    radial-gradient(ellipse at center, transparent 32%, rgba(92, 8, 4, .14) 58%, rgba(70, 4, 2, .46) 100%);
+  transition: opacity .55s linear;
+}
+.flash.is-danger .flash__danger { opacity: 1; }
 
 .flash__line {
   width: min(38em, 84vw);
@@ -48,8 +107,8 @@
   text-align: center;
   color: #f2ede2;
   transition: opacity .5s linear, filter .5s linear;
-  animation: flash-jitter .22s steps(2) infinite;
 }
+.flash__line.is-shake { animation: flash-jitter .2s steps(2) 2; }
 .flash__line.is-out { opacity: 0; }
 
 .flash__line--mud { white-space: pre-line; }
@@ -62,7 +121,7 @@
 
 /* 第二幕：同一行起步于画面下方，按住才升到正中 */
 .flash__line--push {
-  --travel: 30svh;
+  --travel: 19svh;
   position: absolute;
   left: 50%;
   top: 50%;
@@ -71,12 +130,32 @@
   display: grid;
   place-items: center;
   pointer-events: none;   /* 只有 .flash__half 的文字可以按住 */
-  /* p=0 时中心在 80svh（整行可见），p=1 时升到屏幕正中 */
+  /* p=0 时中心在约 69svh，p=1 时升到屏幕正中；不再从最底边起 */
   transform: translate(-50%, calc(-50% + (1 - var(--p, 0)) * var(--travel)));
-  filter: blur(calc((1 - var(--p, 0)) * .1em));
-  opacity: calc(.65 + var(--p, 0) * .35);
+  filter: blur(calc((1 - var(--p, 0)) * .07em));
+  opacity: calc(.72 + var(--p, 0) * .28);
   transition: none;
   animation: none;
+}
+
+/* 推车进度：不抢字，只在文字下方留一条很细的铜色受力线 */
+.flash__prog {
+  position: absolute;
+  left: 50%;
+  bottom: -1.2em;
+  width: min(18em, 62vw);
+  height: 1px;
+  transform: translateX(-50%);
+  background: rgba(200, 163, 90, .16);
+  overflow: hidden;
+}
+.flash__prog i {
+  display: block;
+  width: calc(var(--p, 0) * 100%);
+  height: 100%;
+  background: linear-gradient(90deg, rgba(200, 163, 90, .2), rgba(224, 184, 105, .9));
+  box-shadow: 0 0 8px rgba(200, 163, 90, .35);
+  transition: width .08s linear;
 }
 .flash__half {
   grid-area: 1 / 1;        /* 两半叠在同一行，避免看起来像两行字 */
@@ -95,17 +174,30 @@
 }
 
 /* 第三幕：红底的盾 / 你见过这面盾 */
+.flash__line--charge,
+.flash__line--horse,
 .flash__line--shield,
 .flash__line--seen,
 .flash__line--hammer,
 .flash__line--black {
   opacity: 0;
 }
+.flash__line--charge.is-in,
+.flash__line--horse.is-in,
 .flash__line--shield.is-in,
 .flash__line--seen.is-in,
 .flash__line--hammer.is-in,
 .flash__line--black.is-in {
   opacity: 1;
+}
+.flash__line--charge {
+  font-size: clamp(20px, 3svh, 32px);
+  transition: opacity .8s linear;
+}
+.flash__line--horse {
+  font-size: clamp(20px, 3svh, 32px);
+  color: rgba(242, 237, 226, .82);
+  transition: opacity .8s linear;
 }
 .flash__line--shield {
   font-size: clamp(19px, 2.75svh, 30px);
@@ -193,6 +285,21 @@
   50% { transform: translate(calc(.055 * var(--fx-u)), calc(-.055 * var(--fx-u))); }
   100% { transform: translate(0, 0); }
 }
+@keyframes flash-dust {
+  0% { transform: translate(0, 6%); opacity: .55; }
+  50% { opacity: 1; }
+  100% { transform: translate(1.5%, -5%); opacity: .55; }
+}
+@keyframes flash-fire {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes flash-smoke {
+  0% { opacity: 0; }
+  18% { opacity: .75; }
+  100% { opacity: 0; }
+}
 @keyframes flash-breathe {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.06); }
@@ -233,9 +340,14 @@
 
 @media (prefers-reduced-motion: reduce) {
   .flash__line,
+  .flash__line.is-shake,
   .flash__word.is-breathing { animation: none; }
   .flash__line.is-sinking { transition: opacity 1.2s linear; filter: none; }
   .flash__line--push { filter: none; }
+  .flash.is-charge .flash__dust { animation: none; opacity: .35; }
+  .flash.is-fire .flash__flash { animation: none; opacity: .35; }
+  .flash.is-smoke .flash__smoke { animation: none; opacity: .2; }
+  .flash__danger { transition: none; }
 }
 
 /* ---------- 内帐醒来后的伤口红边（整页） ---------- */

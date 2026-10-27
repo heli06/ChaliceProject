@@ -7,7 +7,7 @@
  */
 import {
   SLANG_ORDER, SLANG_COPY, slangEntry, slangGuess, slangFilledList,
-  slangConfirmed, slangSolved
+  slangEncountered, slangConfirmed, slangSolved
 } from './slang.js';
 
 /** 黑话对照表的 id（现在是道具，不是线索；旧档迁移也认这个 id） */
@@ -155,11 +155,12 @@ export function slangTableClue(state) {
   const showSources = left > 0 && left <= 3;
   const rows = SLANG_ORDER.map(w => {
     const guess = slangGuess(state, w);
+    const seen = slangEncountered(state, w);
     if (guess) {
       return `<b>${w}</b> —— ${guess} · ${complete ? SLANG_COPY.tableConfirmed : SLANG_COPY.tableRecorded}`;
     }
     const source = showSources ? slangSourceLabel(w, state) : '';
-    return `<b>？</b> —— ${SLANG_COPY.tablePending}${source ? ` · ${source}` : ''}`;
+    return `<b>${seen ? w : '？'}</b> —— ${SLANG_COPY.tablePending}${source ? ` · ${source}` : ''}`;
   });
   const tail = complete ? SLANG_COPY.tableAll : SLANG_COPY.tableLeft(left);
   return {

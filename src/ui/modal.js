@@ -3,7 +3,7 @@ import { docOf, docTitle } from '../data/docs.js';
 import { clueView, slangTableClue, slangSourceLabel, SLANG_TABLE_ID } from '../data/clues.js';
 import {
   SLANG_ORDER, SLANG_COPY, slangEntry, slangSolved, slangGuess,
-  slangAllFilled, slangConfirmed, slangWrongList
+  slangAllFilled, slangEncountered, slangConfirmed, slangWrongList
 } from '../data/slang.js';
 import { iconOf } from '../data/items.js';
 import { initAlchemy, stopAlchemy } from './alchemy.js';
@@ -500,19 +500,22 @@ export function openTable() {
   const status = confirmed ? SLANG_COPY.tableConfirmed : all ? '待译读' : `未完成 ${filled} / ${SLANG_ORDER.length}`;
   const rows = SLANG_ORDER.map((word) => {
     const guess = slangGuess(ctx.state, word);
+    const seen = slangEncountered(ctx.state, word);
     const source = !guess && remaining <= 3 ? slangSourceLabel(word, ctx.state) : '';
-    return `<button class="slang-table__row${guess ? ' is-filled' : ''}" type="button" data-slang="${word}"${confirmed ? ' disabled' : ''}>
-      <b>${word}</b>
-      <span>${guess || SLANG_COPY.tablePending}</span>
-      <em>${confirmed ? SLANG_COPY.tableConfirmed : guess ? SLANG_COPY.tableRecorded : SLANG_COPY.tablePending}</em>
-      ${source ? `<small>${source}</small>` : ''}
+    // 没在原文里点过、也没记下解释的词，连词名都不能露出来
+    const unknown = !seen;
+    const attrs = unknown ? 'data-locked="1"' : `data-slang="${word}"`;
+    return `<button class="slang-table__row${guess ? ' is-filled' : ''}${unknown ? ' is-unknown' : ''}" type="button" ${attrs}${confirmed ? ' disabled' : ''}>
+      <b>${unknown ? '？' : word}</b>
+      <span>${guess || `${SLANG_COPY.tablePending}${source ? ` · ${source}` : ''}`}</span>
+      <em>${confirmed ? SLANG_COPY.tableConfirmed : guess ? SLANG_COPY.tableRecorded : ''}</em>
     </button>`;
   }).join('');
 
   ctx.play('doc-open', { volume: 0.45 });
   panelEl.dataset.kind = 'reader';
   panelEl.innerHTML = `
-    <div class="sheet" data-single="true">
+    <div class="sheet sheet--slang-table" data-single="true">
       <button class="sheet__close" aria-label="关闭">×</button>
       <h2 class="sheet__title">${table.name}</h2>
       <div class="sheet__rule"></div>
@@ -522,7 +525,7 @@ export function openTable() {
         <div class="slang-table">${rows}</div>
         ${confirmed
           ? `<p class="slang-table__hint">${SLANG_COPY.tableAll}</p>`
-          : `<p class="slang-table__hint">${all ? '点击词条可以修改；确认无误后通读整张表。' : '点击词条先记下解释；九条都填好后才能通读。'}</p>
+          : `<p class="slang-table__hint">${all ? '点击词条，可以更改先前对词条含义的判断。' : '点击词条，可以更改先前对词条含义的判断。'}</p>
              <div class="sheet__acts">
                <button class="btn btn--primary" type="button" data-act="read"${all ? '' : ' disabled'}>
                  ${all ? SLANG_COPY.tableRead : SLANG_COPY.tableNeedFill(remaining)}
@@ -536,6 +539,12 @@ export function openTable() {
     btn.addEventListener('click', () => {
       if (confirmed) return;
       openSlangQuiz(btn.dataset.slang, { returnToTable: true });
+    });
+  });
+  panelEl.querySelectorAll('[data-locked]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (confirmed) return;
+      ctx.toast(SLANG_COPY.tableLocked, 'info', 2600);
     });
   });
 
