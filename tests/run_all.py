@@ -22,6 +22,7 @@ TESTS = [
     ("bad_endings_burn", test_flows.test_bad_endings_and_burn_return),
     ("night_lesson_refresh", test_flows.test_night_lesson_refresh),
     ("archive", test_flows.test_archive_after_first_ending),
+    ("slang_sheets", test_flows.test_slang_sheets_layout),
     ("alchemy_skip", test_flows.test_alchemy_skip_with_achievement),
     ("compact_lock_table", test_flows.test_compact_lock_and_table),
 ]

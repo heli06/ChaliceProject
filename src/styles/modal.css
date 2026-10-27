@@ -1312,10 +1312,11 @@
 
 /* 对照表：可点的词条 / 假说 / 整表状态 */
 .slang-table__status {
-  margin: 0 0 .8em;
+  margin: 0;
   font-family: var(--font-serif);
-  font-size: 1.1em;
+  font-size: max(.9cqw, 13px);
   letter-spacing: .12em;
+  white-space: nowrap;
   color: #8c2a1e;
 }
 .slang-table {
@@ -1358,6 +1359,11 @@
 }
 .sheet--slang-table .sheet__acts {
   margin-top: .8em;
+  /* 状态和按钮同一行：状态在左，动作在右 */
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .6em;
 }
 .slang-table__row {
   display: grid;
@@ -1624,4 +1630,28 @@
   }
 
   .sheet--slang-table .sheet__tag { display: none; }
+}
+
+/* 黑话问答：单页纸页默认不滚，选项多时最后一个会被纸页下沿裁掉 */
+.sheet[data-single="true"].sheet--slang-quiz .sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: .8em;
+}
+
+@container (max-height: 420px) {
+  .sheet[data-single="true"].sheet--slang-quiz {
+    height: 92cqh;
+    max-height: 92cqh;
+  }
+
+  .sheet--slang-quiz .sheet__tag { display: none; }
+  .sheet--slang-quiz .quiz__ask { margin-bottom: .9em; }
+  .sheet--slang-quiz .quiz__opts { gap: .5cqh; margin-bottom: .8em; }
+  .sheet--slang-quiz .quiz__opt {
+    min-height: 40px;
+    padding: .6cqh .9cqw;
+  }
 }

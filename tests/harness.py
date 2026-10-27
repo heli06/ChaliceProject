@@ -143,6 +143,12 @@ def enter(page, timeout=1500):
         else:
             page.click("#title-start")
         page.wait_for_timeout(timeout)
+        # 标题淡出是 680ms，整机负载高时可能更晚；等它真正 hidden，
+        # 否则后续点抽屉会被还盖在上面的标题层吞掉。
+        try:
+            page.wait_for_selector("#title", state="hidden", timeout=5000)
+        except Exception:
+            pass
 
 
 def saved(page):
@@ -166,7 +172,8 @@ def wait_for(page, selector, timeout=6000, poll=100):
 
 def open_panel(page, tab="items"):
     page.click(f'.dock__btn[data-open="{tab}"]')
-    page.wait_for_timeout(350)
+    page.wait_for_function("() => document.querySelector('#panel')?.dataset.open === 'true'", timeout=5000)
+    page.wait_for_timeout(250)
 
 
 def close_panel(page):
@@ -175,11 +182,12 @@ def close_panel(page):
 
 
 def select_item(page, text):
+    page.wait_for_selector(f'.card:has-text("{text}")', timeout=5000)
     page.evaluate(
         "t => { const c=[...document.querySelectorAll('.card')].find(x=>x.textContent.includes(t)); if(c)c.click(); }",
         text,
     )
-    page.wait_for_timeout(280)
+    page.wait_for_timeout(350)
 
 
 def use_item(page, text, action="食用"):

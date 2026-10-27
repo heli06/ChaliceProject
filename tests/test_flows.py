@@ -356,6 +356,83 @@ def test_archive_after_first_ending(browser):
         ctx.close()
 
 
+def test_slang_sheets_layout(browser):
+    st = make_state(
+        scene="outer",
+        items=["slang-table"],
+        clues=["kaya-diary"],
+        read=["kaya-diary"],
+        seenClues=["kaya-diary", "kw:老酒囊"],
+        keywords=["老酒囊"],
+        flags={"outerLit": True},
+        selected="slang-table",
+    )
+    for w, h in [(1600, 900), (844, 390), (540, 233)]:
+        ctx, page, errs = open_page(browser, st=st, viewport=(w, h))
+        try:
+            enter(page)
+            open_panel(page)
+            page.wait_for_selector('[data-table="1"]', timeout=4000)
+            page.evaluate("() => document.querySelector('[data-table=\"1\"]')?.click()")
+            page.wait_for_selector(".sheet--slang-table", timeout=4000)
+            page.wait_for_timeout(250)
+            info = page.evaluate(
+                """() => {
+                  const s = document.querySelector('.slang-table__status');
+                  const a = document.querySelector('.sheet__acts');
+                  const sh = document.querySelector('.sheet').getBoundingClientRect();
+                  return { inActs: !!(s && a && a.contains(s)),
+                           rows: document.querySelectorAll('.slang-table__row').length,
+                           sheetBottom: Math.round(sh.bottom) };
+                }"""
+            )
+            assert info["inActs"], f"{w}x{h} 状态没有移到底部动作条"
+            assert info["rows"] == 9, f"{w}x{h} 对照表行数不对"
+            page.evaluate("() => { const b=document.querySelector('.sheet__body'); if(b) b.scrollTop=b.scrollHeight; }")
+            page.wait_for_timeout(200)
+            footer = page.evaluate(
+                """() => {
+                  const s = document.querySelector('.slang-table__status').getBoundingClientRect();
+                  const a = document.querySelector('.sheet__acts').getBoundingClientRect();
+                  const sh = document.querySelector('.sheet').getBoundingClientRect();
+                  return { status: {t:Math.round(s.top), b:Math.round(s.bottom)},
+                           acts: {t:Math.round(a.top), b:Math.round(a.bottom)},
+                           sheetBottom: Math.round(sh.bottom), vh: innerHeight };
+                }"""
+            )
+            assert footer["acts"]["b"] <= footer["sheetBottom"] + 1, f"{w}x{h} 底部动作条超出纸页"
+            assert footer["status"]["b"] <= footer["vh"] + 1, f"{w}x{h} 状态不可见"
+
+            page.evaluate("() => document.querySelector('[data-slang=\"老酒囊\"]')?.click()")
+            page.wait_for_selector(".sheet--slang-quiz", timeout=4000)
+            page.wait_for_timeout(250)
+            quiz = page.evaluate(
+                """() => {
+                  const sh = document.querySelector('.sheet--slang-quiz')?.getBoundingClientRect();
+                  const body = document.querySelector('.sheet--slang-quiz .sheet__body');
+                  return { open: !!sh, overflow: body && getComputedStyle(body).overflowY,
+                           scroll: body && [body.scrollHeight, body.clientHeight],
+                           sheetBottom: sh && Math.round(sh.bottom) };
+                }"""
+            )
+            assert quiz["open"], f"{w}x{h} 黑话问答没有打开"
+            assert quiz["overflow"] == "auto", f"{w}x{h} 黑话问答正文不可滚"
+            page.evaluate("() => { const b=document.querySelector('.sheet--slang-quiz .sheet__body'); b.scrollTop=b.scrollHeight; }")
+            page.wait_for_timeout(200)
+            last = page.evaluate(
+                """() => {
+                  const l = document.querySelector('.sheet--slang-quiz [data-opt="2"]').getBoundingClientRect();
+                  const sh = document.querySelector('.sheet--slang-quiz').getBoundingClientRect();
+                  return { bottom: Math.round(l.bottom), sheetBottom: Math.round(sh.bottom), vh: innerHeight };
+                }"""
+            )
+            assert last["bottom"] <= last["sheetBottom"] + 1, f"{w}x{h} 最后一个选项仍被纸页裁掉"
+            assert last["bottom"] <= last["vh"] + 1, f"{w}x{h} 最后一个选项在屏幕外"
+            assert_clean(errs)
+        finally:
+            ctx.close()
+
+
 def test_alchemy_skip_with_achievement(browser):
     # 玩过（有成就）→ 一进炉就有跳过；跳过拿强水，但不重复给成就
     meta = make_meta(achievements={"alchemy": True}, seen={"flashback": True, "prologue": True})

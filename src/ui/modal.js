@@ -533,17 +533,18 @@ export function openTable() {
       <div class="sheet__rule"></div>
       <div class="sheet__body">
         <p class="sheet__tag">${SLANG_COPY.tagTable}</p>
-        <p class="slang-table__status">${status}</p>
         <div class="slang-table">${rows}</div>
         ${confirmed
           ? `<p class="slang-table__hint">${SLANG_COPY.tableAll}</p>
-             ${ctx.state.read?.includes('cipher-2')
-               ? `<div class="sheet__acts">
-                    <button class="btn" type="button" data-act="cipher2">打开密信二</button>
-                  </div>`
-               : ''}`
-          : `<p class="slang-table__hint">${all ? '点击词条，可以更改先前对词条含义的判断。' : '点击词条，可以更改先前对词条含义的判断。'}</p>
              <div class="sheet__acts">
+               <p class="slang-table__status">${status}</p>
+               ${ctx.state.read?.includes('cipher-2')
+                 ? `<button class="btn" type="button" data-act="cipher2">打开密信二</button>`
+                 : ''}
+             </div>`
+          : `<p class="slang-table__hint">点击词条，可以更改先前对词条含义的判断。</p>
+             <div class="sheet__acts">
+               <p class="slang-table__status">${status}</p>
                <button class="btn btn--primary" type="button" data-act="read"${all ? '' : ' disabled'}>
                  ${all ? SLANG_COPY.tableRead : SLANG_COPY.tableNeedFill(remaining)}
                </button>
@@ -617,7 +618,7 @@ export function openSlangQuiz(word, { returnToTable = false } = {}) {
   ctx.dispatch({ type: 'CLUE_SEEN', id: `kw:${word}` });
   panelEl.dataset.kind = 'reader';
   panelEl.innerHTML = `
-    <div class="sheet" data-single="true">
+    <div class="sheet sheet--slang-quiz" data-single="true">
       <button class="sheet__close" aria-label="关闭">×</button>
       <h2 class="sheet__title">黑话「${word}」</h2>
       <div class="sheet__rule"></div>

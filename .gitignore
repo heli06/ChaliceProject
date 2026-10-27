@@ -26,4 +26,5 @@ desktop.ini
 .codebuddy/
 .workbuddy/
 
-.promo
+# 宣传素材（本地维护，不入库）
+promo/
