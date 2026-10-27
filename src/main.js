@@ -21,7 +21,7 @@ import { initArchive, openArchive, closeArchive, isArchiveOpen } from './ui/arch
 import { ENDINGS, ENDING_ORDER } from './data/endings.js';
 import {
   unlockEnding as metaUnlockEnding, unlockAchievement as metaUnlockAchievement,
-  hasEnding, hasAchievement, clearMeta, firstEndingDone
+  hasEnding, hasAchievement, clearMeta, firstEndingDone, markSeen
 } from './core/meta.js';
 import { initAchievementToast, showAchievementToast } from './ui/achievementToast.js';
 import {
@@ -73,6 +73,13 @@ const saved = loadState();
 const jumped = applyDevJump(params.get('dev'));
 // ?autostart=1：清档重开后跳过标题页，直接进开场
 const autostart = params.get('autostart') === '1';
+
+// 老玩家没有 seen 记录：通关过就说明开场两段都看过，补上标记，
+// 免得更新后第一次重开又把「跳过」藏起来。
+if (firstEndingDone()) {
+  markSeen('flashback');
+  markSeen('prologue');
+}
 const store = createStore(jumped || saved || createInitialState());
 const isNewGame = !saved && !jumped;
 /** 开场独白期间不放 BGM；独白完全退场后才起 */

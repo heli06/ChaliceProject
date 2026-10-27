@@ -4,6 +4,7 @@
  */
 import * as audio from '../core/audio.js';
 import { FLASHBACK } from '../data/flashback.js';
+import { hasSeen, markSeen } from '../core/meta.js';
 
 const HOLD_SECONDS = 3.0;      // 从底边完全顶出所需的按住时长
 const RELEASE_PER_SEC = 0.30;  // 松手后每秒回落
@@ -255,6 +256,8 @@ export function play(cb) {
   cleanup();
   onDone = cb || (() => {});
   active = true;
+  // 第一次游玩不给跳过：这段是教学兼开场，得先完整经历一遍
+  skip.hidden = !hasSeen('flashback');
   root.hidden = false;
   void root.offsetWidth;
   root.classList.add('is-on');
@@ -684,6 +687,7 @@ function cleanup() {
 
 function finish() {
   if (!active) return;
+  markSeen('flashback');
   const cb = onDone;
   // 先停在黑帧上，让独白在下面显示出来，再收掉闪回，避免内帐露一帧
   active = false;

@@ -4,7 +4,7 @@
  */
 export const META_KEY = 'chalice.ch1.meta.v1';
 
-const empty = () => ({ endings: {}, achievements: {}, firstEnding: false });
+const empty = () => ({ endings: {}, achievements: {}, firstEnding: false, seen: {} });
 
 export function loadMeta() {
   try {
@@ -14,7 +14,8 @@ export function loadMeta() {
     return {
       endings: (data && data.endings) || {},
       achievements: (data && data.achievements) || {},
-      firstEnding: !!(data && data.firstEnding)
+      firstEnding: !!(data && data.firstEnding),
+      seen: (data && data.seen) || {}
     };
   } catch {
     return empty();
@@ -49,3 +50,16 @@ export function unlockAchievement(id) {
 export const hasEnding = (id) => !!loadMeta().endings[id];
 export const hasAchievement = (id) => !!loadMeta().achievements[id];
 export const firstEndingDone = () => !!loadMeta().firstEnding;
+
+/**
+ * 演出是否看过一次（跨周目）。第一次游玩时用来藏掉「跳过」，
+ * 之后再开新档才把跳过按钮放出来。
+ */
+export const hasSeen = (key) => !!loadMeta().seen[key];
+
+export function markSeen(key) {
+  const meta = loadMeta();
+  if (meta.seen[key]) return;
+  meta.seen = { ...meta.seen, [key]: true };
+  saveMeta(meta);
+}

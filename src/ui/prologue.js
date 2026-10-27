@@ -5,6 +5,8 @@
  * 右上角「跳过」是明确操作，随时可用。
  */
 
+import { hasSeen, markSeen } from '../core/meta.js';
+
 let root, linesEl, skipBtn;
 let done = null;
 let ready = false;      // 所有文字是否已经展示完
@@ -39,6 +41,7 @@ export function initPrologue(r) {
   function close(force) {
     if (!done) return;
     if (!force && !ready) return;
+    markSeen('prologue');   // 看过一次，下次开新档才给跳过
     const cb = done;
     done = null;
     ready = false;
@@ -66,6 +69,8 @@ export function initPrologue(r) {
 
     root.classList.remove('is-out');
     root.hidden = false;
+    // 第一次游玩不给跳过；看过一次之后才放出右上角按钮
+    skipBtn.hidden = !hasSeen('prologue');
     linesEl.innerHTML = '';
 
     copy.forEach((text, i) => {
