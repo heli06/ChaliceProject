@@ -82,10 +82,10 @@ async function main() {
   );
   await copy('assets/audio/CREDITS.md');
 
-  // Netlify Drop 直接拖 dist/ 时也能拿到缓存头；Git 部署由 netlify.toml 管
+  // Netlify Drop 直接拖 dist/ 时也能拿到缓存头；Git 部署由 netlify.toml 管。
+  // 资源文件名没有内容 hash，不能长缓存：否则换了图 / 音频，老玩家一周内还看旧文件。
   await writeFile(
     path.join(DIST, '_headers'),
-    '/assets/*\n  Cache-Control: public, max-age=604800, stale-while-revalidate=86400\n\n' +
     '/*\n  Cache-Control: no-cache\n'
   );
 

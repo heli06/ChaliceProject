@@ -2,12 +2,8 @@
   command = "npm run build"
   publish = "dist"
 
-# 图片 / 音频走 CDN 缓存；HTML / JS / CSS 没有 hash，保持重新验证
-[[headers]]
-  for = "/assets/*"
-  [headers.values]
-    Cache-Control = "public, max-age=604800, stale-while-revalidate=86400"
-
+# 资源文件名没有内容 hash（assets/ 下也是原名），所以全部走重新验证，
+# 否则换了图 / 音频，老玩家在缓存过期前还是会拿到旧文件。
 [[headers]]
   for = "/*"
   [headers.values]
