@@ -341,7 +341,8 @@ export const SCENES = {
               ...(has('flail') ? [] : [{ id: 'flail', label: '断掉的连枷', icon: 'flail', removeOnTake: true }]),
               { id: 'beads', label: '木念珠', icon: 'beads', taken: has('beads') },
               { id: 'iou', label: '一张折起来的欠条', icon: 'note', taken: has('iou') },
-              { id: 'alchemy-kit-partial', label: '炼金工具箱', icon: 'kit', taken: has('alchemy-kit-partial') },
+              // 拼成完整工具箱之后，包裹里那只就算收过了，别再让它变成可点的空壳
+              { id: 'alchemy-kit-partial', label: '炼金工具箱', icon: 'kit', taken: has('alchemy-kit-partial') || has('alchemy-kit') },
               { id: 'ledger', label: brenkName(ctx.state, '账本'), icon: 'note', taken: has('ledger') },
               { id: 'part-1', label: '奇怪的零件一', icon: 'parts', taken: has('part-1') || ctx.has('astrolabe') },
               { id: 'part-2', label: '奇怪的零件二', icon: 'astrolabe', taken: has('part-2') || ctx.has('astrolabe') },
@@ -369,6 +370,11 @@ export const SCENES = {
                   ctx.pulseDock('clues');
                   break;
                 case 'alchemy-kit-partial':
+                  // 兜底：就算行状态没刷新，也不该凭空再发一只没用的半套
+                  if (ctx.has('alchemy-kit')) {
+                    ctx.toast('这套工具箱已经拼完整了，包裹里只剩个空壳。', 'info', 3000);
+                    break;
+                  }
                   ctx.acquire({
                     items: ['alchemy-kit-partial'],
                     note: '套装收进道具栏。石杵、药瓶、收集瓶，一件件归了位。',

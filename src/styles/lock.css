@@ -322,3 +322,50 @@
   .lock__actions .btn--primary { grid-column: 1 / -1; }
   .lock__rod { font-size: max(.86cqw, 12px); }
 }
+
+/* ---------- 极矮 / 极窄舞台：盘面在上，侧栏在下，整块滚动 ----------
+   正常手机全屏（舞台高 ≥390）和 PC 不会命中，样式保持不变。 */
+@container (max-height: 300px), (max-width: 520px) and (max-height: 380px) {
+  .modal__panel:has(.lock) { width: 92cqw; }
+  .modal__panel:has(.lock) .sheet {
+    height: 92cqh;
+    max-height: 92cqh;
+  }
+
+  .lock {
+    --cell: min(3.2cqw, 5cqh);
+    flex: 1 1 auto;
+    min-height: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.2cqh;
+    padding-right: .3cqw;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .lock__lid {
+    align-self: center;
+    padding: 1cqh .8cqw 1.4cqh;
+    border-width: .2cqw;
+  }
+
+  .lock__side {
+    flex: 0 0 auto;
+    width: 100%;
+    gap: .6cqh;
+  }
+
+  /* 三根铁棍横排，省一条竖向空间 */
+  .lock__rods { flex-direction: row; gap: .8cqw; }
+  .lock__rod {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: .4cqh .5cqw;
+  }
+
+  .lock__actions .btn { min-height: 36px; }
+
+  /* 玩过一次的玩家：紧凑模式不再重复教学文案 */
+  .sheet--lock-seen .lock__side .inspect__hint { display: none; }
+}

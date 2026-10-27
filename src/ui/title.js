@@ -10,6 +10,26 @@ let handlers = {};
 let els = null;
 let firstEnding = false;
 let pendingStart = null;   // 竖屏点开始后，等用户横过来再执行
+let blockedTimer = null;   // 等横屏时的轻量轮询：有些 WebView 不派发 orientation change
+
+/** 用视口宽高直接判，别只信 matchMedia 的缓存值 */
+const isPortrait = () => window.innerHeight > window.innerWidth;
+/** 只有触屏才拦：电脑上窄高窗口不该被“请横置手机”挡住 */
+const isTouch = () => window.matchMedia('(pointer: coarse)').matches;
+
+function clearBlocked() {
+  pendingStart = null;
+  clearInterval(blockedTimer);
+  blockedTimer = null;
+  document.body.classList.remove('is-title-blocked');
+}
+
+function tryStartPending() {
+  if (!pendingStart || isPortrait()) return;
+  const fn = pendingStart;
+  clearBlocked();
+  fn();
+}
 
 function syncAudio() {
   if (!els) return;
@@ -33,6 +53,7 @@ function syncAudio() {
 
 function hide(cb) {
   if (!root) { cb?.(); return; }
+  clearBlocked();
   audio.stopAmbience({ fade: 1400 });
   // 先启动下面的闪回/游戏，再让标题淡出；避免标题淡完露出内帐
   root.classList.remove('is-on');
@@ -105,25 +126,27 @@ export function initTitle(r, callbacks = {}) {
   // 标题页是竖屏可读的，但游戏本体只支持横屏：
   // 竖屏点开始/继续时先停在标题页，提示横屏；横过来后自动继续。
   const startWhenLandscape = (fn) => {
-    if (!window.matchMedia('(orientation: portrait)').matches) {
+    if (!isTouch() || !isPortrait()) {
       fn();
       return;
     }
     pendingStart = fn;
     document.body.classList.add('is-title-blocked');
+    // 400ms 轮询兜底：部分 WebView 横过来后既不派发 matchMedia change，
+    // 也不派发 orientationchange，只在另一个旋转方向上“碰巧”恢复。
+    clearInterval(blockedTimer);
+    blockedTimer = setInterval(tryStartPending, 400);
   };
 
+  const onOrientation = () => tryStartPending();
   const orientation = window.matchMedia('(orientation: portrait)');
-  const onOrientation = () => {
-    if (!orientation.matches && pendingStart) {
-      document.body.classList.remove('is-title-blocked');
-      const fn = pendingStart;
-      pendingStart = null;
-      fn();
-    }
-  };
   if (orientation.addEventListener) orientation.addEventListener('change', onOrientation);
   else orientation.addListener(onOrientation);
+  window.addEventListener('resize', onOrientation);
+  window.addEventListener('orientationchange', onOrientation);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) onOrientation();
+  });
 
   els.start.addEventListener('click', () => startWhenLandscape(() => hide(() => handlers.onStart?.())));
   els.continue.addEventListener('click', () => startWhenLandscape(() => hide(() => handlers.onContinue?.())));
@@ -176,6 +199,7 @@ export function initTitle(r, callbacks = {}) {
 
 export function showTitle({ hasSave = false, firstEnding: hasFirstEnding = false } = {}) {
   if (!root) return;
+  clearBlocked();
   firstEnding = !!hasFirstEnding;
   els.start.hidden = hasSave;
   els.continue.hidden = !hasSave;

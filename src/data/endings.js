@@ -6,7 +6,7 @@
 export const ENDINGS = {
   devoured: {
     title: '附身的异端',
-    text: '你低估了一个父亲的底线，也低估了一个老兵的信仰。',
+    text: '你低估了一个统帅的底线，也低估了一个老兵的信仰。',
     hint: '在杰特问下一步行动时，选择「向惩戒军投诚」。',
     sound: 'blade'
   },

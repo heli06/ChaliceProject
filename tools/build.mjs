@@ -4,13 +4,56 @@
  * - 不带走 tools/、raw/、docs/、v2 立绘、未使用音频和 BGM 候选
  * - 同时写 Netlify Drop 能读的 _headers
  */
-import { copyFile, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
+
+/** 本次构建对应的提交短哈希：Vercel / Netlify / GitHub Actions / 本地 git */
+function buildSha() {
+  const env = process.env.VERCEL_GIT_COMMIT_SHA
+    || process.env.COMMIT_REF
+    || process.env.GITHUB_SHA
+    || '';
+  if (env) return env.slice(0, 7);
+  try {
+    return execSync('git rev-parse --short=7 HEAD', { cwd: ROOT, encoding: 'utf8' }).trim();
+  } catch {
+    return 'local';
+  }
+}
+
+/** 构建时间（北京时间，MM-DD HH:mm） */
+function buildStamp() {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Shanghai',
+    hourCycle: 'h23',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).formatToParts(new Date());
+  const get = (type) => parts.find(x => x.type === type)?.value || '00';
+  return `${get('month')}-${get('day')} ${get('hour')}:${get('minute')}`;
+}
+
+/** 标题页右下角：提交短哈希 + 构建时间，每次 push 都会变 */
+async function injectBuildLabel() {
+  const file = path.join(DIST, 'index.html');
+  const html = await readFile(file, 'utf8');
+  const label = `${buildSha()} · ${buildStamp()}`;
+  const next = html.replace(/(<p class="title__ver" data-build>)[^<]*(<\/p>)/, `$1${label}$2`);
+  if (next === html) {
+    console.warn('[build] 没找到 title__ver 占位，版本号没有注入');
+    return;
+  }
+  await writeFile(file, next);
+  console.log(`build label: ${label}`);
+}
 
 const AUDIO_KEEP = [
   'alarm', 'bead-set', 'blade-draw', 'blade-stab',
@@ -55,6 +98,7 @@ async function main() {
   await mkdir(DIST, { recursive: true });
 
   await copy('index.html');
+  await injectBuildLabel();
   await copy('src');
 
   // 运行时会用到的图片：WebP 优先，JPG/PNG 作为 fallback

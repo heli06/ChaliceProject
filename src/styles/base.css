@@ -104,7 +104,8 @@ body::after {
   60%, 90%  { transform: rotate(-90deg); }
   100%      { transform: rotate(-90deg); }
 }
-@media (orientation: portrait) and (max-width: 1100px) {
+/* 只有触屏才用“请横置手机”接管画面：电脑上窄高窗口直接 letterbox 游玩 */
+@media (orientation: portrait) and (max-width: 1100px) and (pointer: coarse) {
   .rotate-hint { display: flex; }
   .stage { visibility: hidden; }
 }

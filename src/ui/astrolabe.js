@@ -999,7 +999,7 @@ function doRead() {
   readout.innerHTML = `<span>高度角 ${fmtDMS(S.reading)}</span><b>${fmtHour(hour)}</b>`;
   root.querySelector('#astro-goal').textContent =
     `${late ? '晚了' : '早了'} ${Math.abs(diffMin)} 分钟。`
-    + `${late ? '夜课都快开始了，你眼睛长哪去了。' : '这个时辰，夜课还没开始。'}`
+    + `${late ? '你眼睛长哪去了。' : '你还不如我这个独眼呢'}`
     + '……再照一次。';
   root.querySelector('#astro-actions').innerHTML =
     `<button class="btn btn--primary astro__act" type="button" data-act="retry">重新照准</button>`;

@@ -1598,3 +1598,24 @@
   .kw.is-wrong,
   .slang-pop__opt.is-wrong { animation: none; }
 }
+
+/* 舞台矮（约 360px 高以下）：标题 / 说明 / 按钮都是固定高度，
+   会把表格挤到 0 高，按钮还会掉出纸页。这里改成整页滚动，
+   宁可多滑一下，也不把内容藏起来。
+   用 @container 而不是 @media：窄窗口里 16:9 舞台会比视口矮很多，
+   只有按舞台高度判断才准。 */
+@container (max-height: 360px) {
+  .sheet[data-single="true"] .sheet__body { overflow-y: auto; }
+
+  .sheet[data-single="true"].sheet--slang-table .sheet__body {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .sheet--slang-table .slang-table {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .sheet--slang-table .sheet__tag { display: none; }
+}

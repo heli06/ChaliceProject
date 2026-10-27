@@ -46,7 +46,7 @@ export function openLock({ tries = 0, completed = false, onFail, onSolved } = {}
   active = null;
 
   const colors = Object.entries(LOCK_COLORS);
-  const HINT_PLAY = '箱盖凹槽里插着几根染色的铁棍。选一根填进格子，拼成正确的图案。';
+  const HINT_PLAY = '下方选择铁棍的颜色，把它们都填进格子，拼成正确的图案。';
   const HINT_DONE = '你已经开过箱子了。想再玩一遍，可以重置。';
   // 之前解开过（成就作凭据）：这一周目直接给一个开箱入口，不用再拼一遍
   const canSkip = !completed && hasAchievement('lock');
@@ -60,7 +60,7 @@ export function openLock({ tries = 0, completed = false, onFail, onSolved } = {}
   };
 
   panelEl.innerHTML = `
-    <div class="sheet" data-single="true">
+    <div class="sheet${hasAchievement('lock') ? ' sheet--lock-seen' : ''}" data-single="true">
       <button class="sheet__close" aria-label="关闭">×</button>
       <h2 class="sheet__title">包铁皮的橡木箱</h2>
       <div class="sheet__rule"></div>

@@ -569,8 +569,14 @@ body.is-cutscene.is-monologue .toast-wrap {
   display: grid;
   place-items: center;
   background: #050404;
+  /* 只作用于独白子树：防止手机把字号再放大一档 */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   animation: pro-in 1s var(--ease-in-out);
 }
+
+/* 矮屏 / 窄屏：给底部提示条让出一条带子，文字区在剩余空间里居中 */
+.prologue.is-tight { padding-bottom: max(9svh, 44px); }
 @keyframes pro-in { from { opacity: 0; } to { opacity: 1; } }
 .prologue.is-out { animation: pro-out 1.1s var(--ease-in-out) forwards; }
 @keyframes pro-out { to { opacity: 0; } }
@@ -595,6 +601,12 @@ body.is-cutscene.is-monologue .toast-wrap {
 .prologue__lines p:last-child { color: var(--amber); }
 /* 文案里的空行：只贡献一个段间距，不额外撑高 */
 .prologue__lines p.is-gap { height: 0; overflow: hidden; }
+/* 压到 12px 还放不下（极端字体设置）：宁可内部滚动，也不裁字 */
+.prologue__lines.is-scroll {
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 
 /* 底部轻提示：让玩家知道可以点掉开场 */
 .prologue::after {

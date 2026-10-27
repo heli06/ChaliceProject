@@ -4,9 +4,9 @@
  */
 export const ACHIEVEMENTS = {
   lock: {
-    name: '铁匣的钥匙',
-    desc: '拼出箱盖上的圣杯旗。',
-    hint: '完成保险箱的拼豆图案（用「查看正确答案」也算）。',
+    name: '开锁大师',
+    desc: '成功解锁保险箱',
+    hint: '完成保险箱的开锁图案（用「查看正确答案」也算）。',
     kind: 'puzzle'
   },
   alchemy: {
@@ -16,8 +16,8 @@ export const ACHIEVEMENTS = {
     kind: 'puzzle'
   },
   astrolabe: {
-    name: '自己的时辰',
-    desc: '用星盘读出 03:00。',
+    name: '天文学家',
+    desc: '用星盘读出正确时间。',
     hint: '自己完成星盘三步，不点「跳过」。',
     kind: 'puzzle'
   },

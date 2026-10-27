@@ -83,7 +83,7 @@ export const ITEMS = {
     icon: 'flail'
   },
   beads:       { name: '木念珠', desc: '一串磨得发亮的木珠，缺了两颗。绳结打得很外行。', icon: 'beads' },
-  'alchemy-kit-partial': { name: '不完整的炼金套装', desc: '炼金药剂、石杵，还有一只裂了口的收集瓶。缺一个能加热的容器。', icon: 'kit' }
+  'alchemy-kit-partial': { name: '不完整的炼金套装', desc: '除了一个能加热的容器，别的都齐了。', icon: 'kit' }
 };
 
 export const itemOf = (id) => ITEMS[id] || { name: id, desc: '', icon: 'parts' };

@@ -391,7 +391,8 @@
 }
 
 /* 竖屏点开始/继续：把全局横屏提示抬到标题页之上，先别进游戏 */
-body.is-title-blocked .rotate-hint { z-index: 310; }
+/* 被拦下时无论视口多宽都要把提示显示出来，别让“开始”变成没反应的死键 */
+body.is-title-blocked .rotate-hint { display: flex; z-index: 310; }
 
 .title__portrait-tip {
   display: none;
