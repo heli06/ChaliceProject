@@ -614,7 +614,7 @@ function startBlack() {
 function startWake() {
   phase = 'wake';
   clearTimers();
-  // “然后什么都没有了”之后先真正安静：掐掉耳鸣，留一小段空白
+  // “然后一切归于空无”之后先真正安静：掐掉耳鸣，留一小段空白
   audio.cutSfx('flash', { fade: 220 });
   // flash-heart 文件本身已经包含三下心跳，只播一次；重复播放会变成九下
   later(() => sfx('flash-heart', { volume: 1.0 }), 700);

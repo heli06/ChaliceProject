@@ -7,7 +7,8 @@
 <title>以圣杯之名：残夜</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0908'/%3E%3Cpath d='M10 7h12l-1.6 8a4.4 4.4 0 0 1-8.8 0z' fill='%23c8a35a'/%3E%3Crect x='14.6' y='19' width='2.8' height='6' fill='%23c8a35a'/%3E%3Cpath d='M11 25h10' stroke='%238c2a1e' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="preload" as="image" href="assets/bg/inner-tent.webp" type="image/webp" fetchpriority="high">
-<link rel="preload" as="audio" href="assets/audio/candidates/bgm-cathedral.mp3" type="audio/mpeg">
+<link rel="preload" as="font" type="font/woff2" href="assets/fonts/chalice-title.woff2" crossorigin>
+<link rel="preload" as="audio" href="assets/audio/candidates/bgm-凄笑的大提琴.mp3" type="audio/mpeg">
 <link rel="modulepreload" href="src/core/state.js">
 <link rel="modulepreload" href="src/data/scenes.js">
 <link rel="modulepreload" href="src/ui/sceneView.js">
@@ -172,19 +173,34 @@
   <img class="title__bg" src="assets/bg/outer-tent.webp" alt=""
        onerror="this.onerror=null;this.src='assets/bg/outer-tent.jpg'">
   <div class="title__veil"></div>
+  <div class="title__light" aria-hidden="true"></div>
+  <div class="title__grain" aria-hidden="true"></div>
+  <div class="title__dust" aria-hidden="true">
+    <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+  </div>
 
   <div class="title__inner">
-    <p class="title__kicker">第一章</p>
+    <div class="title__crest" aria-hidden="true">
+      <svg viewBox="0 0 96 96" focusable="false">
+        <circle class="crest-ring" cx="48" cy="48" r="45" />
+        <circle class="crest-ring crest-ring--inner" cx="48" cy="48" r="39" />
+        <path class="crest-tick" d="M48 2v5M48 89v5M2 48h5M89 48h5" />
+        <path class="crest-cup" d="M33 24h30l-3.2 16.4c-1 4.9-5.1 8-11.8 8s-10.8-3.1-11.8-8z" />
+        <path class="crest-stem" d="M48 49v13" />
+        <path class="crest-foot" d="M37.5 63.5c2.6-2.3 18.4-2.3 21 0" />
+        <path class="crest-gem" d="M48 32.4 50.7 37 48 41.6 45.3 37z" />
+      </svg>
+    </div>
+
     <h1 class="title__name">以圣杯之名</h1>
-    <p class="title__sub">残夜</p>
-    <div class="title__rule"></div>
-    <p class="title__chapter">残夜</p>
+    <p class="title__sub"><span>残夜</span></p>
+    <div class="title__rule" aria-hidden="true"><span></span><i></i><span></span></div>
     <p class="title__tag">在残夜尽头，举杯。</p>
 
     <div class="title__acts">
-      <button class="btn btn--primary title__main" id="title-start" type="button">开始</button>
-      <button class="btn btn--primary title__main" id="title-continue" type="button" hidden>继续</button>
-      <button class="btn title__new" id="title-new" type="button" hidden>新游戏</button>
+      <button class="title__main" id="title-start" type="button">开始</button>
+      <button class="title__main" id="title-continue" type="button" hidden>继续</button>
+      <button class="title__new" id="title-new" type="button" hidden>新游戏</button>
     </div>
 
     <div class="title__minor">

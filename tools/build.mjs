@@ -64,6 +64,8 @@ async function main() {
   await copy('assets/portrait/mirror.webp');
   await copy('assets/portrait/mirror.jpg');
   await copy('assets/puzzle');
+  // 标题字体子集 + OFL 许可
+  await copy('assets/fonts');
 
   // 音频：只带实际用到的 SFX + 圣咏 + 选定的 BGM
   await mkdir(path.join(DIST, 'assets/audio'), { recursive: true });
@@ -75,8 +77,8 @@ async function main() {
   }
   await mkdir(path.join(DIST, 'assets/audio/candidates'), { recursive: true });
   await copyFile(
-    path.join(ROOT, 'assets/audio/candidates/bgm-cathedral.mp3'),
-    path.join(DIST, 'assets/audio/candidates/bgm-cathedral.mp3')
+    path.join(ROOT, 'assets/audio/candidates/bgm-凄笑的大提琴.mp3'),
+    path.join(DIST, 'assets/audio/candidates/bgm-凄笑的大提琴.mp3')
   );
   await copy('assets/audio/CREDITS.md');
 

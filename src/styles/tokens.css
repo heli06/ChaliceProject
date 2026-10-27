@@ -18,6 +18,12 @@
 
   --font-serif: "Songti SC", "SimSun", "Noto Serif SC", "Source Han Serif SC", serif;
   --font-sans:  "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  /* 标题页小字（按钮 / 链接）：优先思源宋体 / 苹方宋，退化到系统宋体 */
+  --font-title: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong",
+                "SimSun", "Noto Serif CJK SC", serif;
+  /* 主 / 副标题：思源宋体 SemiBold 子集（见 title.css 的 @font-face） */
+  --font-display: "Chalice Serif", "Source Han Serif SC", "Noto Serif SC",
+                  "Songti SC", "STSong", "SimSun", serif;
 
   --ease-out:   cubic-bezier(.22, .61, .36, 1);
   --ease-in-out: cubic-bezier(.65, .05, .36, 1);

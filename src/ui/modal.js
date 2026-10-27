@@ -524,7 +524,12 @@ export function openTable() {
         <p class="slang-table__status">${status}</p>
         <div class="slang-table">${rows}</div>
         ${confirmed
-          ? `<p class="slang-table__hint">${SLANG_COPY.tableAll}</p>`
+          ? `<p class="slang-table__hint">${SLANG_COPY.tableAll}</p>
+             ${ctx.state.read?.includes('cipher-2')
+               ? `<div class="sheet__acts">
+                    <button class="btn" type="button" data-act="cipher2">打开密信二</button>
+                  </div>`
+               : ''}`
           : `<p class="slang-table__hint">${all ? '点击词条，可以更改先前对词条含义的判断。' : '点击词条，可以更改先前对词条含义的判断。'}</p>
              <div class="sheet__acts">
                <button class="btn btn--primary" type="button" data-act="read"${all ? '' : ' disabled'}>
@@ -547,6 +552,9 @@ export function openTable() {
       ctx.toast(SLANG_COPY.tableLocked, 'info', 2600);
     });
   });
+
+  // 已通读、而且确实读过密信二：给一个回去看信的入口（合成求援信还要用它）
+  panelEl.querySelector('[data-act="cipher2"]')?.addEventListener('click', () => openDoc('cipher-2'));
 
   const readBtn = panelEl.querySelector('[data-act="read"]');
   readBtn?.addEventListener('click', () => {

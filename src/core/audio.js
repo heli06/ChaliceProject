@@ -64,10 +64,12 @@ const SRC = {
   '木车拖拽': '木车拖拽.mp3',
   '木车震动': '木车震动.mp3',
   'bgm-explore':'bgm-explore.mp3',
-  // 试听候选：选定后把正式曲目改成 bgm-camp.mp3，候选可移除
+  // 试听候选：当前默认是「凄笑的大提琴」，其余留着备选
   'bgm-cathedral': 'candidates/bgm-cathedral.mp3',
   'bgm-shadows':   'candidates/bgm-shadows.mp3',
-  'bgm-forest':    'candidates/bgm-forest.mp3'
+  'bgm-forest':    'candidates/bgm-forest.mp3',
+  'bgm-凄笑的大提琴': 'candidates/bgm-凄笑的大提琴.mp3',
+  'bgm-入夜后的野外丛林': 'candidates/bgm-入夜后的野外丛林.mp3'
 };
 
 const cache = new Map();   // name -> Audio（循环用）
@@ -241,6 +243,64 @@ export function loop(name, { volume = 0.28 } = {}) {
 export function stopLoop() {
   loopWant = null;
   killLoop();
+}
+
+/* ---------------- 标题页环境音：独立通道 ---------------- */
+/**
+ * 不占用 loop() 的单槽（场景每次 audioLoop 都会 stopLoop），也不占 BGM。
+ * 标题页只有这一路声音：风。
+ */
+let ambienceNode = null;
+let ambienceName = null;
+let ambienceRamp = null;
+
+export function ambience(name, { volume = 0.06, fade = 2400 } = {}) {
+  if (!SRC[name]) return;
+  if (ambienceName === name && ambienceNode && !ambienceNode.paused) return;
+  stopAmbience({ fade: 0 });
+  if (!sfxOn) return;
+  const node = el(name).cloneNode();
+  node.loop = true;
+  node.volume = 0;
+  safePlay(node, 'ambience');
+  ambienceNode = node;
+  ambienceName = name;
+
+  clearInterval(ambienceRamp);
+  const steps = Math.max(1, Math.round(fade / 60));
+  let i = 0;
+  ambienceRamp = setInterval(() => {
+    i += 1;
+    node.volume = Math.min(volume, volume * (i / steps));
+    if (i >= steps) { clearInterval(ambienceRamp); ambienceRamp = null; node.volume = volume; }
+  }, 60);
+}
+
+export function stopAmbience({ fade = 1200 } = {}) {
+  clearInterval(ambienceRamp);
+  ambienceRamp = null;
+  const node = ambienceNode;
+  ambienceNode = null;
+  ambienceName = null;
+  if (!node) return;
+  pendingPlay.delete(node);
+  if (fade <= 0) {
+    node.pause();
+    node.currentTime = 0;
+    return;
+  }
+  const from = node.volume;
+  const steps = Math.max(1, Math.round(fade / 60));
+  let i = 0;
+  const timer = setInterval(() => {
+    i += 1;
+    node.volume = Math.max(0, from * (1 - i / steps));
+    if (i >= steps) {
+      clearInterval(timer);
+      node.pause();
+      node.currentTime = 0;
+    }
+  }, 60);
 }
 
 /* ---------------- 背景音乐 ---------------- */

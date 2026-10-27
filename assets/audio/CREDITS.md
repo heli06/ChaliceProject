@@ -8,7 +8,7 @@
 | 文件 | 用途 | 原始素材 | 作者 | 来源 | 授权 |
 |---|---|---|---|---|---|
 | `bgm-explore.mp3` | 旧主场景 BGM（100 秒循环段，保留作试听对照） | Medieval: Exploration | Yubatake | https://opengameart.org/content/medieval-exploration | CC0 |
-| `candidates/bgm-cathedral.mp3` | 候选 BGM（当前默认，2:17） | Cathedral in the forest (ambient loop) | congusbongus | https://opengameart.org/content/cathedral-in-the-forest-ambient-loop | CC0 |
+| `candidates/bgm-cathedral.mp3` | 备选 BGM（2:17，只留在仓库里试听） | Cathedral in the forest (ambient loop) | congusbongus | https://opengameart.org/content/cathedral-in-the-forest-ambient-loop | CC0 |
 | `candidates/bgm-shadows.mp3` | 候选 BGM（2:33） | When the Shadows Gather | Tsorthan Grove | https://opengameart.org/node/193977 | CC0 |
 | `candidates/bgm-forest.mp3` | 候选 BGM（1:22） | Forest Whisper Theme | Cleyton Kauffman | https://opengameart.org/content/forest-whisper-theme | CC0 |
 | `chant.mp3` | 尾声「神迹」圣咏（格里高利圣咏，46 秒）**当前使用** | Gregorian Chant | see page | https://opengameart.org/content/chant | CC0 / Public Domain |
@@ -53,14 +53,24 @@
 | `木车拖拽.mp3` | 闪回：车轮 / 木货在泥里拖拽 | 拖拽宝箱 |
 | `木车震动.mp3` | 闪回：66% 木车受力 | 木头剧烈震动 |
 
-## 三、SFXMint CC0 弓箭
+## 三、Lumimaker 免费 BGM 库
+
+> 按 Lumimaker 免费 BGM 库的库内授权使用；已下载到本地并做循环处理（去首尾静音 + 2.5 秒等功率交叉淡化），不引用外部地址。
+> 试听：`?dev=bgm&bgm=cello` / `night` / `cathedral`
+
+| 文件 | 用途 | 库内标题 | 长度 |
+|---|---|---|---|
+| `candidates/bgm-凄笑的大提琴.mp3` | **当前默认 BGM**：大提琴、哀伤（打到正式包） | 凄笑的大提琴 | 4:21 |
+| `candidates/bgm-入夜后的野外丛林.mp3` | 备选 BGM：夜间野外、氛围 | 入夜后的野外丛林 | 1:36 |
+
+## 四、SFXMint CC0 弓箭
 
 | 文件 | 用途 | 原始素材 | 授权 |
 |---|---|---|---|
 | `箭矢破空.mp3` | 闪回：战场箭矢掠过 / 近处释放 | Whooshing Bow And Arrow Release 20 | CC0 |
 | `箭矢远射.mp3` | 闪回：战场远处弓箭释放 | Distant Bow And Arrow Release 09 | CC0 |
 
-## 四、本项目合成（`tools/gen_sfx.py` 生成，无第三方版权）
+## 五、本项目合成（`tools/gen_sfx.py` 生成，无第三方版权）
 
 | 文件 | 用途 | 合成方式 |
 |---|---|---|
@@ -82,15 +92,15 @@
 | `flash-tinnitus.mp3` | 闪回：5.8kHz 耳鸣 | 5800/5812Hz 双正弦，6 秒缓慢收尾 |
 | `flash-heart.mp3` | 闪回：三下心跳 | 文件内已有 .0 / .9 / 1.8s 三下，只播一次；音量 1.0，不叠拳击声 |
 
-## 五、编码规格
+## 六、编码规格
 
 - 音效：单声道 / 44100Hz / 96kbps MP3
-- BGM：立体声 / 44100Hz，正式 `bgm-cathedral` 为 80kbps MP3；长音频只截取需要的一段并加淡入淡出（截取参数见 `tools/fetch_audio.ps1` 的 `$trims`）
-- 候选 BGM：44.1kHz 立体声 96kbps MP3，响度归一到约 -20 LUFS，方便 A/B 对比；正式包只带 80kbps 的 `bgm-cathedral`
-- 主目录约 5.1MB（56 个 MP3，含 24 个闪回音效：6 个合成 + 16 个 Lumimaker 免费音效 + 2 个 SFXMint CC0 弓箭；长嚎层已移除）；`candidates/` 三首约 4.1MB（`bgm-cathedral` 为 80kbps）
-- Lumimaker 下载文件保留其原始 MP3 编码，不再做响度归一；游戏内音量由 `flashback.js` 控制。
+- BGM：立体声 / 44100Hz；正式包只带 `bgm-凄笑的大提琴`（64kbps，约 2.0MB），其余候选只留在仓库里试听；OpenGameArt 的长音频按 `tools/fetch_audio.ps1` 的 `$trims` 截取并加淡入淡出
+- 候选 BGM：44.1kHz 立体声 64kbps MP3，响度归一到约 -20 LUFS，方便 A/B 对比；Lumimaker 两首先去首尾静音，再做 2.5 秒等功率交叉淡化，循环播放时不出现断口；正式包只带 `bgm-凄笑的大提琴`
+- 主目录约 4.5MB（56 个 MP3，含 24 个闪回音效：6 个合成 + 16 个 Lumimaker 免费音效 + 2 个 SFXMint CC0 弓箭；长嚎层已移除）；`candidates/` 五首约 7.1MB
+- Lumimaker 下载文件默认保留其原始 MP3 编码，不再做响度归一（`战场人群脚步` 为压体积转成 64kbps 立体声，未做响度归一）；游戏内音量由 `flashback.js` 控制。
 
-## 六、重新获取
+## 七、重新获取
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/fetch_audio.ps1   # 下载 + 截取 + 转码

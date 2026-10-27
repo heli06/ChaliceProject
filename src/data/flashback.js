@@ -20,8 +20,7 @@ export const FLASHBACK = {
   hammerWord: '锤子',
   black: [
     '一阵剧痛贯穿全身。',
-    '你不知道疼痛从何而来。',
-    '然后什么都没有了。'
+    '然后一切归于空无。'
   ],
   hintHold: '按住这行字，别松手。',
   hintHold2: '别松手，按住这行字。',

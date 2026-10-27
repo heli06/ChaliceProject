@@ -10,6 +10,12 @@ let done = null;
 let ready = false;      // 所有文字是否已经展示完
 let timers = [];
 
+/* 节奏：第一行出现前 / 行与行之间 / 最后一行停住多久才允许"继续" / 之后自动退场 */
+const LEAD = 650;
+const STEP = 1150;
+const READY_HOLD = 1100;
+const AUTO_HOLD = 1900;
+
 export function initPrologue(r) {
   root = r.root;
   linesEl = r.lines;
@@ -72,7 +78,7 @@ export function initPrologue(r) {
         p.setAttribute('aria-hidden', 'true');
       }
       linesEl.appendChild(p);
-      timers.push(setTimeout(() => p.classList.add('show'), 500 + i * 900));
+      timers.push(setTimeout(() => p.classList.add('show'), LEAD + i * STEP));
     });
 
     // 最后一行淡入完成，才放出"点击任意处继续"
@@ -80,9 +86,9 @@ export function initPrologue(r) {
     timers.push(setTimeout(() => {
       ready = true;
       root.classList.add('is-ready');
-    }, 500 + last * 900 + 1000));
+    }, LEAD + last * STEP + READY_HOLD));
 
     // 全部出现后再停一会儿，自动退场
-    timers.push(setTimeout(() => close(true), 500 + copy.length * 900 + 1700));
+    timers.push(setTimeout(() => close(true), LEAD + copy.length * STEP + AUTO_HOLD));
   }
 }

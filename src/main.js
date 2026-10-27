@@ -69,6 +69,8 @@ if (params.get('reset') === '1') clearSave();
 const saved = loadState();
 // ?dev=alchemy：跳过前置剧情，直接把炼金台摆到面前
 const jumped = applyDevJump(params.get('dev'));
+// ?autostart=1：清档重开后跳过标题页，直接进开场
+const autostart = params.get('autostart') === '1';
 const store = createStore(jumped || saved || createInitialState());
 const isNewGame = !saved && !jumped;
 /** 开场独白期间不放 BGM；独白完全退场后才起 */
@@ -76,16 +78,19 @@ let introOpen = isNewGame;
 /** 标题页期间也不放 BGM；点开始/继续后才交给场景 */
 let titleOpen = !jumped;
 
-/* 临时试听只在 ?dev 下生效；正式包只带 bgm-cathedral */
+/* 当前默认是「凄笑的大提琴」（暂定）；临时试听只在 ?dev 下生效，正式包只带这一首 */
+const BGM_DEFAULT = 'bgm-凄笑的大提琴';
 const BGM_CHOICES = {
   cathedral: 'bgm-cathedral',
   shadows: 'bgm-shadows',
   forest: 'bgm-forest',
-  explore: 'bgm-explore'
+  explore: 'bgm-explore',
+  cello: BGM_DEFAULT,
+  night: 'bgm-入夜后的野外丛林'
 };
 const bgmPick = params.get('dev')
-  ? (BGM_CHOICES[String(params.get('bgm') || 'cathedral').toLowerCase()] || 'bgm-cathedral')
-  : 'bgm-cathedral';
+  ? (BGM_CHOICES[String(params.get('bgm') || 'cello').toLowerCase()] || BGM_DEFAULT)
+  : BGM_DEFAULT;
 
 /* ---------- 交互上下文 ---------- */
 let savedTimer = null;
@@ -781,6 +786,11 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 /* 重新开始：两次点击确认，避免误清存档 */
+/** 清档重开：刷新整页拿一份干净状态，但跳过标题页直接进开场 */
+function restartGame() {
+  clearSave();
+  location.replace(`${location.pathname}?autostart=1`);
+}
 let restartArmed = false;
 let restartTimer = null;
 function disarmRestart() {
@@ -797,8 +807,7 @@ refs.menuRestart.addEventListener('click', () => {
     restartTimer = setTimeout(disarmRestart, 3200);
     return;
   }
-  clearSave();
-  location.replace(location.pathname);
+  restartGame();
 });
 
 // 抽屉收起
@@ -966,15 +975,22 @@ initTitle({
 }, {
   onStart: startGame,
   onContinue: continueGame,
-  onNew: () => {
-    clearSave();
-    location.replace(location.pathname);
-  },
+  onNew: restartGame,
   onArchive: () => openArchive('endings')
 });
 
+// 跳关（?dev=）优先，不经过标题页
 if (!jumped) {
-  showTitle({ hasSave: !!saved, firstEnding: firstEndingDone() });
+  if (autostart) {
+    // 重新开始后直接进游戏：清掉参数，免得刷新时又跳过一次标题页
+    params.delete('autostart');
+    const qs = params.toString();
+    history.replaceState(null, '', location.pathname + (qs ? `?${qs}` : ''));
+    if (saved) continueGame();
+    else startGame();
+  } else {
+    showTitle({ hasSave: !!saved, firstEnding: firstEndingDone() });
+  }
 }
 
 // 只有跳关（无标题页）才在这里接着播放尾声 / 重演营门外
