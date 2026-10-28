@@ -7,7 +7,9 @@
   "type": "module",
   "description": "《以圣杯之名：残夜》序章 —— 原生 HTML/CSS/JS 文字解谜",
   "scripts": {
-    "start": "python tools/serve.py --port 5199",
+    "start": "node tools/dev-server.mjs",
+    "dev": "node tools/dev-server.mjs",
+    "serve": "python tools/serve.py --port 5199",
     "build": "node tools/build.mjs --audio=legal",
     "build:legal": "node tools/build.mjs --audio=legal",
     "build:lumimaker": "node tools/build.mjs --audio=platform --out=dist",

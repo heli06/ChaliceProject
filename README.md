@@ -6,15 +6,16 @@
 ## 运行
 
 ```powershell
-python tools/serve.py          # 或 npm start；默认 0.0.0.0:5199
+npm start                      # 开发服务器：合法音频 + 支持弹窗 + 自动刷新；0.0.0.0:5199
+# npm run serve                # 旧静态服务器，无自动刷新
 # 电脑打开 http://localhost:5199/
 # 手机（同一 Wi-Fi）打开 http://<电脑局域网IP>:5199/
 ```
 
+> `npm start` 会开发时自动把 `/assets/audio/` 映射到 `assets/audio-legal/`，并把支持入口设为可见；
+> 修改 `index.html`、`src/` 或 `assets/` 后浏览器会自动刷新。生产构建仍走 `npm run build`，不会把开发映射带进去。
 > ES Modules 不能直接用 `file://` 打开，必须经由本地静态服务器。
-> 不要再用 `python -m http.server`：它允许浏览器缓存 ES 模块，改完 js 后普通刷新会拿到旧文件。
-> `tools/serve.py` 会给所有响应加 `Cache-Control: no-store`，并强制 `.js` 的 MIME 类型；
-> 换端口用 `python tools/serve.py --port 8000`。
+> `tools/serve.py` 是旧的无自动刷新备选，仍会给所有响应加 `Cache-Control: no-store`。
 
 ## 目录
 
@@ -63,7 +64,8 @@ tools/
   gen_sfx.py               合成点燃 / 白光过曝 / 石板嗡鸣 / 三阵风声 / 铜件 / 拼豆落座 / 拔剑与闷响 / 手机闹钟
   fetch_bgm_candidates.py  下载 / 转码 / 归一三首 CC0 BGM 候选到 assets/audio/candidates
   smoke_test.py            桌面端到端冒烟（Playwright + 系统 Chrome）
-  serve.py                 开发服务器：no-store + 正确的 js MIME，避免改了模块还拿旧文件
+  dev-server.mjs           开发服务器：合法音频映射 + 支持入口 + 文件监听自动刷新
+serve.py                 旧版静态服务器：no-store + 正确的 js MIME，无自动刷新
   alchemy_e2e.py           炼金台回归（自带服务器，支持 -c main/recipe/skip/close）
   lock_e2e.py              拼豆保险箱回归：放/拔珠、键盘撤销、错三次揭示、开箱
   ending_e2e.py            阶段七 / 尾声回归（-c gate/jett/astro/badend/commune/end）
