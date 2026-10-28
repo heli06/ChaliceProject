@@ -449,7 +449,7 @@ export const SCENES = {
                 announce: false
               });
               ctx.unlockAchievement('lock');
-              ctx.quest('q-decrypt', '先看看箱子里的两封信和那袋金币。');
+              ctx.quest('q-decrypt', '解读两封密信，并验证金币真伪');
             }
           });
         }
