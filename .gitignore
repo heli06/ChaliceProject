@@ -31,3 +31,7 @@ promo/
 
 # 平台登录 / 作品记录
 .lumimaker/
+
+# 其他平台的合法音频构建
+dist-legal/
+dist-lumimaker/

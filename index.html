@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-support="off">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="src/styles/archive.css">
 <link rel="stylesheet" href="src/styles/astrolabe.css">
 <link rel="stylesheet" href="src/styles/title.css">
+<link rel="stylesheet" href="src/styles/support.css">
 <link rel="stylesheet" href="src/styles/flashback.css">
 <link rel="stylesheet" href="src/styles/achievement.css">
 <link rel="stylesheet" href="src/styles/responsive.css">
@@ -206,6 +207,7 @@
     <div class="title__minor">
       <button class="title__link" id="title-archive" type="button" hidden>档案</button>
       <button class="title__link" id="title-settings" type="button">设置</button>
+      <button class="title__link support-entry" id="title-support" type="button" data-support-open aria-label="支持与联系作者">支持</button>
     </div>
   </div>
 
@@ -216,6 +218,7 @@
     <p class="title__panel-head">设置</p>
     <button class="title__toggle" id="title-sfx" type="button"><span>音效</span><b data-on="1">开</b></button>
     <button class="title__toggle" id="title-bgm" type="button"><span>音乐</span><b data-on="1">开</b></button>
+    <p class="title__credits">音频素材许可与致谢见 assets/audio/CREDITS.md</p>
     <button class="title__panel-close" id="title-settings-close" type="button">关闭</button>
   </div>
 
@@ -227,6 +230,35 @@
     </div>
   </div>
 </div>
+
+<!-- support:start -->
+<!-- 支持与联系：仅合法构建注入 data-support="on"；平台包不显示、不加载赞赏码 -->
+<div class="support" id="support-modal" hidden>
+  <div class="support__mask" data-support-close></div>
+  <section class="support__panel" role="dialog" aria-modal="true" aria-labelledby="support-title">
+    <button class="support__close" type="button" aria-label="关闭" data-support-close>×</button>
+    <div class="support__header">
+      <h2 class="support__title" id="support-title">支持作者 / 联系交流</h2>
+      <p class="support__lead">请作者喝杯瑞幸，助力新游戏开发~</p>
+    </div>
+    <div class="support__body">
+      <div class="support__qr-wrap">
+        <img class="support__qr" id="support-qr" alt="赞赏码" data-src="assets/others/赞赏码.jpg">
+      </div>
+      <p class="support__caption">赞赏码</p>
+    </div>
+    <div class="support__footer">
+      <p class="support__scroll-hint" aria-hidden="true">上下滑动查看完整赞赏码</p>
+      <div class="support__qq">
+        <span>QQ交流群</span>
+        <code id="support-qq">1109840140</code>
+        <button class="support__copy" id="support-copy" type="button">复制群号</button>
+      </div>
+      <p class="support__status" id="support-status" aria-live="polite"></p>
+    </div>
+  </section>
+</div>
+<!-- support:end -->
 
 <!-- 开场闪回：纯黑 + 文字 + 音效 -->
 <div class="flash" id="flashback" hidden>

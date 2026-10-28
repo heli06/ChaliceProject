@@ -224,3 +224,13 @@ CI 见 `.github/workflows/tests.yml`（push / PR 自动跑）。
 ## 下一步
 
 序章流程完整。后续方向：第二章剧本与场景、尾声之后的存档去向。
+
+
+## 音频包
+
+音频分两套 profile：
+
+- `npm run build`：默认合法包，输出到 `dist/`，只含 CC0 / 公有领域 / 自制音频，不含平台库素材；Netlify / Vercel 也使用这一构建。合法包会带支持作者与联系弹窗（赞赏码 + QQ 交流群）。
+- `npm run build:lumimaker`：显式构建幻光平台包，输出到 `dist/`，使用 Lumimaker 平台库音频，不带赞赏码/联系入口。发完幻光后重新跑 `npm run build` 恢复合法包。
+
+合法包的逐文件来源、作者和许可证见 `assets/audio-legal/CREDITS.md`；游戏标题页设置里也有“音频素材许可与致谢”的入口说明。

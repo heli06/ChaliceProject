@@ -79,6 +79,7 @@ export function playEpilogue({ onRestart } = {}) {
         <button class="btn" data-act="archive" type="button">档案</button>
         <button class="btn btn--primary" data-act="restart" type="button">重新开始</button>
       </div>
+      <button class="epilogue__support support-entry" type="button" data-support-open>支持作者 · 联系交流</button>
     </div>`;
   stage.appendChild(root);
 

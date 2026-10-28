@@ -6,12 +6,24 @@
  */
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DIST = path.join(ROOT, 'dist');
+const args = process.argv.slice(2);
+const argOf = (name, fallback) => {
+  const hit = args.find(a => a.startsWith(`--${name}=`));
+  return hit ? hit.slice(name.length + 3) : fallback;
+};
+// 默认合法包；只有显式 --audio=platform 才走幻光平台库
+const AUDIO_PROFILE = argOf('audio', 'legal');
+if (!['platform', 'legal'].includes(AUDIO_PROFILE)) {
+  throw new Error(`--audio 只能是 platform 或 legal，收到：${AUDIO_PROFILE}`);
+}
+const DIST = path.resolve(ROOT, argOf('out', 'dist'));
+const AUDIO_DIR = AUDIO_PROFILE === 'legal' ? 'assets/audio-legal' : 'assets/audio';
 
 /** 本次构建对应的提交短哈希：Vercel / Netlify / GitHub Actions / 本地 git */
 function buildSha() {
@@ -55,6 +67,26 @@ async function injectBuildLabel() {
   console.log(`build label: ${label}`);
 }
 
+/** 合法包才启用赞赏码 / QQ；平台包写回 off，避免误显示 */
+async function injectSupportFlag() {
+  const file = path.join(DIST, 'index.html');
+  const html = await readFile(file, 'utf8');
+  const on = AUDIO_PROFILE === 'legal';
+  let next = html;
+  if (!on) {
+    // 平台包连赞赏码/QQ 的隐藏 DOM 都不保留，避免源码里残留联系方式
+    next = next.replace(/<!-- support:start -->[\s\S]*?<!-- support:end -->\n?/, '');
+  }
+  next = next.replace(/data-support="(?:on|off)"/, `data-support="${on ? 'on' : 'off'}"`);
+  if (next === html) {
+    if (on) console.warn('[build] 没找到 data-support 占位，支持入口状态没有注入');
+    else console.log('support profile: off');
+    return;
+  }
+  await writeFile(file, next);
+  console.log(`support profile: ${on ? 'on' : 'off'}`);
+}
+
 const AUDIO_KEEP = [
   'alarm', 'bead-set', 'blade-draw', 'blade-stab',
   'brass-lock', 'brass-ring', 'brass-tick',
@@ -70,6 +102,23 @@ const AUDIO_KEEP = [
   '箭矢破空', '箭矢远射', '弓弦弹开',
   '木车吱呀', '木车拖拽', '木车震动'
 ];
+
+// legal 包必须真的替换掉这些平台库逻辑文件；哈希相同直接拒绝构建
+const LEGAL_REPLACED = [
+  'candidates/bgm-凄笑的大提琴.mp3',
+  'candidates/bgm-入夜后的野外丛林.mp3',
+  '弓弦弹开.mp3', '战场人群呼喊.mp3', '战场人群脚步.mp3',
+  '战马嘶鸣.mp3', '马喷鼻息.mp3', '马蹄涉水奔跑.mp3', '战马马鞍响动.mp3',
+  '大炮开火.mp3', '战场刀剑碰撞.mp3', '战场阔剑撞铁.mp3',
+  '战场重拳.mp3', '战场重锤木.mp3', '战场湿击.mp3',
+  '木车吱呀.mp3', '木车拖拽.mp3', '木车震动.mp3'
+];
+
+async function sameFile(a, b) {
+  const [x, y] = await Promise.all([readFile(a), readFile(b)]);
+  const h = (buf) => createHash('sha256').update(buf).digest('hex');
+  return h(x) === h(y);
+}
 
 async function copyTree(src, dest) {
   const info = await stat(src);
@@ -99,6 +148,7 @@ async function main() {
 
   await copy('index.html');
   await injectBuildLabel();
+  await injectSupportFlag();
   await copy('src');
 
   // 运行时会用到的图片：WebP 优先，JPG/PNG 作为 fallback
@@ -111,20 +161,43 @@ async function main() {
   // 标题字体子集 + OFL 许可
   await copy('assets/fonts');
 
+  if (AUDIO_PROFILE === 'legal') {
+    const qr = path.join(ROOT, 'assets/others/赞赏码.jpg');
+    if (!existsSync(qr)) throw new Error('合法包缺少 assets/others/赞赏码.jpg');
+    await copy('assets/others/赞赏码.jpg');
+  }
+
+  console.log(`audio profile: ${AUDIO_PROFILE} (${AUDIO_DIR})`);
+
   // 音频：只带实际用到的 SFX + 圣咏 + 选定的 BGM
   await mkdir(path.join(DIST, 'assets/audio'), { recursive: true });
   for (const name of AUDIO_KEEP) {
-    await copyFile(
-      path.join(ROOT, 'assets/audio', `${name}.mp3`),
-      path.join(DIST, 'assets/audio', `${name}.mp3`)
-    );
+    const src = path.join(ROOT, AUDIO_DIR, `${name}.mp3`);
+    if (!existsSync(src)) throw new Error(`音频缺失：${AUDIO_DIR}/${name}.mp3`);
+    await copyFile(src, path.join(DIST, 'assets/audio', `${name}.mp3`));
   }
   await mkdir(path.join(DIST, 'assets/audio/candidates'), { recursive: true });
-  await copyFile(
-    path.join(ROOT, 'assets/audio/candidates/bgm-凄笑的大提琴.mp3'),
-    path.join(DIST, 'assets/audio/candidates/bgm-凄笑的大提琴.mp3')
-  );
-  await copy('assets/audio/CREDITS.md');
+  const bgmSrc = path.join(ROOT, AUDIO_DIR, 'candidates/bgm-凄笑的大提琴.mp3');
+  if (!existsSync(bgmSrc)) throw new Error(`BGM 缺失：${AUDIO_DIR}/candidates/bgm-凄笑的大提琴.mp3`);
+  await copyFile(bgmSrc, path.join(DIST, 'assets/audio/candidates/bgm-凄笑的大提琴.mp3'));
+  const creditsSrc = path.join(ROOT, AUDIO_DIR, 'CREDITS.md');
+  if (existsSync(creditsSrc)) {
+    await copyFile(creditsSrc, path.join(DIST, 'assets/audio/CREDITS.md'));
+  }
+
+  if (AUDIO_PROFILE === 'legal') {
+    for (const rel of LEGAL_REPLACED) {
+      const platform = path.join(ROOT, 'assets/audio', rel);
+      const legal = path.join(ROOT, AUDIO_DIR, rel);
+      if (!existsSync(platform) || !existsSync(legal)) {
+        throw new Error(`legal 替换文件缺失：${rel}`);
+      }
+      if (await sameFile(platform, legal)) {
+        throw new Error(`legal 包仍是平台库原文件：${rel}`);
+      }
+    }
+    console.log(`legal replacements verified: ${LEGAL_REPLACED.length}`);
+  }
 
   // Netlify Drop 直接拖 dist/ 时也能拿到缓存头；Git 部署由 netlify.toml 管。
   // 资源文件名没有内容 hash，不能长缓存：否则换了图 / 音频，老玩家一周内还看旧文件。
@@ -133,7 +206,7 @@ async function main() {
     '/*\n  Cache-Control: no-cache\n'
   );
 
-  console.log('dist/ ready');
+  console.log(`${path.relative(ROOT, DIST)}/ ready`);
 }
 
 main().catch((err) => {

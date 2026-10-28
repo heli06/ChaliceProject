@@ -471,6 +471,14 @@ body.is-title-blocked .rotate-hint { display: flex; z-index: 310; }
   font-weight: 400;
   color: rgba(200, 163, 90, .8);
 }
+.title__credits {
+  margin: 10px 0 0;
+  font-size: 10px;
+  line-height: 1.7;
+  letter-spacing: .04em;
+  text-align: left;
+  color: rgba(200, 163, 90, .5);
+}
 .title__panel-close {
   width: 100%;
   min-height: 38px;

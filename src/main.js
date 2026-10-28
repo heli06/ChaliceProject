@@ -18,6 +18,7 @@ import { initPrologue } from './ui/prologue.js';
 import { initEpilogue, playEpilogue } from './ui/epilogue.js';
 import { initTitle, showTitle } from './ui/title.js';
 import { initFlashback } from './ui/flashback.js';
+import { initSupport } from './ui/support.js';
 import { resumeAfterAstrolabe } from './ui/tentScene.js';
 import { initArchive, openArchive, closeArchive, isArchiveOpen } from './ui/archive.js';
 import { ENDINGS, ENDING_ORDER } from './data/endings.js';
@@ -69,6 +70,8 @@ const refs = {
 
 // 手机浏览器有右侧栏/桌面式工具栏时，把整页缩放到真正的可视区域
 initViewportFit();
+// 合法构建才显示赞赏码 / QQ 交流群；平台包 data-support=off 时直接跳过
+initSupport();
 
 /* ---------- 状态 ---------- */
 const params = new URLSearchParams(location.search);
