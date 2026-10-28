@@ -101,6 +101,70 @@ def test_chant_solo(browser):
         ctx.close()
 
 
+def _rect(page, selector):
+    return page.evaluate(
+        """(sel) => {
+          const el = document.querySelector(sel);
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) };
+        }""",
+        selector,
+    )
+
+
+def test_viewport_fit(browser):
+    # 模拟手机浏览器：布局 1600×900，但真正可视只有 894×503，且顶部偏移 104
+    st = make_state(
+        scene="outer",
+        clues=["kaya-diary"],
+        flags={"outerLit": True},
+        quests=[{"id": "q-test", "text": "确认任务栏在可视区域内。", "done": False}],
+    )
+    ctx, page, errs = open_page(browser, st=st, init_script="window.__CHALICE_TEST__ = true")
+    try:
+        page.evaluate(
+            "() => window.__setViewportForTest({ width: 894, height: 503, offsetTop: 104, offsetLeft: 0, scale: 1 })"
+        )
+        page.wait_for_timeout(150)
+        transform = page.evaluate("() => document.body.style.transform")
+        assert transform and "scale(" in transform, f"没有应用可视视口缩放: {transform}"
+
+        title = _rect(page, "#title")
+        assert title and title["l"] >= -1 and title["t"] >= 103 and title["r"] <= 895 and title["b"] <= 608, f"标题页没有贴合可视区域: {title}"
+
+        enter(page)
+        stage = _rect(page, "#stage")
+        quest = _rect(page, "#quest")
+        assert stage and stage["t"] >= 103 and stage["r"] <= 895 and stage["b"] <= 608, f"舞台没有贴合可视区域: {stage}"
+        assert quest and quest["t"] >= stage["t"] and quest["b"] <= stage["b"], f"任务目标被裁掉了: {quest}"
+
+        page.click('.dock__btn[data-open="clues"]')
+        page.wait_for_timeout(350)
+        page.evaluate("() => document.querySelector('.card')?.click()")
+        page.wait_for_selector(".sheet", timeout=5000)
+        page.wait_for_timeout(300)
+        close = _rect(page, ".sheet__close")
+        assert close and close["t"] >= 103 and close["r"] <= 895 and close["b"] <= 608, f"模态框关闭按钮被裁掉了: {close}"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+    # 普通桌面 / 常见手机横屏：visualViewport 与布局视口一致，不能加 transform
+    for w, h in [(1600, 900), (844, 390), (540, 233)]:
+        ctx, page, errs = open_page(browser, st=make_state(scene="outer", flags={"outerLit": True}), viewport=(w, h))
+        try:
+            assert page.evaluate("() => document.body.style.transform") == "", f"{w}x{h} 被错误缩放"
+            stage = _rect(page, "#stage")
+            expected = min(w, h * 16 / 9)
+            assert stage and abs((stage["r"] - stage["l"]) - expected) <= 2, f"{w}x{h} 舞台宽度变了: {stage}"
+            if (w, h) == (1600, 900):
+                assert stage["l"] == 0 and stage["t"] == 0, f"正常桌面舞台位置变了: {stage}"
+            assert_clean(errs)
+        finally:
+            ctx.close()
+
+
 def test_audio_resume_after_sfx(browser):
     # 模拟平台把 BGM 暂停：音效后应恢复同一首；关掉音乐后不该被音效拉回来
     st = make_state(scene="inner")

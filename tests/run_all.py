@@ -19,6 +19,7 @@ TESTS = [
     ("restart_query", test_flows.test_restart_preserves_signed_query),
     ("audio_resume", test_flows.test_audio_resume_after_sfx),
     ("chant_solo", test_flows.test_chant_solo),
+    ("viewport_fit", test_flows.test_viewport_fit),
     ("inner_core", test_flows.test_inner_core),
     ("outer_light_lock_table", test_flows.test_outer_light_lock_and_table),
     ("astrolabe_resume", test_flows.test_astrolabe_resume_after_craft),

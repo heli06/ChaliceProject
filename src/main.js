@@ -7,6 +7,7 @@ import { createStore, createInitialState } from './core/state.js';
 import { loadState, saveSoon, flushSave, clearSave } from './core/save.js';
 import { applyDevJump } from './core/devJump.js';
 import * as audio from './core/audio.js';
+import { initViewportFit } from './core/viewport.js';
 import { initScene, renderScene, flashHotspots } from './ui/sceneView.js';
 import { initPanel, renderPanel } from './ui/panel.js';
 import { initModal, openDoc, openShot, openClue, openInspect, openSlangQuiz, openLock, openAlchemy, openTable, closeModal, isModalOpen } from './ui/modal.js';
@@ -65,6 +66,9 @@ const refs = {
   menu: $('menu'), menuSfx: $('menu-sfx'), menuBgm: $('menu-bgm'),
   menuRestart: $('menu-restart')
 };
+
+// 手机浏览器有右侧栏/桌面式工具栏时，把整页缩放到真正的可视区域
+initViewportFit();
 
 /* ---------- 状态 ---------- */
 const params = new URLSearchParams(location.search);
