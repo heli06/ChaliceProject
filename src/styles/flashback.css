@@ -19,6 +19,11 @@
   overscroll-behavior: none;
   cursor: default;
 }
+
+/* 闪回根节点会程序化聚焦；去掉浏览器默认焦点环，避免手机边缘出现一圈金线 */
+.flash:focus {
+  outline: none;
+}
 .flash * {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
