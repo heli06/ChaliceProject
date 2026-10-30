@@ -15,6 +15,7 @@
  * 右上角留了「跳过」：万一有 bug 或玩不动，直接记下 timeRead，不卡关。
  */
 import { hasAchievement } from '../core/meta.js';
+import { startPuzzleSkip } from './puzzleSkip.js';
 import { FLAG } from '../core/flags.js';
 
 let ctx = null;
@@ -163,6 +164,7 @@ const GOAL = {
 
 /* ---------------- 状态 ---------------- */
 let S = null;
+let skipGate = null;
 
 function freshState() {
   return {
@@ -177,9 +179,7 @@ function freshState() {
     fails: 0,
     done: false,
     lastTick: 0,
-    hintTimer: 0,
-    skipShown: false,
-    skipTimer: 0
+    hintTimer: 0
   };
 }
 
@@ -594,6 +594,7 @@ export function openAstrolabe({ onSolved, replay = false } = {}) {
       <div class="astro__actions" id="astro-actions"></div>
     </div>`;
   stage.appendChild(root);
+  ctx.prefetchAudio?.(['brass-tick', 'brass-lock', 'brass-ring', 'hum', 'whiteout', 'ui-click']);
 
   paintAlidade();
   setStep('sight');
@@ -602,19 +603,14 @@ export function openAstrolabe({ onSolved, replay = false } = {}) {
   ctx.play('brass-ring', { volume: 0.35 });
   armHint();
   if (!replayMode) {
-    // 玩过一遍（成就为凭）就直接给跳过；第一次仍然 90 秒兜底
-    if (hasAchievement('astrolabe')) showSkip();
-    else S.skipTimer = setTimeout(showSkip, 90000);
+    // 玩过一遍（成就为凭）直接给退路；第一次 60 秒后才可跳过
+    skipGate?.();
+    skipGate = startPuzzleSkip({
+      button: root.querySelector('.astro__skip'),
+      immediate: hasAchievement('astrolabe'),
+      onSkip: () => close({ solved: true, skipped: S.step !== 'done' })
+    });
   }
-}
-
-function showSkip() {
-  if (!root || S.skipShown) return;
-  S.skipShown = true;
-  const btn = root.querySelector('.astro__skip');
-  if (!btn) return;
-  btn.classList.add('is-ready');
-  btn.removeAttribute('aria-hidden');
 }
 
 function close({ solved = false, skipped = false } = {}) {
@@ -625,7 +621,8 @@ function close({ solved = false, skipped = false } = {}) {
   raf = 0;
   clearTimers();
   clearTimeout(S.hintTimer);
-  clearTimeout(S.skipTimer);
+  skipGate?.();
+  skipGate = null;
   window.removeEventListener('keydown', onKey);
   el.classList.add('is-out');
   setTimeout(() => el.remove(), 480);
@@ -832,7 +829,11 @@ function bindEvents() {
   root.addEventListener('click', (e) => {
     const btn = e.target.closest('button');
     if (!btn) return;
-    if (btn.dataset.act === 'skip') { close({ solved: true, skipped: S.step !== 'done' }); return; }
+    if (btn.dataset.act === 'skip') {
+      // 首次游玩由统一倒计时按钮接管；回放模式仍可直接收起
+      if (replayMode) close({ solved: true });
+      return;
+    }
     if (btn.dataset.act === 'clamp') doClamp();
     else if (btn.dataset.act === 'flip') doFlip();
     else if (btn.dataset.act === 'lock') doLock();
@@ -991,7 +992,6 @@ function doRead() {
   }
   // 读歪了：剧情纠正，不弹"错误"
   S.fails += 1;
-  if (S.fails >= 3) showSkip();
   root.dataset.step = 'result';
   S.step = 'result';
   const late = diffMin > 0;
@@ -1043,6 +1043,10 @@ function finish(hour) {
   root.dataset.step = 'done';
   S.step = 'done';
   root.querySelector('.astro__scope').hidden = true;
+  skipGate?.();
+  skipGate = null;
+  const skipBtn = root.querySelector('.astro__skip');
+  if (skipBtn) skipBtn.hidden = true;
   ctx.play('brass-ring', { volume: 0.55 });
   ctx.play('hum', { volume: 0.22 });
   clearTimers();

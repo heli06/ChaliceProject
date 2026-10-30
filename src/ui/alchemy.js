@@ -13,6 +13,7 @@
 import { ART } from './alchemyArt.js';
 import { createFx } from './alchemyFx.js';
 import { hasAchievement } from '../core/meta.js';
+import { startPuzzleSkip } from './puzzleSkip.js';
 
 let ctx = null;
 let panelEl = null;
@@ -24,6 +25,7 @@ let mistTimer = null;
 let coolTimer = null;
 let live = null;
 let fx = null;
+let skipGate = null;
 
 const CH = 'alchemy';          // 音效频道：关窗时按频道清尾巴，不误伤别处
 
@@ -46,8 +48,9 @@ export function stopAlchemy({ restoreScene = true } = {}) {
   fx = null;
   // 长音效（蒸汽、研磨）不跟着窗口一起留着响
   ctx?.cutSfx?.(CH, { fade: 110 });
+  skipGate?.();
+  skipGate = null;
   if (live) {
-    clearTimeout(live.skipTimer);
     live.unbind?.();
     live = null;
   }
@@ -194,6 +197,7 @@ export function openAlchemy() {
   stopAlchemy({ restoreScene: false });
   muteScene();
   ctx.play('doc-open', { volume: 0.5 });
+  ctx.prefetchAudio?.(['grind', 'grind-2', 'steam', 'fire-ignite', 'fire-loop', 'combine-ok', 'denied', 'ui-click']);
   panelEl.dataset.kind = 'alchemy';
   panelEl.innerHTML = shell();
   modalEl.dataset.open = 'true';
@@ -239,9 +243,7 @@ function createLive() {
     picked: null,
     grind: 0,
     needReset: false,       // 比例验不过，提示可以点碗倒掉
-    fails: 0,               // 错误配比 / 超温次数；3 次后放兜底跳过
-    skipShown: false,
-    skipTimer: null,
+    fails: 0,               // 错误配比 / 超温次数
     heat: 14,
     holdMs: 0,
     blowing: false,     // 手指/指针按在风箱上
@@ -276,17 +278,9 @@ function createLive() {
   };
 }
 
-function showSkip(u) {
-  if (!u || u.skipShown) return;
-  u.skipShown = true;
-  u.el.skip.classList.add('is-ready');
-  u.el.skip.removeAttribute('aria-hidden');
-}
-
 function fail(u) {
   if (!u) return;
   u.fails += 1;
-  if (u.fails >= 3) showSkip(u);
 }
 
 function mount(u) {
@@ -296,10 +290,13 @@ function mount(u) {
   paintHeat(u);
   paintFill(u);
   measure(u);
-  // 玩过一遍（成就为凭）就直接给退路；第一次仍然 90 秒后兜底
-  clearTimeout(u.skipTimer);
-  if (hasAchievement('alchemy')) showSkip(u);
-  else u.skipTimer = setTimeout(() => showSkip(u), 90000);
+  // 玩过一遍（成就为凭）直接给退路；第一次仍然 60 秒后兜底
+  skipGate?.();
+  skipGate = startPuzzleSkip({
+    button: u.el.skip,
+    immediate: hasAchievement('alchemy'),
+    onSkip: () => finish(u, { skipped: true })
+  });
   fx = createFx(u.el.fx);
   fx.resize(u.geo.stageW, u.geo.stageH);
   paintBlow(u);
@@ -1033,11 +1030,7 @@ function bindLive(u) {
     updateHose(u, 16);
   };
 
-  // 跳过与关闭按钮在舞台外，单独挂
-  const skipBtn = panelEl.querySelector('[data-act="skip"]');
-  const onSkip = () => finish(u, { skipped: true });
-  skipBtn?.addEventListener('click', onSkip);
-
+  // 跳过由统一倒计时接管；这里只挂关闭
   const closeBtn = panelEl.querySelector('.sheet__close');
   const onClose = () => closeModal();
   closeBtn?.addEventListener('click', onClose);
@@ -1060,7 +1053,6 @@ function bindLive(u) {
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
     window.removeEventListener('resize', onResize);
-    skipBtn?.removeEventListener('click', onSkip);
     closeBtn?.removeEventListener('click', onClose);
     clearTimeout(u.flowTimer);
     clearTimeout(u.finishTimer);

@@ -1,0 +1,187 @@
+/* 场景内道具选择器：不经过背包，直接对当前光点使用 */
+.item-picker {
+  position: absolute;
+  inset: 0;
+  z-index: 400;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+}
+
+.item-picker__mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 3, 2, .78);
+  backdrop-filter: blur(3px);
+}
+
+.item-picker__panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: min(520px, calc(100% - 20px));
+  max-height: 88%;
+  min-height: 0;
+  padding: 20px 20px 14px;
+  color: var(--paper);
+  background: linear-gradient(180deg, #2b2015, #0c0907);
+  border: 1px solid rgba(200, 163, 90, .5);
+  box-shadow: 0 0 40px rgba(0, 0, 0, .8);
+}
+
+.item-picker__close {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  font-size: 24px;
+  line-height: 1;
+  color: rgba(232, 214, 172, .6);
+  background: none;
+  border: 0;
+}
+
+.item-picker__close:hover {
+  color: var(--gold);
+}
+
+.item-picker__kicker {
+  margin: 0 0 4px;
+  font-size: 10px;
+  letter-spacing: .24em;
+  color: rgba(200, 163, 90, .58);
+  text-align: center;
+}
+
+.item-picker__title {
+  margin: 0;
+  padding: 0 24px;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: .08em;
+  color: var(--paper);
+  text-align: center;
+}
+
+.item-picker__hint {
+  margin: 6px 0 10px;
+  font-size: 11px;
+  letter-spacing: .08em;
+  color: rgba(232, 214, 172, .55);
+  text-align: center;
+}
+
+.item-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px 3px 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(200, 163, 90, .55) transparent;
+}
+
+.item-picker__grid::-webkit-scrollbar {
+  width: 6px;
+}
+
+.item-picker__grid::-webkit-scrollbar-thumb {
+  background: rgba(200, 163, 90, .55);
+  border-radius: 3px;
+}
+
+.item-picker__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 54px;
+  padding: 5px 3px;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.25;
+  color: rgba(232, 214, 172, .82);
+  background: rgba(200, 163, 90, .055);
+  border: 1px solid rgba(200, 163, 90, .22);
+}
+
+.item-picker__item:hover,
+.item-picker__item:focus-visible {
+  color: var(--gold);
+  border-color: rgba(200, 163, 90, .65);
+  background: rgba(200, 163, 90, .1);
+}
+
+.item-picker__item svg {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+}
+
+.item-picker__item span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-picker__message {
+  min-height: 1.5em;
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: .04em;
+  color: rgba(234, 178, 90, .85);
+  text-align: center;
+}
+
+@media (max-height: 360px) {
+  .item-picker {
+    padding: 7px;
+  }
+
+  .item-picker__panel {
+    width: min(600px, calc(100% - 14px));
+    max-height: 94%;
+    padding: 12px 14px 8px;
+  }
+
+  .item-picker__kicker {
+    display: none;
+  }
+
+  .item-picker__title {
+    font-size: 13px;
+  }
+
+  .item-picker__hint {
+    margin: 3px 0 6px;
+  }
+
+  .item-picker__grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .item-picker__item {
+    min-height: 44px;
+    font-size: 10px;
+    padding: 3px 2px;
+  }
+
+  .item-picker__item svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .item-picker__message {
+    margin-top: 4px;
+  }
+}

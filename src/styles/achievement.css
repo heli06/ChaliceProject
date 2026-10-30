@@ -102,6 +102,8 @@
 
 /* 过场里只收起档案入口；成就提示仍然要能看见（例如杰特考校） */
 body.is-cutscene .meta-archive { display: none; }
+/* 模态纸页浮起时，档案入口让位，避免压在正文/关闭按钮上 */
+body.is-modal-open .meta-archive { display: none; }
 
 @media (max-width: 900px) {
   .meta-cluster { top: max(1.2cqh, 8px); right: 1.6cqw; }

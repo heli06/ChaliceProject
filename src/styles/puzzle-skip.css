@@ -1,0 +1,22 @@
+/* 小游戏 60 秒跳过兜底：倒计时阶段按钮可见但不可点 */
+.puzzle-skip-btn.is-counting {
+  opacity: 1 !important;
+  pointer-events: none !important;
+  cursor: default;
+}
+
+.puzzle-skip-btn:disabled {
+  cursor: default;
+}
+
+.alchemy__skip.is-counting {
+  letter-spacing: .04em;
+}
+
+.astro__skip.is-counting {
+  letter-spacing: .06em;
+}
+
+.lock__actions .puzzle-skip-btn {
+  font-size: max(.92cqw, 13px);
+}

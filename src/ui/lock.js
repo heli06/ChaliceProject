@@ -17,6 +17,7 @@ import {
   LOCK_LEFT, LOCK_IS_GIVEN, LOCK_REVEAL_AFTER
 } from '../data/lock.js';
 import { hasAchievement } from '../core/meta.js';
+import { startPuzzleSkip } from './puzzleSkip.js';
 
 let ctx = null;
 let panelEl = null;
@@ -42,6 +43,7 @@ export function initLock(deps) {
 
 export function openLock({ tries = 0, completed = false, onFail, onSolved } = {}) {
   ctx.play('doc-open', { volume: 0.5 });
+  ctx.prefetchAudio?.(['lock-rod', 'lock-open', 'bead-set', 'brass-tick', 'brass-lock', 'denied', 'ui-click']);
   panelEl.dataset.kind = 'lock';
   active = null;
 
@@ -50,6 +52,8 @@ export function openLock({ tries = 0, completed = false, onFail, onSolved } = {}
   const HINT_DONE = '你已经开过箱子了。想再玩一遍，可以重置。';
   // 之前解开过（成就作凭据）：这一周目直接给一个开箱入口，不用再拼一遍
   const canSkip = !completed && hasAchievement('lock');
+  const hasTimedSkip = !completed && !canSkip;
+  let skipGate = null;
   const state = {
     cells: completed ? [...LOCK_TARGET] : LOCK_TARGET.map((key, i) => (LOCK_IS_GIVEN(i) ? key : null)),
     fails: tries,
@@ -79,6 +83,7 @@ export function openLock({ tries = 0, completed = false, onFail, onSolved } = {}
             <button class="btn" data-act="undo"${completed ? ' hidden' : ''}>撤销一步</button>
             <button class="btn" data-act="reset">${completed ? '重置' : '重新摆'}</button>
             <button class="btn" data-act="open"${canSkip ? '' : ' hidden'}>直接开箱</button>
+            ${hasTimedSkip ? '<button class="btn puzzle-skip-btn" data-act="skip" type="button" disabled>60秒后可跳过</button>' : ''}
             <button class="btn" data-act="reveal" hidden>查看正确答案</button>
           </div>
         </div>
@@ -86,7 +91,11 @@ export function openLock({ tries = 0, completed = false, onFail, onSolved } = {}
       </div>
     </div>`;
 
-  panelEl.querySelector('.sheet__close').addEventListener('click', () => closeModal());
+  panelEl.querySelector('.sheet__close').addEventListener('click', () => {
+    skipGate?.();
+    skipGate = null;
+    closeModal();
+  });
 
   const lockEl = panelEl.querySelector('.lock');
   const grid = panelEl.querySelector('.lock__grid');
@@ -247,6 +256,8 @@ export function openLock({ tries = 0, completed = false, onFail, onSolved } = {}
   function solveNow() {
     if (state.done) return;
     state.done = true;
+    skipGate?.();
+    skipGate = null;
     lockEl.classList.add('is-solved');
     cellEls.forEach((el, i) => {
       if (!state.cells[i]) return;
@@ -314,6 +325,27 @@ export function openLock({ tries = 0, completed = false, onFail, onSolved } = {}
   });
 
   panelEl.querySelector('[data-act="undo"]').addEventListener('click', doUndo);
+
+  function skipNow() {
+    if (state.done) return;
+    state.done = true;
+    skipGate?.();
+    skipGate = null;
+    ctx.play('lock-open', { volume: 0.6 });
+    say('你跳过了拼豆，直接撬开了箱子。', 'ok');
+    setTimeout(() => {
+      closeModal();
+      onSolved?.({ skipped: true });
+    }, 700);
+  }
+
+  const skipBtn = panelEl.querySelector('[data-act="skip"]');
+  if (skipBtn) {
+    skipGate = startPuzzleSkip({
+      button: skipBtn,
+      onSkip: skipNow
+    });
+  }
 
   // 玩过一遍的玩家：直接把正确图案摆上，走同一套开箱流程
   panelEl.querySelector('[data-act="open"]')?.addEventListener('click', () => {

@@ -4,7 +4,7 @@ import time
 
 from harness import (
     assert_clean, close_panel, close_sheet, enter, make_meta, make_state,
-    open_page, open_panel, saved, select_item,
+    meta, open_page, open_panel, saved, select_item,
 )
 
 
@@ -165,6 +165,202 @@ def test_viewport_fit(browser):
             ctx.close()
 
 
+def test_scene_item_picker(browser):
+    # 纯道具场景不再要求先开背包：点油灯直接弹道具选择器，选错不关，选对自动接住新形态
+    st = make_state(scene="inner", items=["candle", "cheese", "tablet"])
+    ctx, page, errs = open_page(browser, st=st)
+    try:
+        enter(page)
+        page.click('.hotspot[data-id="lamp"]')
+        page.wait_for_selector(".item-picker", timeout=5000)
+        assert "请选择要互动的道具" in page.locator(".item-picker__hint").inner_text()
+        page.click('.item-picker__item[data-id="cheese"]')
+        page.wait_for_timeout(200)
+        assert page.locator(".item-picker").is_visible(), "选错道具后选择器不应关闭"
+        assert "没有用" in page.locator(".item-picker__message").inner_text()
+        page.click('.item-picker__item[data-id="candle"]')
+        page.wait_for_timeout(500)
+        assert page.locator(".item-picker").count() == 0, "选对道具后选择器没有关闭"
+        assert "燃烧的蜡烛" in page.locator(".held__name").inner_text(), "形态变化后没有自动手持"
+        # 点场景空白处不应清空手持；只有手持条的 × 才能取消
+        page.mouse.click(80, 500)
+        page.wait_for_timeout(200)
+        assert page.locator("#held").is_visible(), "点击场景空白处不应取消选中"
+        page.click("#held-cancel")
+        page.wait_for_timeout(200)
+        assert page.locator("#held").is_hidden(), "手持条 × 没有取消选中"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
+def test_modal_hides_archive(browser):
+    st = make_state(scene="inner", clues=["iou"])
+    meta = make_meta(first_ending=True)
+    ctx, page, errs = open_page(browser, st=st, meta=meta)
+    try:
+        enter(page)
+        page.wait_for_timeout(300)
+        assert page.locator("#top-archive").is_visible(), "首通后档案入口没有出现"
+        open_panel(page)
+        page.click('.tab[data-tab="clues"]')
+        page.wait_for_timeout(250)
+        page.click(".card")
+        page.wait_for_selector(".sheet", timeout=5000)
+        assert not page.locator("#top-archive").is_visible(), "模态框打开时档案入口没有隐藏"
+        close_sheet(page)
+        page.wait_for_timeout(300)
+        assert page.locator("#top-archive").is_visible(), "模态框关闭后档案入口没有恢复"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
+def test_diary_quest_and_panel_restore(browser):
+    # 吃干酪后出现“看看新获得的线索”；看日记时把该临时任务清掉；独白结束后恢复原面板标签
+    st = make_state(
+        scene="inner",
+        items=["cheese", "candle", "tablet"],
+        clues=["kaya-diary"],
+        flags={"kayaDiaryEnd": True},
+    )
+    ctx, page, errs = open_page(browser, st=st)
+    try:
+        enter(page)
+        open_panel(page)
+        page.click('.card:has-text("半块干酪")')
+        page.wait_for_timeout(200)
+        page.click('[data-use="cheese"]')
+        page.wait_for_timeout(500)
+        quest_text = page.locator("#quest-list").inner_text()
+        assert "看看新获得的线索" in quest_text, f"吃干酪后没有临时线索任务: {quest_text}"
+
+        page.click('.tab[data-tab="clues"]')
+        page.wait_for_timeout(300)
+        page.click('.card:has-text("日记")')
+        page.wait_for_selector(".sheet", timeout=5000)
+        close_sheet(page)
+        page.wait_for_timeout(900)
+        assert page.locator(".parley").is_visible(), "看完日记后没有出现内心独白"
+        qs = saved(page).get("quests", [])
+        clue_q = next((q for q in qs if q["id"] == "q-check-clue"), None)
+        assert clue_q and clue_q["done"], "查看日记后临时任务没有清掉"
+
+        for _ in range(10):
+            if not page.locator(".parley").is_visible():
+                break
+            page.keyboard.press("Space")
+            page.wait_for_timeout(320)
+        page.wait_for_timeout(300)
+        assert page.locator("#panel").get_attribute("data-open") == "true", "独白结束后没有恢复面板"
+        assert saved(page).get("ui", {}).get("tab") == "clues", "独白结束后没有恢复原标签"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
+def test_cheese_clue_quest_clears_on_candle(browser):
+    st = make_state(scene="inner", items=["cheese", "candle", "tablet"], clues=["kaya-diary"])
+    ctx, page, errs = open_page(browser, st=st)
+    try:
+        enter(page)
+        open_panel(page)
+        page.click('.card:has-text("半块干酪")')
+        page.wait_for_timeout(200)
+        page.click('[data-use="cheese"]')
+        page.wait_for_timeout(500)
+        close_panel(page)
+        page.click("#held-cancel")
+        page.click('.hotspot[data-id="lamp"]')
+        page.wait_for_selector(".item-picker", timeout=5000)
+        page.click('.item-picker__item[data-id="candle"]')
+        page.wait_for_timeout(600)
+        qs = saved(page).get("quests", [])
+        clue_q = next((q for q in qs if q["id"] == "q-check-clue"), None)
+        assert clue_q and clue_q["done"], "直接点蜡烛后临时任务没有清掉"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
+def test_scene_switch_keeps_held_item(browser):
+    # 内帐 -> 外帐：手持的燃烧蜡烛不能被场景切换清掉，否则点完油灯又要重开背包
+    st = make_state(
+        scene="inner",
+        items=["lit-candle", "cheese"],
+        flags={"candleLit": True},
+        selected="lit-candle",
+    )
+    ctx, page, errs = open_page(browser, st=st)
+    try:
+        enter(page)
+        assert "燃烧的蜡烛" in page.locator(".held__name").inner_text()
+        page.click('.scene__edge[data-side="right"]')
+        page.wait_for_function("() => document.querySelector('.scene')?.dataset.scene === 'outer'", timeout=5000)
+        page.wait_for_timeout(300)
+        assert page.locator("#held").is_visible(), "切到外帐后手持道具消失了"
+        assert "燃烧的蜡烛" in page.locator(".held__name").inner_text()
+        assert saved(page).get("selected") == "lit-candle", "场景切换把 selected 清掉了"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
+def test_puzzle_skip_countdown(browser):
+    # 保险箱：开箱/使用道具两个入口；拼豆首次 60 秒后跳过，跳过不发成就但正常开箱
+    st = make_state(scene="outer", items=["flail", "cheese"], flags={"outerLit": True})
+    ctx, page, errs = open_page(browser, st=st)
+    try:
+        enter(page)
+        page.click('.hotspot[data-id="safe"]')
+        page.wait_for_selector(".confirm__actions", timeout=5000)
+        acts = page.locator(".confirm__actions").inner_text()
+        assert "开箱" in acts and "使用道具" in acts
+        page.click('.confirm__actions [data-act="no"]')
+        page.wait_for_selector(".item-picker", timeout=5000)
+        page.click('.item-picker__item[data-id="cheese"]')
+        page.wait_for_timeout(200)
+        assert page.locator(".item-picker").is_visible(), "保险箱选错道具后选择器不应关闭"
+        page.click(".item-picker__close")
+        page.wait_for_timeout(250)
+
+        page.click('.hotspot[data-id="safe"]')
+        page.wait_for_selector(".confirm__actions", timeout=5000)
+        page.click('.confirm__actions [data-act="yes"]')
+        page.wait_for_selector(".sheet--lock", timeout=5000)
+        skip = page.locator('.sheet--lock [data-act="skip"]')
+        assert "60秒后可跳过" in skip.inner_text()
+        assert skip.is_disabled()
+        page.evaluate("() => { const real = Date.now; Date.now = () => real() + 61000; }")
+        page.wait_for_timeout(700)
+        assert skip.inner_text().strip() == "跳过"
+        assert not skip.is_disabled()
+        skip.click()
+        page.wait_for_timeout(1600)
+        assert page.locator(".sheet--lock").count() == 0
+        assert saved(page).get("flags", {}).get("safeOpen") is True
+        assert "cipher-1" in saved(page).get("items", [])
+        assert not meta(page).get("achievements", {}).get("lock"), "跳过拼豆不应发成就"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
+def test_parley_stable_height(browser):
+    # 杰特/圣餐礼共用 parley：逐字出第二行时框高不能跳
+    ctx, page, errs = open_page(browser, qs="?dev=ending", viewport=(540, 233))
+    try:
+        page.wait_for_selector(".parley", state="visible", timeout=8000)
+        page.wait_for_timeout(150)
+        h0 = page.evaluate("() => document.querySelector('.parley')?.getBoundingClientRect().height || 0")
+        page.wait_for_timeout(1200)
+        h1 = page.evaluate("() => document.querySelector('.parley')?.getBoundingClientRect().height || 0")
+        assert h0 > 0 and abs(h0 - h1) <= 2, f"对话框高度跳动: {h0} -> {h1}"
+        assert_clean(errs)
+    finally:
+        ctx.close()
+
+
 def test_audio_resume_after_sfx(browser):
     # 模拟平台把 BGM 暂停：音效后应恢复同一首；关掉音乐后不该被音效拉回来
     st = make_state(scene="inner")
@@ -268,9 +464,11 @@ def test_outer_light_lock_and_table(browser):
         s = saved(page)
         assert s["flags"].get("outerLit"), "点烛台后 outerLit 没有置位"
         assert "lit-candle" not in s["items"], "点烛台后蜡烛没有被消耗"
-        # 拼豆：直接开箱（成就凭据）
+        # 拼豆：先选「开箱」，再用成就直接开箱
         page.click('.hotspot[data-id="safe"]')
-        page.wait_for_timeout(600)
+        page.wait_for_selector(".confirm__actions", timeout=5000)
+        page.click('.confirm__actions [data-act="yes"]')
+        page.wait_for_selector(".sheet--lock", timeout=5000)
         assert page.locator('[data-act="open"]').is_visible(), "有成就却没有直接开箱入口"
         page.click('[data-act="open"]')
         page.wait_for_timeout(1400)
@@ -432,7 +630,10 @@ def test_bad_endings_and_burn_return(browser):
         select_item(page, "连枷")
         close_panel(page)
         page.click('.hotspot[data-id="safe"]')
-        page.wait_for_timeout(500)
+        page.wait_for_selector(".confirm__actions", timeout=5000)
+        # 先选「使用道具」，再确认连枷砸箱
+        page.click('.confirm__actions [data-act="no"]')
+        page.wait_for_selector(".confirm__actions", timeout=5000)
         assert page.locator('[data-act="yes"]').is_visible(), "连枷砸箱没有二次确认"
         page.click('[data-act="yes"]')
         _wait_badend(page)
@@ -623,7 +824,7 @@ def test_alchemy_skip_with_achievement(browser):
     finally:
         ctx.close()
 
-    # 第一次玩：跳过不立即可见，仍然要等 3 次失败 / 90 秒
+    # 第一次玩：跳过不立即可点，先显示 60 秒倒计时
     ctx, page, errs = open_page(browser, qs="?dev=alchemy")
     try:
         page.wait_for_selector('[data-use="alchemy"]', timeout=4000)
@@ -642,6 +843,9 @@ def test_compact_lock_and_table(browser):
     try:
         enter(page)
         page.click('.hotspot[data-id="safe"]')
+        page.wait_for_selector(".confirm__actions", timeout=5000)
+        page.click('.confirm__actions [data-act="yes"]')
+        page.wait_for_selector(".sheet--lock", timeout=5000)
         page.wait_for_timeout(700)
         lock = page.evaluate(
             """() => {

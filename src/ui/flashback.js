@@ -36,7 +36,7 @@ let lastCartBeat = 0;
 const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
 const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
 
-export function initFlashback(refs) {
+export function initFlashback(refs, { preloadAudio = true } = {}) {
   root = refs.root;
   stage = refs.stage;
   line = refs.line;
@@ -58,7 +58,8 @@ export function initFlashback(refs) {
   root.setAttribute('aria-label', '开场闪回');
   root.tabIndex = -1;
 
-  preload();
+  // 有存档直接继续时跳过闪回预热，把带宽让给当前场景
+  if (preloadAudio) preload();
   return { play, stop: finish, isActive: () => active };
 }
 
@@ -85,6 +86,14 @@ export function preload() {
     preloaded.set(name, a);
   });
   PRELOAD_SHOTS.forEach((name) => audio.preload(name));
+  // fetch 预热不受移动端 Audio.preload 策略影响；只拉首幕会用到的文件
+  audio.prefetch([
+    ...PRELOAD_LOOPS,
+    ...PRELOAD_SHOTS,
+    'ui-click', 'doc-open', 'doc-close', 'page-turn', 'paper-crush',
+    'pick-up', 'denied', 'combine-ok', 'fire-ignite', 'lock-open', 'lock-rod',
+    'wind-2'
+  ]);
 }
 
 function loop(name, volume) {
@@ -94,20 +103,31 @@ function loop(name, volume) {
   a.loop = true;
   a.volume = 0;
   loops.set(name, a);
-  a.play().then(() => {
-    const target = Math.max(0, Math.min(1, volume));
-    const steps = 7;
-    let i = 0;
-    a._fadeTimer = setInterval(() => {
-      i += 1;
-      a.volume = target * (i / steps);
-      if (i >= steps) {
-        clearInterval(a._fadeTimer);
-        a._fadeTimer = null;
-        a.volume = target;
+
+  const start = () => {
+    if (!loops.has(name)) return;
+    a.play().then(() => {
+      const target = Math.max(0, Math.min(1, volume));
+      const steps = 7;
+      let i = 0;
+      a._fadeTimer = setInterval(() => {
+        i += 1;
+        a.volume = target * (i / steps);
+        if (i >= steps) {
+          clearInterval(a._fadeTimer);
+          a._fadeTimer = null;
+          a.volume = target;
+        }
+      }, 55);
+    }).catch((err) => {
+      if (err?.name !== 'AbortError') {
+        console.warn(`[audio] loop blocked: ${name}`, err?.name || err);
+        audio.onNextGesture(start);
       }
-    }, 55);
-  }).catch(() => {});
+    });
+  };
+
+  start();
 }
 
 function setLoopVolume(name, volume) {

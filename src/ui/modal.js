@@ -29,6 +29,13 @@ export function initModal(r, context) {
   initLock({ ctx: context, panelEl, modalEl: modal, closeModal });
   mask.addEventListener('click', () => closeModal());
 
+  // 任何模态层打开时收起右上角档案入口，避免压在纸页上
+  const syncModalLayer = () => {
+    document.body.classList.toggle('is-modal-open', modal.dataset.open === 'true');
+  };
+  new MutationObserver(syncModalLayer).observe(modal, { attributes: true, attributeFilter: ['data-open'] });
+  syncModalLayer();
+
   // 阅读器支持左右方向键翻页
   window.addEventListener('keydown', (e) => {
     if (!isModalOpen() || panelEl.dataset.kind !== 'reader' || !pageState) return;

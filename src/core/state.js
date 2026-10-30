@@ -108,8 +108,12 @@ function reducer(state, action) {
     case 'FLAG':
       return { ...state, flags: { ...state.flags, [action.key]: action.value ?? true } };
 
-    case 'SCENE':
-      return state.scene === action.id ? state : { ...state, scene: action.id, selected: null, slots: [null, null], ui: { ...state.ui, panelOpen: false } };
+    case 'SCENE': {
+      if (state.scene === action.id) return state;
+      // 场景切换不放下手里的道具；只有道具已不在背包时才清空
+      const selected = state.selected && state.items.includes(state.selected) ? state.selected : null;
+      return { ...state, scene: action.id, selected, slots: [null, null], ui: { ...state.ui, panelOpen: false } };
+    }
 
     case 'QUEST_ADD': {
       if (state.quests.some(q => q.id === action.id)) return state;

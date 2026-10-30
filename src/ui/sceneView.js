@@ -73,6 +73,11 @@ function renderHotspots(state, scene) {
       node.innerHTML = '<span class="hotspot__dot"></span><span class="hotspot__label"></span>';
       node.addEventListener('click', (e) => {
         e.stopPropagation();
+        // 纯道具物件：没拿东西时直接从场景打开道具选择器，不再要求先开背包
+        if (!ctx.state.selected && h.itemMode !== 'choice' && typeof h.onItem === 'function') {
+          ctx.openItemPicker(h);
+          return;
+        }
         const before = ctx.state.selected;
         h.onClick(ctx);
         // 选中的道具若没被消耗、也没被用出去，就自动取消选中（无效交互）

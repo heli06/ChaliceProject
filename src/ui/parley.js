@@ -76,6 +76,27 @@ export function initParley(stage) {
     e.preventDefault();
     pick(n - 1);
   });
+
+  window.addEventListener('resize', reserveHeight);
+  document.fonts?.ready?.then(reserveHeight).catch(() => {});
+}
+
+/** 按这一整段对话里最长的一行预留框高，避免逐字到第二行时突然跳高 */
+function reserveHeight() {
+  if (!root || root.hidden || !boxEl || !textEl || !lines.length) {
+    if (boxEl) boxEl.style.minHeight = '';
+    return;
+  }
+
+  const prev = textEl.textContent;
+  boxEl.style.minHeight = '';
+  let max = 0;
+  for (const line of lines) {
+    textEl.textContent = typeof line === 'string' ? line : (line?.text || '');
+    max = Math.max(max, boxEl.getBoundingClientRect().height);
+  }
+  textEl.textContent = prev;
+  if (max > 0) boxEl.style.minHeight = `${Math.ceil(max)}px`;
 }
 
 export const isParleyActive = () => active;
@@ -107,6 +128,7 @@ export function parley(list, { portrait, onDone: cb, choices } = {}) {
     if (portrait) showPortrait(portrait);
     else hidePortrait();
   }
+  reserveHeight();
   next();
 }
 
@@ -201,6 +223,7 @@ function pick(i) {
 function finish() {
   active = false;
   root.hidden = true;
+  if (boxEl) boxEl.style.minHeight = '';
   moreEl.hidden = true;
   hideChoices();
   choiceOptions = null;
@@ -218,6 +241,7 @@ export function hideParley() {
   choiceOptions = null;
   choicePicked = false;
   hideChoices();
+  if (boxEl) boxEl.style.minHeight = '';
   if (root) root.hidden = true;
 }
 

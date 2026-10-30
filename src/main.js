@@ -12,6 +12,7 @@ import { initScene, renderScene, flashHotspots } from './ui/sceneView.js';
 import { initPanel, renderPanel } from './ui/panel.js';
 import { initModal, openDoc, openShot, openClue, openInspect, openSlangQuiz, openLock, openAlchemy, openTable, closeModal, isModalOpen } from './ui/modal.js';
 import { initAstrolabe, openAstrolabe } from './ui/astrolabe.js';
+import { openItemPicker as showItemPicker } from './ui/itemPicker.js';
 import { QUEST } from './data/quests.js';
 import { initToast, toast } from './ui/toast.js';
 import { initPrologue } from './ui/prologue.js';
@@ -111,6 +112,35 @@ const BGM_CHOICES = {
 const bgmPick = params.get('dev')
   ? (BGM_CHOICES[String(params.get('bgm') || 'cello').toLowerCase()] || BGM_DEFAULT)
   : BGM_DEFAULT;
+
+// 预取只覆盖实际会用的音频；备选 BGM 不在正式流程里，不提前占带宽
+const SCENE_AUDIO = {
+  inner: [
+    'ui-click', 'fire-ignite', 'fire-loop', 'paper-crush', 'page-turn',
+    'doc-open', 'doc-close', 'pick-up', 'denied'
+  ],
+  outer: [
+    'lock-rod', 'lock-open', 'bead-set', 'brass-tick', 'brass-lock',
+    'brass-ring', 'fire-ignite', 'page-turn', 'paper-crush',
+    'doc-open', 'pick-up', 'denied'
+  ],
+  outside: ['chant', 'wind', 'wind-2', 'wind-3', 'whiteout', 'hum']
+};
+
+const REST_AUDIO = [
+  'ui-hover', 'combine-ok', 'grind', 'grind-2', 'steam',
+  'blade-draw', 'blade-stab', 'alarm', 'whiteout', 'hum',
+  'flash-mud', 'flash-breath', 'flash-crack', 'flash-armor',
+  'flash-tinnitus', 'flash-heart',
+  '战场刀剑碰撞', '战场阔剑撞铁', '战场重拳', '战场重锤木', '战场湿击',
+  '战场人群脚步', '战场人群呼喊', '战马马鞍响动', '战马嘶鸣',
+  '马蹄涉水奔跑', '大炮开火', '马喷鼻息',
+  '箭矢破空', '箭矢远射', '弓弦弹开',
+  '木车吱呀', '木车拖拽', '木车震动'
+];
+
+// 默认 BGM 在标题页就预取；标题页只放风声，不播放 BGM
+audio.prefetch([bgmPick]);
 
 /* ---------- 交互上下文 ---------- */
 let savedTimer = null;
@@ -213,6 +243,29 @@ const ctx = {
   openTable: () => openTable(),
   openAstrolabe: (config) => openAstrolabe(config),
 
+  /** 从场景物件直接打开道具选择器；具体能不能用由 onItem 决定 */
+  openItemPicker(hotspot) {
+    const state = store.get();
+    if (!state.items.length) {
+      toast('没有可用道具。', 'warn', 2200);
+      return;
+    }
+    const label = typeof hotspot.label === 'function' ? hotspot.label(state) : hotspot.label;
+    showItemPicker({
+      target: label,
+      state,
+      items: state.items,
+      onPick: (id) => {
+        const result = hotspot.onItem?.(ctx, id);
+        if (result === true) return true;
+        if (typeof result === 'string') return { ok: false, message: result };
+        return false;
+      }
+    });
+  },
+  holdItem: (id) => store.dispatch({ type: 'SELECT', id }),
+  clearSelected: () => store.dispatch({ type: 'CLEAR_SELECT' }),
+
   /** 道具上的「使用」：炼金台 / 星盘重玩 / 彩蛋动作 */
   useItem(kind) {
     if (kind === 'alchemy') { openAlchemy(); return; }
@@ -246,9 +299,13 @@ const ctx = {
         audio.play('paper-crush', { volume: 0.35 });
         toast('虽然硬得像石头，但饥饿感还是让你啃下了一层皮。不过和它剩下的体积相比，微不足道。', 'info', 4800);
         this.done('q-cheese');
+        // 吃完后如果还有没看过的日记，给一条临时目标；查看日记或直接点蜡烛都会清掉
+        if (!store.get().read.includes('kaya-diary')) {
+          this.quest('q-check-clue', '看看新获得的线索。');
+        }
         // 如果还没点蜡烛，吃干酪后接上原来的点烛目标
         if (!store.get().flags.candleLit) {
-          this.quest('q-candle', '点一根蜡烛，准备去外面看看。');
+          this.quest('q-candle', '点击油灯，点燃蜡烛，出去看看。');
         }
         return;
       }
@@ -261,8 +318,11 @@ const ctx = {
           : '你和这块中世纪的干酪较上了劲。你的牙齿又硬生生刮下了一些碎屑。', 'info', 4800);
         if (n === 1) {
           this.done('q-cheese');
+          if (!store.get().read.includes('kaya-diary')) {
+            this.quest('q-check-clue', '看看新获得的线索。');
+          }
           if (!store.get().flags.candleLit) {
-            this.quest('q-candle', '点一根蜡烛，准备去外面看看。');
+            this.quest('q-candle', '点击油灯，点燃蜡烛，出去看看。');
           }
         }
         return;
@@ -405,7 +465,7 @@ const ctx = {
   },
 
   /** 二选一确认（离开营帐前检查未探索内容） */
-  confirm(text, { title = '离开营帐？', yes = '出去', no = '再等等', onYes } = {}) {
+  confirm(text, { title = '离开营帐？', yes = '出去', no = '再等等', onYes, onNo } = {}) {
     audio.play('doc-open', { volume: 0.45 });
     refs.modalPanel.dataset.kind = 'confirm';
     refs.modalPanel.innerHTML = `
@@ -422,7 +482,10 @@ const ctx = {
         </div>
       </div>`;
     refs.modalPanel.querySelector('.sheet__close').addEventListener('click', () => closeModal());
-    refs.modalPanel.querySelector('[data-act="no"]').addEventListener('click', () => closeModal());
+    refs.modalPanel.querySelector('[data-act="no"]').addEventListener('click', () => {
+      closeModal();
+      onNo?.();
+    });
     refs.modalPanel.querySelector('[data-act="yes"]').addEventListener('click', () => {
       closeModal({ silent: true });
       onYes?.();
@@ -441,6 +504,7 @@ const ctx = {
 
   go(sceneId) {
     store.dispatch({ type: 'SCENE', id: sceneId });
+    this.prefetchScene(sceneId);
     audio.play('doc-open', { volume: 0.45 });
     if (sceneId === 'outer') {
       this.quest('q-search', '探索营帐。');
@@ -591,6 +655,9 @@ const ctx = {
     if (id === 'kaya-diary' && !s.flags.diaryRead) {
       this.setFlag(FLAG.diaryRead);
     }
+    if (id === 'kaya-diary') {
+      this.done('q-check-clue');
+    }
     // 内心独白：合上纸页之后才浮上来的那几句
     if (id === 'note-jet') setTimeout(() => this.monologue('note-jet'), 300);
     else if (id === 'kaya-diary' && s.flags.kayaDiaryEnd) setTimeout(() => this.monologue('kaya-diary'), 300);
@@ -601,7 +668,11 @@ const ctx = {
     const lines = MONOLOGUES[id];
     if (!lines || !lines.length) return;
     const flag = `mono-${id}`;
-    if (store.get().flags[flag]) return;
+    const before = store.get();
+    if (before.flags[flag]) return;
+    // 独白会收起面板；记住独白前是否开着、停在哪个标签，结束后原样还回去
+    const restorePanel = before.ui.panelOpen;
+    const restoreTab = before.ui.tab;
     this.beginCutscene();
     // 独白期间放行提示条（CSS 只放开这个类），刚收进线索的提示不能吞掉
     document.body.classList.add('is-monologue');
@@ -610,6 +681,10 @@ const ctx = {
         document.body.classList.remove('is-monologue');
         this.setFlag(flag);   // 播完才记：中途退出还能再来一次
         this.endCutscene();
+        if (restorePanel) {
+          store.dispatch({ type: 'UI_TAB', tab: restoreTab });
+          store.dispatch({ type: 'UI_PANEL', open: true });
+        }
       }
     });
   },
@@ -637,6 +712,14 @@ const ctx = {
    * 场景环境音：只留 BGM。烛火声不做常驻底噪，捏风箱时才响。
    * 尾声两段由 flags 接管：chantOn 起圣咏、curtain 收成静场（章末卡）。
    */
+  /** 场景切换时只预取当前场景的小包，不在首屏一次拉全量 */
+  prefetchScene(sceneId) {
+    audio.prefetch(SCENE_AUDIO[sceneId] || []);
+  },
+  prefetchAudio(names) {
+    audio.prefetch(names);
+  },
+
   audioLoop(state) {
     audio.stopLoop();
     // 章末卡：一切声音收掉（圣咏是"戛然而止"，这里也硬停）
@@ -907,13 +990,8 @@ refs.menuRestart.addEventListener('click', () => {
 
 // 抽屉收起
 $('panel-close').addEventListener('click', () => store.dispatch({ type: 'UI_PANEL', open: false }));
-// 取消选中
+// 取消选中：只通过手持条上的 × 主动取消；点场景空白处不再清空
 $('held-cancel').addEventListener('click', () => { store.dispatch({ type: 'CLEAR_SELECT' }); audio.play('ui-hover', { volume: 0.4 }); });
-// 点击主场景空白处取消选中
-refs.scene.addEventListener('click', (e) => {
-  if (e.target.closest('.hotspot, .scene__edge, .dock, .panel, .held, .quest')) return;
-  if (store.get().selected) store.dispatch({ type: 'CLEAR_SELECT' });
-});
 
 /* 结局层的「回到过去」：先清掉打字机 / 铃声，再把控制权交回场景 */
 refs.badendBack.addEventListener('click', () => {
@@ -993,6 +1071,11 @@ window.addEventListener('keydown', (e) => {
 
 syncAudioUI();
 renderAll(store.get());
+ctx.prefetchScene(store.get().scene);
+// 旧档直接续玩时，提前给夜课/尾声补上圣咏
+if (saved && (saved.flags?.timeRead || saved.flags?.jettEntered || saved.flags?.communionStarted)) {
+  audio.prefetch(['chant']);
+}
 // 旧存档如果 7 个结局已经齐了，静默补上「平行时空」
 if (ENDING_ORDER.every(hasEnding) && !hasAchievement('all-endings')) {
   metaUnlockAchievement('all-endings');
@@ -1006,7 +1089,7 @@ const flashback = initFlashback({
   line: $('flash-line'),
   hint: $('flash-hint'),
   skip: $('flash-skip')
-});
+}, { preloadAudio: !saved });
 
 const hideOpeningVeil = (instant = false) => {
   const veil = refs.openingVeil;
@@ -1019,6 +1102,17 @@ const hideOpeningVeil = (instant = false) => {
 // 新游戏走标题 → 闪回 → 独白，期间用黑幕盖住内帐；读档/跳关直接揭开
 if (jumped || saved) hideOpeningVeil(true);
 
+let restPrefetchScheduled = false;
+function scheduleRestPrefetch() {
+  if (restPrefetchScheduled) return;
+  restPrefetchScheduled = true;
+  const conn = navigator.connection;
+  if (conn?.saveData || /(^|-)2g/.test(conn?.effectiveType || '')) return;
+  const run = () => audio.prefetch(REST_AUDIO);
+  if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 12000 });
+  else setTimeout(run, 8000);
+}
+
 const playPrologue = () => {
   prologue.play(PROLOGUE_LINES, () => {
     introOpen = false;
@@ -1026,7 +1120,7 @@ const playPrologue = () => {
     // 内帐露出时预热第一幕立绘和后面的圣咏，别等峰值才下载
     const jet = new Image();
     jet.src = 'assets/portrait/v1/jet.webp';
-    if (audio.isBgmOn()) audio.preload('chant');
+    audio.prefetch(['chant']);
     ctx.audioLoop(store.get());   // 内帐露出后再起 BGM
     ctx.quest('q-wake', '身上没有一点力气……先想办法恢复吧');
   });
@@ -1035,8 +1129,10 @@ const playPrologue = () => {
 const startGame = () => {
   titleOpen = false;
   introOpen = true;
-  // 点开始就预热 BGM；即使跳过闪回，独白期间也能继续缓冲
-  if (audio.isBgmOn()) audio.preload(bgmPick);
+  // BGM 在标题页已开始 fetch；这里保留兜底，并预取内帐
+  audio.prefetch([bgmPick]);
+  ctx.prefetchScene(store.get().scene);
+  scheduleRestPrefetch();
   // 回归/调试用：跳过 40 秒闪回，直接进新独白
   if (params.get('skipflash') === '1') playPrologue();
   else flashback.play(playPrologue);
@@ -1075,7 +1171,9 @@ function syncAstrolabeQuests() {
 
 const continueGame = () => {
   titleOpen = false;
-  if (audio.isBgmOn()) audio.preload(bgmPick);
+  audio.prefetch([bgmPick]);
+  ctx.prefetchScene(store.get().scene);
+  scheduleRestPrefetch();
   ctx.audioLoop(store.get());
   const s = store.get();
   syncAstrolabeQuests();
@@ -1134,6 +1232,7 @@ if (!jumped) {
 
 // 只有跳关（无标题页）才在这里接着播放尾声 / 重演营门外
 if (jumped) {
+  scheduleRestPrefetch();
   if (store.get().flags.communionStarted) {
     setTimeout(() => ctx.playEpilogue(), 700);
   } else if (store.get().scene === 'outside' && !store.get().flags.communionStarted) {

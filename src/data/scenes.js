@@ -31,11 +31,12 @@ export const SCENES = {
         label: '掀开帘子去外帐',
         onClick(ctx) {
           if (!ctx.flag(FLAG.candleLit)) {
-            ctx.toast('外面很暗，先点燃蜡烛吧。先点击蜡烛选中，再点击油灯即可。', 'warn');
+            ctx.toast('外面很暗，先点燃蜡烛吧。点击油灯，点燃蜡烛。', 'warn');
             ctx.play('denied');
             return;
           }
           ctx.done('q-outer');
+          ctx.done('q-check-clue');
           ctx.go('outer');
         }
       }
@@ -107,21 +108,10 @@ export const SCENES = {
       {
         id: 'lamp', x: 30.3, y: 55.6, label: '油灯',
         when: (s) => !s.flags.candleLit,
-        onClick(ctx) {
-          if (ctx.flag(FLAG.candleLit)) {
-            ctx.toast('灯芯烧得正稳，帐子里亮堂多了。');
-            return;
-          }
-          if (!ctx.has('candle')) {
-            ctx.toast('油灯还亮着，火苗压得很低，在铜罩里轻轻发抖。可惜手里没有能凑过去引火的东西。', 'warn', 3600);
-            ctx.play('denied');
-            return;
-          }
-          if (ctx.state.selected !== 'candle') {
-            ctx.toast('凑近油灯，借它的火点蜡烛：先点蜡烛选中，再点油灯。', 'warn');
-            ctx.play('denied');
-            return;
-          }
+        onItem(ctx, id) {
+          if (id !== 'candle') return false;
+          if (ctx.flag(FLAG.candleLit)) return '油灯已经点着了。';
+          if (!ctx.has('candle')) return '手里没有能凑过去引火的东西。';
           ctx.play('fire-ignite');
           ctx.removeItem('candle');
           ctx.giveItems(['lit-candle'], {
@@ -130,7 +120,24 @@ export const SCENES = {
           ctx.setFlag(FLAG.candleLit);
           ctx.done('q-cheese');   // 玩家选择先点蜡烛：清掉干酪教学，避免留下僵尸任务
           ctx.done('q-candle');
+          ctx.done('q-check-clue'); // 直接点蜡烛出去，就不再催着看日记
           ctx.quest('q-outer', '掀开帘子，去外帐看看。');
+          ctx.holdItem('lit-candle');
+          return true;
+        },
+        onClick(ctx) {
+          if (ctx.flag(FLAG.candleLit)) {
+            ctx.toast('灯芯烧得正稳，帐子里亮堂多了。');
+            return;
+          }
+          if (ctx.state.selected) {
+            const result = this.onItem(ctx, ctx.state.selected);
+            if (result === true) return;
+            ctx.toast(typeof result === 'string' ? result : '这个东西对油灯没有用。', 'warn');
+            ctx.play('denied');
+            return;
+          }
+          ctx.openItemPicker(this);
         }
       }
     ]
@@ -213,20 +220,12 @@ export const SCENES = {
         id: 'candlestick', x: 53.2, y: 52.6, label: '烛台',
         // 密信一已经显形，烛台的事就算办完了，光点转白
         tone: (s) => (s.flags.cipher1Revealed || s.clues.includes('peace-letter') ? 'done' : 'prop'),
-        onClick(ctx) {
+        onItem(ctx, id) {
           /* 选中带焦痕的信凑近烛火：火一燎，字缝里的字才浮出来 */
-          const revealed = ctx.flag(FLAG.cipher1Revealed) || ctx.state.clues.includes('peace-letter');
-          if (ctx.state.selected === 'cipher-1') {
-            if (!ctx.flag(FLAG.outerLit)) {
-              ctx.toast('蜡烛还没点上，凑过去也看不清。', 'warn');
-              ctx.play('denied');
-              return;
-            }
-            if (revealed) {
-              ctx.toast('缝里的字已经显出来了，翻出密信一就能看到。');
-              ctx.dispatch({ type: 'CLEAR_SELECT' });
-              return;
-            }
+          if (id === 'cipher-1') {
+            if (!ctx.flag(FLAG.outerLit)) return '蜡烛还没点上，凑过去也看不清。';
+            const revealed = ctx.flag(FLAG.cipher1Revealed) || ctx.state.clues.includes('peace-letter');
+            if (revealed) return '缝里的字已经显出来了，翻出密信一就能看到。';
             ctx.play('fire-ignite');
             ctx.setFlag(FLAG.cipher1Revealed);
             ctx.setFlag(FLAG.cipher1Fresh);
@@ -234,30 +233,22 @@ export const SCENES = {
               note: '火光贴着纸面一晃，字缝里浮出成行的字。'
             });
             ctx.pulseDock('clues');
-            ctx.dispatch({ type: 'CLEAR_SELECT' });
+            ctx.clearSelected();
             ctx.openDoc('cipher-1');
-            return;
+            return true;
           }
           /* 石板：凑近烛火烤很久，依然冰凉 */
-          if (ctx.state.selected === 'tablet') {
-            if (!ctx.flag(FLAG.outerLit)) {
-              ctx.toast('蜡烛还没点上，凑过去也烤不着。', 'warn');
-              ctx.play('denied');
-              return;
-            }
+          if (id === 'tablet') {
+            if (!ctx.flag(FLAG.outerLit)) return '蜡烛还没点上，凑过去也烤不着。';
             ctx.play('fire-ignite', { volume: 0.5 });
             ctx.tabletProbe('Candle');
             ctx.toast('你烤了许久，但这块石板依然冰冰凉凉，仿佛它能吸收无穷的热量。', 'info', 4800);
-            ctx.dispatch({ type: 'CLEAR_SELECT' });
-            return;
+            ctx.clearSelected();
+            return true;
           }
           /* 密信二：烧文件彩蛋，第 3 次连信一起烧掉 */
-          if (ctx.state.selected === 'cipher-2') {
-            if (!ctx.flag(FLAG.outerLit)) {
-              ctx.toast('蜡烛还没点上，凑过去也烧不着。', 'warn');
-              ctx.play('denied');
-              return;
-            }
+          if (id === 'cipher-2') {
+            if (!ctx.flag(FLAG.outerLit)) return '蜡烛还没点上，凑过去也烧不着。';
             const n = (Number(ctx.state.flags.burnCount) || 0) + 1;
             if (n < 3) {
               ctx.setFlag(FLAG.burnCount, n);
@@ -265,12 +256,12 @@ export const SCENES = {
               ctx.toast(n === 1
                 ? '虽然有些文件是这么解密的，但这份不是。'
                 : '真的不建议你这么做。', 'warn', 3800);
-              ctx.dispatch({ type: 'CLEAR_SELECT' });
-              return;
+              ctx.clearSelected();
+              return true;
             }
             ctx.setFlag(FLAG.burnCount, 0);
             ctx.removeItem('cipher-2');
-            ctx.dispatch({ type: 'CLEAR_SELECT' });
+            ctx.clearSelected();
             ctx.ending({
               id: 'burn',
               onReturn: () => {
@@ -283,24 +274,29 @@ export const SCENES = {
                 });
               }
             });
-            return;
+            return true;
           }
-          if (ctx.flag(FLAG.outerLit)) {
-            ctx.toast('烛火照亮了整个营帐。');
-            return;
+          if (id === 'lit-candle') {
+            if (ctx.flag(FLAG.outerLit)) return '烛火已经照亮了整个营帐。';
+            ctx.play('fire-ignite');
+            ctx.removeItem('lit-candle');
+            ctx.setFlag(FLAG.outerLit);
+            ctx.done('q-search');
+            ctx.clearSelected();
+            ctx.toast('蜡烛稳稳立在烛台上。外帐亮了起来。', 'info', 3000);
+            return true;
           }
-          if (ctx.state.selected !== 'lit-candle') {
-            ctx.toast(ctx.has('lit-candle')
-              ? '先点击「燃烧的蜡烛」选中，再点烛台。'
-              : '烛台上只剩一滩凝固的蜡油。需要一根点燃的蜡烛。', 'warn');
+          return false;
+        },
+        onClick(ctx) {
+          if (ctx.state.selected) {
+            const result = this.onItem(ctx, ctx.state.selected);
+            if (result === true) return;
+            ctx.toast(typeof result === 'string' ? result : '这个东西对烛台没有用。', 'warn');
             ctx.play('denied');
             return;
           }
-          ctx.play('fire-ignite');
-          ctx.removeItem('lit-candle');
-          ctx.setFlag(FLAG.outerLit);
-          ctx.done('q-search');
-          ctx.toast('蜡烛稳稳立在烛台上。外帐亮了起来。', 'info', 3000);
+          ctx.openItemPicker(this);
         }
       },
       {
@@ -421,36 +417,58 @@ export const SCENES = {
       {
         id: 'safe', x: 86.1, y: 53.4, label: '包铁皮的橡木箱',
         when: (s) => !!s.flags.outerLit,
+        itemMode: 'choice',
         // 开过之后光点转白
         tone: (s) => (s.flags.safeOpen ? 'done' : 'prop'),
-        onClick(ctx) {
+        onItem(ctx, id) {
           // 拿着断连枷去砸箱子：不是拼豆，是一记把自己送走的蛮力
-          if (ctx.state.selected === 'flail') {
-            ctx.confirm('你的身体现在还很虚弱，确定要这样做吗？', {
-              title: '用连枷砸开箱子？',
-              yes: '砸',
-              no: '算了',
-              onYes: () => ctx.ending({ id: 'flail' })
+          if (id !== 'flail') return false;
+          ctx.confirm('你的身体现在还很虚弱，确定要这样做吗？', {
+            title: '用连枷砸开箱子？',
+            yes: '砸',
+            no: '算了',
+            onYes: () => ctx.ending({ id: 'flail' })
+          });
+          return true;
+        },
+        onClick(ctx) {
+          const held = ctx.state.selected;
+          const openBox = () => {
+            // 开过也能再玩：只是不再重复发东西
+            ctx.play('page-turn');
+            ctx.openLock({
+              completed: ctx.flag(FLAG.safeOpen),
+              tries: ctx.state.flags.safeTries || 0,
+              onFail(tries) { ctx.setFlag(FLAG.safeTries, tries); },
+              onSolved({ skipped = false } = {}) {
+                if (ctx.flag(FLAG.safeOpen)) return;
+                ctx.setFlag(FLAG.safeOpen);
+                ctx.acquire({
+                  items: ['cipher-1', 'cipher-2', 'gold-coin'],
+                  note: '「咔哒」一声，箱盖弹开了。里面是两封信，和一袋金币。',
+                  announce: false
+                });
+                if (!skipped) ctx.unlockAchievement('lock');
+                ctx.quest('q-decrypt', '解读两封密信，并验证金币真伪');
+              }
             });
-            return;
-          }
-          // 开过也能再玩：只是不再重复发东西
-          ctx.play('page-turn');
-          ctx.openLock({
-            completed: ctx.flag(FLAG.safeOpen),
-            tries: ctx.state.flags.safeTries || 0,
-            onFail(tries) { ctx.setFlag(FLAG.safeTries, tries); },
-            onSolved() {
-              if (ctx.flag(FLAG.safeOpen)) return;
-              ctx.setFlag(FLAG.safeOpen);
-              ctx.acquire({
-                items: ['cipher-1', 'cipher-2', 'gold-coin'],
-                note: '「咔哒」一声，箱盖弹开了。里面是两封信，和一袋金币。',
-                announce: false
-              });
-              ctx.unlockAchievement('lock');
-              ctx.quest('q-decrypt', '解读两封密信，并验证金币真伪');
+          };
+          const useItem = () => {
+            if (held) {
+              const result = this.onItem(ctx, held);
+              if (result === true) return;
+              ctx.toast(typeof result === 'string' ? result : '这个东西对箱子没有用。', 'warn');
+              ctx.play('denied');
+              return;
             }
+            ctx.openItemPicker(this);
+          };
+          ctx.confirm('你想直接开箱，还是先使用一件道具？', {
+            title: '包铁皮的橡木箱',
+            yes: '开箱',
+            no: '使用道具',
+            onYes: openBox,
+            onNo: useItem
           });
         }
       }

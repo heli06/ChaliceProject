@@ -81,6 +81,7 @@ const readOn = (key) => {
 };
 
 let unlocked = false;
+let unlocking = false;
 let sfxOn = readOn(SFX_KEY);   // 音效 / 环境音
 let bgmOn = readOn(BGM_KEY);   // 背景音乐
 
@@ -101,20 +102,73 @@ export function preload(name) {
   try { a.load(); } catch { /* 老浏览器忽略即可 */ }
 }
 
-/** 首次点击时调用，解锁移动端音频 */
+/* ---------------- 首幕关键音频：fetch 预热，绕过移动端 preload 限制 ---------------- */
+const prefetched = new Set();
+const prefetchQueue = [];
+let prefetching = 0;
+const PREFETCH_CONCURRENCY = 4;
+
+/** 在标题页/空闲时预取关键音频；全部走浏览器 HTTP 缓存，不阻塞开始 */
+export function prefetch(names = []) {
+  for (const name of names) {
+    if (!SRC[name] || prefetched.has(name)) continue;
+    prefetched.add(name);
+    prefetchQueue.push(name);
+  }
+  pumpPrefetch();
+}
+
+function pumpPrefetch() {
+  while (prefetching < PREFETCH_CONCURRENCY && prefetchQueue.length) {
+    const name = prefetchQueue.shift();
+    prefetching += 1;
+    fetch(BASE + SRC[name], { cache: 'force-cache' })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .catch((err) => {
+        prefetched.delete(name);
+        console.warn(`[audio] prefetch failed: ${name}`, err?.message || err);
+      })
+      .finally(() => {
+        prefetching -= 1;
+        pumpPrefetch();
+      });
+  }
+}
+
+/** 首次点击时调用，解锁移动端音频；失败不标记已解锁，下一次手势重试 */
 export function unlockAudio() {
-  if (unlocked) return;
-  unlocked = true;
+  if (unlocked || unlocking) return;
+  unlocking = true;
   // 播放一个静音片段完成解锁
   const a = el('ui-click');
   const v = a.volume;
   a.volume = 0;
-  a.play().then(() => { a.pause(); a.currentTime = 0; a.volume = v; }).catch(() => {});
+  a.play()
+    .then(() => {
+      unlocked = true;
+      a.pause();
+      a.currentTime = 0;
+      a.volume = v;
+      kickPending();
+      flushGestureCallbacks();
+    })
+    .catch((err) => {
+      a.volume = v;
+      console.warn('[audio] unlock failed', err?.name || err);
+      armGesture();
+    })
+    .finally(() => {
+      unlocking = false;
+    });
   resumeBgm();
 }
 
 /* ---------------- 自动播放被拦截：等第一次用户手势再拉起来 ---------------- */
 const pendingPlay = new Map();   // node -> 'bgm' | 'loop'
+const gestureCallbacks = new Set(); // 循环音效等需要在手势后重试的回调
 let gestureArmed = false;
 
 function kickPending() {
@@ -127,6 +181,21 @@ function kickPending() {
   if (pendingPlay.size) armGesture();
 }
 
+function flushGestureCallbacks() {
+  const callbacks = [...gestureCallbacks];
+  gestureCallbacks.clear();
+  callbacks.forEach((fn) => {
+    try { fn(); } catch (err) { console.warn('[audio] gesture retry failed', err); }
+  });
+}
+
+/** 给循环音效一个“下一次用户手势再试一次”的机会 */
+export function onNextGesture(fn) {
+  if (typeof fn !== 'function') return;
+  gestureCallbacks.add(fn);
+  armGesture();
+}
+
 function armGesture() {
   if (gestureArmed) return;
   gestureArmed = true;
@@ -134,7 +203,13 @@ function armGesture() {
   const handler = () => {
     gestureArmed = false;
     events.forEach(ev => document.removeEventListener(ev, handler, true));
+    if (!unlocked) {
+      // 解锁本身失败时，这次手势先重新解锁；成功后统一跑回调 / 补 BGM
+      unlockAudio();
+      return;
+    }
     kickPending();
+    flushGestureCallbacks();
   };
   events.forEach(ev => document.addEventListener(ev, handler, true));
 }
@@ -181,8 +256,16 @@ export function play(name, { volume = 0.7, rate = 1, channel = '' } = {}) {
   live.set(node, channel);
   const drop = () => live.delete(node);
   node.addEventListener('ended', drop);
-  node.addEventListener('error', drop);
-  node.play().catch(drop);
+  node.addEventListener('error', () => {
+    drop();
+    console.warn(`[audio] load failed: ${name}`, node.error?.code || '');
+  });
+  node.play().catch((err) => {
+    drop();
+    if (err?.name !== 'AbortError') {
+      console.warn(`[audio] play failed: ${name}`, err?.name || err);
+    }
+  });
   // 同一个手势里先把被音效抢走的 BGM 拉回来；异步暂停再由 pause 监听兜底
   resumeBgm();
 }
