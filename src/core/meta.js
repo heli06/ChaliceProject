@@ -2,13 +2,15 @@
  * 跨周目的收集存档：结局图鉴 / 成就。
  * 和 chalice.ch1.save.v1 分开存，所以 ?reset=1 / 重新开始不会清掉收集。
  */
+import { storageGet, storageSet, storageRemove } from './platform-storage.js';
+
 export const META_KEY = 'chalice.ch1.meta.v1';
 
 const empty = () => ({ endings: {}, achievements: {}, firstEnding: false, seen: {} });
 
 export function loadMeta() {
   try {
-    const raw = localStorage.getItem(META_KEY);
+    const raw = storageGet(META_KEY);
     if (!raw) return empty();
     const data = JSON.parse(raw);
     return {
@@ -24,12 +26,12 @@ export function loadMeta() {
 
 export function saveMeta(meta) {
   try {
-    localStorage.setItem(META_KEY, JSON.stringify(meta));
+    storageSet(META_KEY, JSON.stringify(meta));
   } catch { /* 隐私模式 / 存储满：静默失败 */ }
 }
 
 export function clearMeta() {
-  try { localStorage.removeItem(META_KEY); } catch { /* noop */ }
+  storageRemove(META_KEY);
 }
 
 export function unlockEnding(id) {

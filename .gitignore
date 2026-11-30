@@ -35,3 +35,11 @@ promo/
 # 其他平台的合法音频构建
 dist-legal/
 dist-lumimaker/
+dist-iqiyi/
+dist-minitool/
+dist-taptap/
+
+.skill/
+
+chalice-iqiyi.zip
+chalice-minitool-1.0.8.zip

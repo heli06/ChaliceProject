@@ -97,6 +97,7 @@ docs/
 
 ```powershell
 npm run build              # 生成 dist/；无依赖，Node 16+ 即可
+npm run build:iqiyi        # 生成 dist-iqiyi/ 并打包 chalice-iqiyi.zip：固定横屏 + 激励广告，去除支持入口
 npm run optimize:images    # 重新生成背景 / 铜镜 / 拼图的 WebP
 npm run compress:fallbacks # 压缩 JPG / jet.png fallback
 npm run compress:bgm       # 正式 BGM 重新编码为 80 kbps

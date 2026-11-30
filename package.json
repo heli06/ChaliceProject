@@ -13,6 +13,8 @@
     "build": "node tools/build.mjs --audio=legal",
     "build:legal": "node tools/build.mjs --audio=legal",
     "build:lumimaker": "node tools/build.mjs --audio=platform --out=dist",
+    "build:taptap": "node tools/build.mjs --audio=legal --support=off --ad=off --out=dist-taptap && python tools/zip-taptap.py",
+    "build:iqiyi": "node tools/build.mjs --audio=legal --support=off --ad=iqiyi --out=dist-iqiyi && python tools/zip-iqiyi.py",
     "optimize:images": "python tools/optimize_images.py",
     "compress:fallbacks": "python tools/compress_fallbacks.py",
     "compress:bgm": "python tools/compress_bgm.py",

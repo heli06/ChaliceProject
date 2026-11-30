@@ -24,6 +24,13 @@ if (!['platform', 'legal'].includes(AUDIO_PROFILE)) {
 }
 const DIST = path.resolve(ROOT, argOf('out', 'dist'));
 const AUDIO_DIR = AUDIO_PROFILE === 'legal' ? 'assets/audio-legal' : 'assets/audio';
+// TapTap 等分发渠道：去赞赏码/QQ；--ad=iqiyi 才带爱奇艺横屏 + 激励广告
+const SUPPORT = argOf('support', AUDIO_PROFILE === 'legal' ? 'on' : 'off');
+const AD = argOf('ad', 'off');
+if (!['on', 'off'].includes(SUPPORT) || !['on', 'off', 'iqiyi'].includes(AD)) {
+  throw new Error('--support 只能是 on 或 off；--ad 只能是 on / off / iqiyi');
+}
+const IQIYI = AD === 'iqiyi';
 
 /** 本次构建对应的提交短哈希：Vercel / Netlify / GitHub Actions / 本地 git */
 function buildSha() {
@@ -71,7 +78,7 @@ async function injectBuildLabel() {
 async function injectSupportFlag() {
   const file = path.join(DIST, 'index.html');
   const html = await readFile(file, 'utf8');
-  const on = AUDIO_PROFILE === 'legal';
+  const on = SUPPORT === 'on';
   let next = html;
   if (!on) {
     // 平台包连赞赏码/QQ 的隐藏 DOM 都不保留，避免源码里残留联系方式
@@ -85,6 +92,54 @@ async function injectSupportFlag() {
   }
   await writeFile(file, next);
   console.log(`support profile: ${on ? 'on' : 'off'}`);
+}
+
+/** 爱奇艺包入口：head 同步加载 JSSDK；同时去掉对不随包分发的 CREDITS.md 的说明 */
+async function injectIqiyiSdk() {
+  const file = path.join(DIST, 'index.html');
+  const html = await readFile(file, 'utf8');
+  const sdk = '<script type="text/javascript" src="https://static-d.iqiyi.com/webplatform/jssdk/iqiyi.js"></script>';
+  const charset = '<meta charset="UTF-8">';
+  const next = html
+    .replace(charset, `${charset}\n  ${sdk}`)
+    .replace(/[ \t]*<p class="title__credits">[^<]*<\/p>\r?\n?/, '');
+  if (next === html) throw new Error('[build] 没找到 charset 占位，无法注入爱奇艺 JSSDK');
+  await writeFile(file, next);
+  console.log('iqiyi html: jssdk injected, credits note removed');
+}
+
+// 平台规范：上传包文本不能出现「游戏」「¥」。只改构建产物，源码不动。
+const IQIYI_TEXT_EXT = new Set(['.html', '.js', '.css', '.json', '.txt', '.md']);
+const IQIYI_WORDS = [
+  ['小游戏', '谜题'],
+  ['新游戏', '新篇章'],
+  ['游戏设置', '本作设置'],
+  ['游戏标题', '本作标题'],
+  ['游戏本体', '正篇'],
+  ['进入游戏', '进入正篇'],
+  ['闪回/游戏', '闪回/正篇'],
+  ['游戏', '本作'],
+  ['¥', '元']
+];
+
+async function sanitizeIqiyiText(dir = DIST) {
+  let changed = 0;
+  for (const name of await readdir(dir)) {
+    const file = path.join(dir, name);
+    if ((await stat(file)).isDirectory()) {
+      changed += await sanitizeIqiyiText(file);
+      continue;
+    }
+    if (!IQIYI_TEXT_EXT.has(path.extname(name).toLowerCase())) continue;
+    const src = await readFile(file, 'utf8');
+    let next = src;
+    for (const [from, to] of IQIYI_WORDS) next = next.split(from).join(to);
+    if (next !== src) {
+      await writeFile(file, next);
+      changed += 1;
+    }
+  }
+  return changed;
 }
 
 const AUDIO_KEEP = [
@@ -149,7 +204,42 @@ async function main() {
   await copy('index.html');
   await injectBuildLabel();
   await injectSupportFlag();
+  if (IQIYI) await injectIqiyiSdk();
   await copy('src');
+  if (IQIYI) {
+    const files = await sanitizeIqiyiText();
+    console.log(`iqiyi text sanitized: ${files} files`);
+  }
+
+  // 非爱奇艺渠道：把适配模块替换成直接放行 / 空实现的 stub，调用点无需改动
+  if (!IQIYI) {
+    await writeFile(
+      path.join(DIST, 'src/core/iqiyi.js'),
+      '/** 非爱奇艺分发版：无横屏锁定、无激励广告，直接放行 */\n'
+      + 'export const IS_IQIYI = false;\n'
+      + 'export function lockLandscape() {}\n'
+      + 'export function requestRewardAd() {\n'
+      + '  return Promise.resolve({ ok: true, code: "no-ad", message: "", text: "" });\n'
+      + '}\n'
+    );
+    await writeFile(
+      path.join(DIST, 'src/core/platform-storage.js'),
+      '/** 非爱奇艺分发版：直接走 localStorage */\n'
+      + 'export async function preloadStorage() {}\n'
+      + 'export function storageGet(key) {\n'
+      + '  try { return window.localStorage.getItem(key) || ""; } catch { return ""; }\n'
+      + '}\n'
+      + 'export function storageSet(key, value) {\n'
+      + '  try { window.localStorage.setItem(key, value); } catch {}\n'
+      + '}\n'
+      + 'export function storageRemove(key) {\n'
+      + '  try { window.localStorage.removeItem(key); } catch {}\n'
+      + '}\n'
+    );
+    console.log(`ad profile: ${AD} (stub)`);
+  } else {
+    console.log('ad profile: iqiyi (bridge)');
+  }
 
   // 运行时会用到的图片：WebP 优先，JPG/PNG 作为 fallback
   await copy('assets/bg');
@@ -161,7 +251,7 @@ async function main() {
   // 标题字体子集 + OFL 许可
   await copy('assets/fonts');
 
-  if (AUDIO_PROFILE === 'legal') {
+  if (SUPPORT === 'on') {
     const qr = path.join(ROOT, 'assets/others/赞赏码.jpg');
     if (!existsSync(qr)) throw new Error('合法包缺少 assets/others/赞赏码.jpg');
     await copy('assets/others/赞赏码.jpg');
@@ -180,8 +270,9 @@ async function main() {
   const bgmSrc = path.join(ROOT, AUDIO_DIR, 'candidates/bgm-凄笑的大提琴.mp3');
   if (!existsSync(bgmSrc)) throw new Error(`BGM 缺失：${AUDIO_DIR}/candidates/bgm-凄笑的大提琴.mp3`);
   await copyFile(bgmSrc, path.join(DIST, 'assets/audio/candidates/bgm-凄笑的大提琴.mp3'));
+  // 爱奇艺上传包不接受 .md，平台包不带许可说明文件
   const creditsSrc = path.join(ROOT, AUDIO_DIR, 'CREDITS.md');
-  if (existsSync(creditsSrc)) {
+  if (!IQIYI && existsSync(creditsSrc)) {
     await copyFile(creditsSrc, path.join(DIST, 'assets/audio/CREDITS.md'));
   }
 

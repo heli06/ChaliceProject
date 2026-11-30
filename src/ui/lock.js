@@ -17,7 +17,9 @@ import {
   LOCK_LEFT, LOCK_IS_GIVEN, LOCK_REVEAL_AFTER
 } from '../data/lock.js';
 import { hasAchievement } from '../core/meta.js';
+import { lockLandscape, requestRewardAd } from '../core/iqiyi.js';
 import { startPuzzleSkip } from './puzzleSkip.js';
+import { toast } from './toast.js';
 
 let ctx = null;
 let panelEl = null;
@@ -347,9 +349,20 @@ export function openLock({ tries = 0, completed = false, onFail, onSolved } = {}
     });
   }
 
-  // 玩过一遍的玩家：直接把正确图案摆上，走同一套开箱流程
-  panelEl.querySelector('[data-act="open"]')?.addEventListener('click', () => {
+  // 玩过一遍的玩家：看完广告直接把正确图案摆上，走同一套开箱流程
+  panelEl.querySelector('[data-act="open"]')?.addEventListener('click', async (e) => {
     if (state.done) return;
+    const btn = e.currentTarget;
+    if (btn.disabled) return;
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '广告播放中…';
+    const ad = await requestRewardAd();
+    if (!btn.isConnected) return;
+    btn.disabled = false;
+    btn.textContent = label;
+    if (!ad.ok) { toast(ad.text, 'info'); return; }
+    lockLandscape();
     state.cells = [...LOCK_TARGET];
     state.undo = [];
     syncAll();

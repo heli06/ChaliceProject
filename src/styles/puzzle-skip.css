@@ -20,3 +20,15 @@
 .lock__actions .puzzle-skip-btn {
   font-size: max(.92cqw, 13px);
 }
+
+/* 爱奇艺包：倒计时期间也能点，点一次看广告直接跳过 */
+.puzzle-skip-btn.is-ad.is-counting {
+  pointer-events: auto !important;
+  cursor: pointer;
+}
+
+.alchemy__skip.is-ad,
+.astro__skip.is-ad {
+  opacity: 1;
+  pointer-events: auto;
+}

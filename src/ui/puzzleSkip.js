@@ -3,8 +3,12 @@
  * - 首次游玩显示「60秒后可跳过」，每秒更新；
  * - 到 0 才可点击「跳过」；
  * - 已通关（调用方传 immediate）直接显示「跳过」；
+ * - 爱奇艺包倒计时期间按钮改为「看广告跳过」，看完广告立即放行；
  * - 跳过由各小游戏决定，通常不授予成就。
  */
+import { IS_IQIYI, lockLandscape, requestRewardAd } from '../core/iqiyi.js';
+import { toast } from './toast.js';
+
 export function startPuzzleSkip({ button, seconds = 60, immediate = false, onSkip } = {}) {
   if (!button) return () => {};
 
@@ -13,6 +17,8 @@ export function startPuzzleSkip({ button, seconds = 60, immediate = false, onSki
   let deadline = 0;
   let lastShown = -1;
   let cleaned = false;
+  let adBusy = false;
+  const adMode = IS_IQIYI && !immediate;
 
   button.classList.add('puzzle-skip-btn');
   button.hidden = false;
@@ -33,13 +39,13 @@ export function startPuzzleSkip({ button, seconds = 60, immediate = false, onSki
     timer = 0;
     button.disabled = false;
     button.textContent = '跳过';
-    button.classList.remove('is-counting');
+    button.classList.remove('is-counting', 'is-ad');
     button.classList.add('is-ready');
     button.setAttribute('aria-label', '跳过小游戏');
   };
 
   const update = () => {
-    if (cleaned) return;
+    if (cleaned || adBusy) return;
     if (!button.isConnected) {
       cleanup();
       return;
@@ -51,12 +57,33 @@ export function startPuzzleSkip({ button, seconds = 60, immediate = false, onSki
     }
     if (left === lastShown) return;
     lastShown = left;
-    button.textContent = `${left}秒后可跳过`;
+    button.textContent = adMode ? `看广告跳过 · ${left}s` : `${left}秒后可跳过`;
     button.classList.add('is-counting');
   };
 
-  const click = () => {
-    if (!ready || cleaned) return;
+  const click = async () => {
+    if (cleaned) return;
+    if (ready) {
+      cleanup();
+      onSkip?.();
+      return;
+    }
+    if (!adMode || adBusy) return;
+
+    adBusy = true;
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = '广告播放中…';
+    const ad = await requestRewardAd();
+    if (cleaned) return;
+    adBusy = false;
+    button.disabled = false;
+    button.textContent = label;
+    if (!ad.ok) {
+      if (ad.code !== 'busy') toast(ad.text, 'info');
+      return;
+    }
+    lockLandscape();
     cleanup();
     onSkip?.();
   };
@@ -68,9 +95,16 @@ export function startPuzzleSkip({ button, seconds = 60, immediate = false, onSki
     return cleanup;
   }
 
-  button.disabled = true;
   button.classList.add('is-counting');
-  button.textContent = `${seconds}秒后可跳过`;
+  if (adMode) {
+    button.disabled = false;
+    button.classList.add('is-ad');
+    button.textContent = '看广告跳过';
+    button.setAttribute('aria-label', '看广告跳过小游戏');
+  } else {
+    button.disabled = true;
+    button.textContent = `${seconds}秒后可跳过`;
+  }
   deadline = Date.now() + seconds * 1000;
   lastShown = seconds;
   timer = setInterval(update, 250);

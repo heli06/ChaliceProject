@@ -1,6 +1,7 @@
-/** 自动存档：localStorage + 防抖 + 版本校验 */
+/** 自动存档：Native Storage 适配 + 防抖 + 版本校验 */
 import { SAVE_KEY, SAVE_VERSION, createInitialState } from './state.js';
 import { SLANG, SLANG_ORDER, slangId } from '../data/slang.js';
+import { storageGet, storageSet, storageRemove } from './platform-storage.js';
 
 let timer = null;
 /** 防抖窗口里还没落盘的那一次（关闭页面时补写） */
@@ -29,7 +30,7 @@ const LEGACY_SLANG = { '粮仓': '管粮仓的', '拐杖': '铁拐' };
 
 export function loadState() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = storageGet(SAVE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
     if (!data || data.version !== SAVE_VERSION) return null;
@@ -107,7 +108,7 @@ function writePending() {
   pending = null;
   if (!job) return;
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(job.state));
+    storageSet(SAVE_KEY, JSON.stringify(job.state));
     job.onSaved && job.onSaved();
   } catch { /* 存储满或隐私模式，静默失败 */ }
 }
@@ -132,5 +133,5 @@ export function clearSave() {
   clearTimeout(timer);
   timer = null;
   pending = null;
-  try { localStorage.removeItem(SAVE_KEY); } catch { /* noop */ }
+  storageRemove(SAVE_KEY);
 }

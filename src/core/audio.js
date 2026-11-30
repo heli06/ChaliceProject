@@ -3,6 +3,7 @@
  * 音频来自 assets/audio（Lumimaker 免费音效 / CC0 / 自制，见 CREDITS.md）。
  * 首次用户交互后解锁播放，符合移动端自动播放策略。
  */
+import { storageGet, storageSet } from './platform-storage.js';
 
 const BASE = 'assets/audio/';
 
@@ -76,8 +77,8 @@ const cache = new Map();   // name -> Audio（循环用）
 const SFX_KEY = 'chalice.sfx';
 const BGM_KEY = 'chalice.bgm';
 const readOn = (key) => {
-  // 平台 iframe / 隐私模式可能禁用 localStorage：默认开，别让音频模块把整页带崩
-  try { return localStorage.getItem(key) !== '0'; } catch { return true; }
+  // 存储被禁用时默认开，别让音频模块把整页带崩
+  try { return storageGet(key) !== '0'; } catch { return true; }
 };
 
 let unlocked = false;
@@ -514,11 +515,17 @@ export function cutBgm() {
 export function isSfxOn() { return sfxOn; }
 export function isBgmOn() { return bgmOn; }
 
+/** 存储预加载完成后重新读取开关，避免启动时的值来自降级存储 */
+export function syncStorageFlags() {
+  sfxOn = readOn(SFX_KEY);
+  bgmOn = readOn(BGM_KEY);
+}
+
 /** 音效开关：关掉时同时停掉底噪，重新打开会接着放 */
 export function toggleSfx() {
   sfxOn = !sfxOn;
   // 存储被禁只影响“记住开关”，不影响本次操作
-  try { localStorage.setItem(SFX_KEY, sfxOn ? '1' : '0'); } catch { /* noop */ }
+  storageSet(SFX_KEY, sfxOn ? '1' : '0');
   if (!sfxOn) cutSfx(null, { fade: 0 });
   const want = loopWant;
   killLoop();
@@ -529,7 +536,7 @@ export function toggleSfx() {
 /** 音乐开关：关掉时暂停当前曲目，重新打开会淡入恢复 */
 export function toggleBgm() {
   bgmOn = !bgmOn;
-  try { localStorage.setItem(BGM_KEY, bgmOn ? '1' : '0'); } catch { /* noop */ }
+  storageSet(BGM_KEY, bgmOn ? '1' : '0');
   if (!bgmOn) {
     if (bgmNode) {
       clearInterval(bgmRamp);

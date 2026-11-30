@@ -8,6 +8,8 @@ import { loadState, saveSoon, flushSave, clearSave } from './core/save.js';
 import { applyDevJump } from './core/devJump.js';
 import * as audio from './core/audio.js';
 import { initViewportFit } from './core/viewport.js';
+import { preloadStorage } from './core/platform-storage.js';
+import { lockLandscape, requestRewardAd } from './core/iqiyi.js';
 import { initScene, renderScene, flashHotspots } from './ui/sceneView.js';
 import { initPanel, renderPanel } from './ui/panel.js';
 import { initModal, openDoc, openShot, openClue, openInspect, openSlangQuiz, openLock, openAlchemy, openTable, closeModal, isModalOpen } from './ui/modal.js';
@@ -39,6 +41,13 @@ import { docOf } from './data/docs.js';
 import { PROLOGUE_LINES } from './data/prologue.js';
 import { MONOLOGUES } from './data/monologues.js';
 import { FLAG } from './core/flags.js';
+
+// 先读完 Native Storage 再装配整页，下面仍保持原有同步读取逻辑
+await preloadStorage();
+audio.syncStorageFlags();
+
+// 爱奇艺包一进来就固定横屏；无 Bridge / 调用失败都不影响后续逻辑
+lockLandscape();
 
 /* ---------- DOM ---------- */
 const $ = (id) => document.getElementById(id);
@@ -993,9 +1002,19 @@ $('panel-close').addEventListener('click', () => store.dispatch({ type: 'UI_PANE
 // 取消选中：只通过手持条上的 × 主动取消；点场景空白处不再清空
 $('held-cancel').addEventListener('click', () => { store.dispatch({ type: 'CLEAR_SELECT' }); audio.play('ui-hover', { volume: 0.4 }); });
 
-/* 结局层的「回到过去」：先清掉打字机 / 铃声，再把控制权交回场景 */
-refs.badendBack.addEventListener('click', () => {
-  if (refs.badend.hidden) return;
+/* 结局层的「回到过去」：看完广告，再清掉打字机 / 铃声，把控制权交回场景 */
+refs.badendBack.addEventListener('click', async () => {
+  if (refs.badend.hidden || refs.badendBack.disabled) return;
+  const btn = refs.badendBack;
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '广告播放中…';
+  const ad = await requestRewardAd();
+  btn.disabled = false;
+  btn.textContent = label;
+  if (!ad.ok) { toast(ad.text, 'info'); return; }
+  lockLandscape();
+
   clearTimeout(endingTypeTimer);
   clearTimeout(endingSoundTimer);
   endingSkip = null;
@@ -1205,9 +1224,9 @@ initTitle({
   confirmYes: $('title-confirm-yes'),
   confirmNo: $('title-confirm-no')
 }, {
-  onStart: startGame,
-  onContinue: continueGame,
-  onNew: restartGame,
+  onStart: () => { lockLandscape(); startGame(); },
+  onContinue: () => { lockLandscape(); continueGame(); },
+  onNew: () => { lockLandscape(); restartGame(); },
   onArchive: () => openArchive('endings')
 });
 
