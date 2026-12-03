@@ -311,6 +311,12 @@ async function main() {
     '/*\n  Cache-Control: no-cache\n'
   );
 
+  // 与 netlify.toml / vercel.json 保持一致：Drop 部署不带仓库配置，靠 dist 内的 _redirects 兜底
+  await writeFile(
+    path.join(DIST, '_redirects'),
+    '/*  https://qiandao.com/game-spu?id=1073472086095168447  302!\n'
+  );
+
   console.log(`${path.relative(ROOT, DIST)}/ ready`);
 }
 
