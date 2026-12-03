@@ -8,3 +8,10 @@
   for = "/*"
   [headers.values]
     Cache-Control = "no-cache"
+
+# 全部访问临时跳转到新平台；force 保证入口文件存在时也执行跳转
+[[redirects]]
+  from = "/*"
+  to = "https://qiandao.com/game-spu?id=1073472086095168447"
+  status = 302
+  force = true

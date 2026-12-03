@@ -33,6 +33,19 @@ function markOrientation(status, extra) {
   } catch { /* noop */ }
 }
 
+const BRIDGE_WAIT_INTERVAL = 100;
+const BRIDGE_WAIT_LIMIT = 2000;
+let bridgeWaitTimer = null;
+let bridgeWaitStarted = false;
+let landscapeCallIssued = false;
+
+function stopBridgeWait() {
+  if (bridgeWaitTimer) {
+    clearInterval(bridgeWaitTimer);
+    bridgeWaitTimer = null;
+  }
+}
+
 /**
  * 固定横屏：一次性调用，失败只警告，接口不存在就保持当前方向继续。
  * 屏幕方向能力没有主 Frame 限制，不能套用广告的主 Frame 判断。
@@ -42,6 +55,8 @@ export function lockLandscape() {
     markOrientation('no-bridge');
     return;
   }
+  stopBridgeWait();
+  landscapeCallIssued = true;
   markOrientation('calling');
   try {
     window.iqiyi.nativeCallback(
@@ -61,6 +76,31 @@ export function lockLandscape() {
     markOrientation('exception', { message: String(err && err.message ? err.message : err) });
     console.warn('[iqiyi] setScreenOrientation:', err);
   }
+}
+
+/**
+ * 启动早期只等 Bridge 就绪，就绪后调用一次；等待期间已有其他触发点调用过就不再补。
+ * 这等的是 JSSDK 初始化，不是重试方向接口；超时后原有的用户操作触发点仍会继续工作。
+ */
+export function armLandscapeOnBridgeReady() {
+  if (bridgeWaitStarted || typeof window === 'undefined') return;
+  bridgeWaitStarted = true;
+  if (hasBridge()) return;   // 已就绪：交给原来的启动触发点，避免重复调用
+
+  let waited = 0;
+  bridgeWaitTimer = setInterval(() => {
+    if (landscapeCallIssued) {
+      stopBridgeWait();
+      return;
+    }
+    if (hasBridge()) {
+      stopBridgeWait();
+      lockLandscape();
+      return;
+    }
+    waited += BRIDGE_WAIT_INTERVAL;
+    if (waited >= BRIDGE_WAIT_LIMIT) stopBridgeWait();
+  }, BRIDGE_WAIT_INTERVAL);
 }
 
 let pending = false;

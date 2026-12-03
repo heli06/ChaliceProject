@@ -4,6 +4,7 @@
  * 开始、继续、档案的业务回调由 main.js 传进来。
  */
 import * as audio from '../core/audio.js';
+import { IS_IQIYI } from '../core/iqiyi.js';
 
 let root = null;
 let handlers = {};
@@ -12,8 +13,8 @@ let firstEnding = false;
 let pendingStart = null;   // 竖屏点开始后，等用户横过来再执行
 let blockedTimer = null;   // 等横屏时的轻量轮询：有些 WebView 不派发 orientation change
 
-/** 用视口宽高直接判，别只信 matchMedia 的缓存值 */
-const isPortrait = () => window.innerHeight > window.innerWidth;
+/** 爱奇艺包固定横屏：跳过方向判断，普通包仍用视口宽高直接判 */
+const isPortrait = () => (IS_IQIYI ? false : window.innerHeight > window.innerWidth);
 /** 只有触屏才拦：电脑上窄高窗口不该被“请横置手机”挡住 */
 const isTouch = () => window.matchMedia('(pointer: coarse)').matches;
 

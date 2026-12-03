@@ -1,6 +1,13 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "destination": "https://qiandao.com/game-spu?id=1073472086095168447",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

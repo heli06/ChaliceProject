@@ -108,9 +108,21 @@ async function injectIqiyiSdk() {
   console.log('iqiyi html: jssdk injected, credits note removed');
 }
 
+/** 爱奇艺包兜底：即使平台方向回调失效，也隐藏竖屏提示并按横屏布局渲染 */
+async function injectIqiyiLandscapeCss() {
+  const file = path.join(DIST, 'src/styles/base.css');
+  const css = await readFile(file, 'utf8');
+  const extra = '\n/* 爱奇艺包：固定横屏布局，禁用竖屏提示 */\n'
+    + '.rotate-hint, body.is-title-blocked .rotate-hint, .title__portrait-tip { display: none !important; }\n';
+  await writeFile(file, css + extra);
+  console.log('iqiyi landscape css: injected');
+}
+
 // 平台规范：上传包文本不能出现「游戏」「¥」。只改构建产物，源码不动。
 const IQIYI_TEXT_EXT = new Set(['.html', '.js', '.css', '.json', '.txt', '.md']);
 const IQIYI_WORDS = [
+  // 竖屏媒体查询永不命中：爱奇艺包不按实际方向切换布局
+  ['@media (orientation: portrait)', '@media (orientation: portrait) and (min-width: 99999px)'],
   ['小游戏', '谜题'],
   ['新游戏', '新篇章'],
   ['游戏设置', '本作设置'],
@@ -207,6 +219,7 @@ async function main() {
   if (IQIYI) await injectIqiyiSdk();
   await copy('src');
   if (IQIYI) {
+    await injectIqiyiLandscapeCss();
     const files = await sanitizeIqiyiText();
     console.log(`iqiyi text sanitized: ${files} files`);
   }
@@ -218,6 +231,7 @@ async function main() {
       '/** 非爱奇艺分发版：无横屏锁定、无激励广告，直接放行 */\n'
       + 'export const IS_IQIYI = false;\n'
       + 'export function lockLandscape() {}\n'
+      + 'export function armLandscapeOnBridgeReady() {}\n'
       + 'export function requestRewardAd() {\n'
       + '  return Promise.resolve({ ok: true, code: "no-ad", message: "", text: "" });\n'
       + '}\n'

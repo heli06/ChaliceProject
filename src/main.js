@@ -9,7 +9,7 @@ import { applyDevJump } from './core/devJump.js';
 import * as audio from './core/audio.js';
 import { initViewportFit } from './core/viewport.js';
 import { preloadStorage } from './core/platform-storage.js';
-import { lockLandscape, requestRewardAd } from './core/iqiyi.js';
+import { armLandscapeOnBridgeReady, lockLandscape, requestRewardAd } from './core/iqiyi.js';
 import { initScene, renderScene, flashHotspots } from './ui/sceneView.js';
 import { initPanel, renderPanel } from './ui/panel.js';
 import { initModal, openDoc, openShot, openClue, openInspect, openSlangQuiz, openLock, openAlchemy, openTable, closeModal, isModalOpen } from './ui/modal.js';
@@ -41,6 +41,9 @@ import { docOf } from './data/docs.js';
 import { PROLOGUE_LINES } from './data/prologue.js';
 import { MONOLOGUES } from './data/monologues.js';
 import { FLAG } from './core/flags.js';
+
+// JSSDK 若晚于页面初始化挂载，等它就绪后补一次横屏调用；原有触发点全部保留
+armLandscapeOnBridgeReady();
 
 // 先读完 Native Storage 再装配整页，下面仍保持原有同步读取逻辑
 await preloadStorage();
